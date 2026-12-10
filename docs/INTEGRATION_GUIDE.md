@@ -1,0 +1,313 @@
+# Rasora — Panduan Integrasi Auth (P1 & P3)
+
+Panduan ini menjelaskan cara memakai Auth P2 yang sudah diimplementasikan.
+Kontrak endpoint lengkap ada di `docs/API_CONTRACT.md`.
+
+File implementasi utama:
+
+- `proxy.js` — refresh sesi Supabase (Next 16 `proxy`, pengganti middleware).
+- `lib/supabase/client.js` — Supabase client browser.
+- `lib/supabase/server.js` — Supabase client server (cookies).
+- `lib/auth/index.js` — guard dan helper bersama.
+- `lib/auth/url.js` — helper URL redirect internal.
+- `lib/api/response.js` — format response/error standar.
+- `app/api/auth/*` — route handler register/login/logout/Google/callback/
+  resend-verification/me.
+
+---
+
+## 1. Ringkasan Alur Auth
+
+1. **Register** → `POST /api/auth/register`.
+   Jika `requiresEmailVerification: true`, tampilkan instruksi cek email.
+2. **Verifikasi email** → user klik tautan di email → Supabase redirect ke
+   `/api/auth/callback` → server membuat sesi → redirect ke `next`.
+3. **Login email/password** → `POST /api/auth/login` → response berisi `role`.
+4. **Login Google** → arahkan browser ke `GET /api/auth/google?next=/...`.
+5. **Cek sesi** → `GET /api/auth/me` (401 jika belum login).
+6. **Logout** → `POST /api/auth/logout`.
+
+Sesi disimpan di cookie oleh `@supabase/ssr` dan di-refresh oleh `proxy.js`.
+Client tidak perlu menyimpan atau mengirim token manual.
+
+---
+
+## 2. Integrasi untuk P1 (Frontend)
+
+### 2.1 Panggil API, jangan import guard server di client
+
+`lib/auth` bersifat server-only (memakai `next/headers` melalui
+`lib/supabase/server.js`). **Jangan** mengimpor `@/lib/auth` di Client Component.
+Dari browser, gunakan endpoint `/api/auth/*`.
+
+### 2.2 Login
+
+```js
+async function login(email, password) {
+  const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const json = await res.json();
+
+  if (!res.ok) {
+    // json.error = { code, message }
+    if (json.error.code === "EMAIL_NOT_VERIFIED") {
+      // tampilkan state "cek email" + tombol kirim ulang
+    }
+    throw new Error(json.error.message);
+  }
+
+  // json.data = { user, role }
+  return json.data;
+}
+```
+
+Setelah sukses:
+
+```js
+const { role } = await login(email, password);
+window.location.assign(role === "admin" ? "/admin" : "/explore");
+```
+
+### 2.3 Register + verifikasi email
+
+```js
+async function register({ email, password, fullName }) {
+  const res = await fetch("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, fullName }),
+  });
+
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error.message);
+
+  return json.data; // { user, requiresEmailVerification }
+}
+```
+
+Jika `requiresEmailVerification === true`, tampilkan halaman "Cek email Anda".
+Sediakan aksi kirim ulang:
+
+```js
+await fetch("/api/auth/resend-verification", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email }),
+});
+```
+
+### 2.4 Login Google
+
+Gunakan navigasi browser (bukan `fetch`) karena endpoint melakukan redirect:
+
+```js
+window.location.assign("/api/auth/google?next=/explore");
+```
+
+- Ganti `next` sesuai halaman tujuan yang aman (path internal).
+- Setelah callback, browser kembali ke `next`. Panggil `/api/auth/me` untuk
+  mengambil `role` dan melakukan redirect role-aware bila perlu.
+
+### 2.5 Cek sesi / current user
+
+```js
+async function getMe() {
+  const res = await fetch("/api/auth/me");
+  if (res.status === 401) return null;
+
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error.message);
+
+  return json.data; // { user, role }
+}
+```
+
+Gunakan saat aplikasi pertama dimuat untuk menentukan:
+- Guest vs User.
+- Redirect Admin ke webapp Admin.
+- Redirect Guest yang membuka Profile ke Login/Register.
+
+### 2.6 Logout
+
+```js
+await fetch("/api/auth/logout", { method: "POST" });
+window.location.assign("/");
+```
+
+### 2.7 Penanganan error standar
+
+```js
+const json = await res.json();
+if (!res.ok) {
+  const { code, message } = json.error;
+  // petakan code -> pesan UI
+}
+```
+
+Kode yang perlu ditangani P1:
+
+| Code | Saran UI |
+|---|---|
+| `VALIDATION_ERROR` | Tampilkan error pada field |
+| `INVALID_CREDENTIALS` | "Email atau password salah" |
+| `EMAIL_NOT_VERIFIED` | Tampilkan opsi kirim ulang verifikasi |
+| `SIGNUP_FAILED` | Tampilkan pesan dari `message` |
+| `RESEND_FAILED` | Tampilkan retry |
+| `UNAUTHENTICATED` | Alihkan ke Login |
+| `OAUTH_FAILED` | Tampilkan error login Google |
+
+### 2.8 Catatan session di frontend
+
+- Request same-origin otomatis mengirim cookie sesi.
+- Jangan membaca token dari localStorage; tidak dipakai di arsitektur ini.
+- `proxy.js` hanya me-refresh sesi. Proteksi halaman tetap harus memeriksa
+  `/api/auth/me` atau guard server.
+
+---
+
+## 3. Integrasi untuk P3 (Backend Operations)
+
+P3 **tidak boleh** membuat sistem login/role sendiri. Gunakan helper yang sama.
+
+### 3.1 Import path
+
+```js
+import {
+  AuthError,
+  getCurrentUser,
+  getUserRole,
+  requireAuth,
+  requireAdmin,
+  toPublicUser,
+  USER_ROLE,
+  ADMIN_ROLE,
+} from "@/lib/auth";
+```
+
+Semua fungsi ini hanya untuk server (Route Handler, Server Component,
+Server Action). Jangan dipakai di Client Component.
+
+### 3.2 Perbedaan fungsi
+
+| Fungsi | Perilaku | Return |
+|---|---|---|
+| `getCurrentUser()` | Tidak melempar error | `User \| null` |
+| `getUserRole(userId, client?)` | Baca `user_roles` | `"user" \| "admin" \| null` |
+| `requireAuth()` | Melempar `AuthError` 401 bila tidak login | `User` |
+| `requireAdmin()` | Melempar `AuthError` 401/403 | `User` (admin) |
+| `toPublicUser(user)` | Sanitasi objek user | objek user aman |
+
+`getUserRole` menerima parameter kedua opsional berupa Supabase client yang
+sudah ada, untuk menghindari pembuatan client baru.
+
+### 3.3 Contoh endpoint wajib login
+
+```js
+import { requireAuth, AuthError, toPublicUser } from "@/lib/auth";
+import { jsonError, jsonOk } from "@/lib/api/response";
+
+export async function GET() {
+  try {
+    const user = await requireAuth();
+    return jsonOk({ user: toPublicUser(user) });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonError(error.code, error.message, error.status);
+    }
+    return jsonError("INTERNAL_ERROR", "Terjadi kesalahan", 500);
+  }
+}
+```
+
+### 3.4 Contoh endpoint khusus Admin
+
+```js
+import { requireAdmin, AuthError } from "@/lib/auth";
+import { jsonError, jsonOk } from "@/lib/api/response";
+
+export async function POST(request) {
+  try {
+    const admin = await requireAdmin();
+    // ... logika Admin (mis. review pengajuan)
+    return jsonOk({ reviewedBy: admin.id });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return jsonError(error.code, error.message, error.status);
+    }
+    return jsonError("INTERNAL_ERROR", "Terjadi kesalahan", 500);
+  }
+}
+```
+
+### 3.5 Contoh cek role tanpa melempar error
+
+```js
+import { getCurrentUser, getUserRole } from "@/lib/auth";
+
+const user = await getCurrentUser();
+if (!user) {
+  // guest
+}
+
+const role = user ? await getUserRole(user.id) : null;
+if (role === "admin") {
+  // tampilkan data operasional
+}
+```
+
+### 3.6 Aturan penting untuk P3
+
+1. **Selalu panggil guard di handler yang dilindungi.** Jangan mengandalkan
+   `proxy.js` untuk otorisasi. Proxy hanya refresh sesi.
+2. **Jangan percaya role dari client.** Role selalu dibaca dari `user_roles`
+   lewat `getUserRole`/`requireAdmin`.
+3. **Jangan menulis tabel katalog langsung** untuk menerapkan koreksi; tetap
+   panggil service/API katalog P2 (sesuai Sprint Plan).
+4. **Jangan membuat endpoint pendaftaran Admin.** Registrasi publik hanya
+   menghasilkan role `user`.
+5. **Gunakan format response** `jsonOk`/`jsonError` agar P1 mendapat bentuk
+   konsisten.
+
+### 3.7 Server Component / Server Action
+
+Helper yang sama dapat dipakai langsung:
+
+```js
+import { getCurrentUser, getUserRole } from "@/lib/auth";
+
+export default async function Page() {
+  const user = await getCurrentUser();
+  const role = user ? await getUserRole(user.id) : null;
+  // render berdasarkan user/role
+}
+```
+
+Ingat: `lib/auth` tidak boleh diimpor ke Client Component.
+
+---
+
+## 4. Peran `proxy.js`
+
+- File: `proxy.js` di root (konvensi Next.js 16; `middleware` sudah deprecated).
+- Tugas: memanggil `supabase.auth.getUser()` untuk memvalidasi token dan
+  menyinkronkan cookie sesi.
+- Bukan tempat otorisasi bisnis. Redirect/penolakan akses harus dilakukan di
+  route handler atau Server Component dengan `requireAuth`/`requireAdmin`.
+
+---
+
+## 5. Konfigurasi yang Belum Bisa Dikerjakan dari Repo
+
+P2 sudah menyiapkan kode, tetapi hal berikut harus diatur di dashboard
+Supabase / Google Cloud:
+
+1. Email provider + **Confirm email** aktif.
+2. Site URL dan Redirect URL berisi `/api/auth/callback`.
+3. Provider Google aktif beserta Client ID/Secret dan redirect URI Supabase.
+4. Provisioning admin pertama secara manual di database.
+
+Rincian langkah ada di `docs/API_CONTRACT.md` bagian 9.
