@@ -1,6 +1,6 @@
 # Rasora — P3 API Contract Draft
 
-Status: **Draft untuk koordinasi P1/P2**. Endpoint Notifications pada bagian 3 sudah diimplementasikan; endpoint operasional lainnya tetap mengikuti status draft.
+Status: **Draft untuk koordinasi P1/P2**. Endpoint Notifications pada bagian 3 dan Attachment pada bagian 4 sudah diimplementasikan; endpoint operasional lainnya tetap mengikuti status draft.
 
 Semua endpoint menggunakan format response P2:
 
@@ -44,7 +44,19 @@ Parameter GET: `page` (default 1) dan `pageSize` (default 20, maksimum 50). Resp
 
 Tidak ada endpoint publik untuk mengirim notifikasi arbitrer dari browser.
 
-## 4. Contoh request review Admin
+## 4. Attachment Pengajuan
+
+| Method | Endpoint | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/api/umkm/submissions/[id]/attachments` | Pemilik/Admin | Daftar metadata lampiran pengajuan yang dapat diakses |
+| POST | `/api/umkm/submissions/[id]/attachments` | User (pemilik) | Upload satu file melalui `multipart/form-data`, field `file`; hanya untuk pengajuan claim/correction dengan status `pending_approval`, `revision_requested`, atau `rejected` |
+| GET | `/api/umkm/attachments/[id]/download` | Pemilik/Admin | Membuat signed URL download sementara setelah pemeriksaan RLS |
+
+POST upload mengembalikan metadata lampiran dengan HTTP 201. GET download mengembalikan `downloadUrl` dan `expiresInSeconds` (300 detik). File disimpan dalam bucket private `umkm-submission-attachments`; service menggunakan cookie/session client P2, bukan service-role key.
+
+Tipe file yang diizinkan dan batas ukuran belum ditetapkan pada spesifikasi produk, sehingga belum diberlakukan allow-list MIME type atau batas ukuran aplikasi. File kosong ditolak. Download diberikan sebagai attachment, bukan preview inline.
+
+## 5. Contoh request review Admin
 
 ```json
 {
@@ -58,7 +70,7 @@ Pilihan `action`:
 - `reject`
 - `request_revision`
 
-## 5. Contoh response daftar pengajuan
+## 6. Contoh response daftar pengajuan
 
 ```json
 {
@@ -83,7 +95,7 @@ Pilihan `action`:
 }
 ```
 
-## 6. Hal yang harus disepakati sebelum endpoint dibuat
+## 7. Hal yang harus disepakati sebelum endpoint dibuat
 
 1. Nama final setiap endpoint dan bentuk payload dari P1.
 2. Field final pengajuan klaim dan koreksi.
@@ -91,5 +103,5 @@ Pilihan `action`:
 4. Apakah pembatalan boleh dilakukan saat status `Ditunda`.
 5. Status/label untuk promosi yang sudah dibayar tetapi belum mencapai tanggal mulai.
 6. Pagination dan filter daftar pengajuan.
-7. Mekanisme upload: signed upload URL atau upload melalui server.
+7. Allow-list MIME type dan batas ukuran attachment.
 8. Provider payment gateway dan format webhook.
