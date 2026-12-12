@@ -311,3 +311,18 @@ Supabase / Google Cloud:
 4. Provisioning admin pertama secara manual di database.
 
 Rincian langkah ada di `docs/API_CONTRACT.md` bagian 9.
+
+---
+
+## 6. Seed Data Development dan Health Check
+
+- Seed demo: `supabase/seed.sql` (10 restoran fiktif Semarang, 6 kategori,
+  40 produk, 15 variant group, 35 variant option, dan 80 offer GoFood +
+  GrabFood lengkap dengan harga dan availability).
+- Panduan jumlah data, UUID stabil, relasi produk ke dua platform, dan cara
+  menjalankan seed manual ada di `docs/SEED_DATA.md`.
+- Contoh response katalog (restoran, menu, detail produk) ada di
+  `docs/CATALOG_API_CONTRACT.md`.
+- Health check Sprint 1: `GET /api/health`.
+- Semua data seed berlabel **DEMO** dan bukan data aktual/mitra resmi. Jangan
+  menjalankan `db reset` atau `db push` hanya untuk seed.
