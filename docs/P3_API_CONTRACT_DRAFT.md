@@ -1,6 +1,6 @@
 # Rasora — P3 API Contract Draft
 
-Status: **Draft untuk koordinasi P1/P2**. Endpoint berikut belum diimplementasikan.
+Status: **Draft untuk koordinasi P1/P2**. Endpoint Notifications pada bagian 3 sudah diimplementasikan; endpoint operasional lainnya tetap mengikuti status draft.
 
 Semua endpoint menggunakan format response P2:
 
@@ -38,7 +38,9 @@ Semua endpoint menggunakan cookie session Supabase dari `lib/supabase/server.js`
 | Method | Endpoint | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/notifications` | User/Admin | Daftar notifikasi milik user saat ini |
-| PATCH | `/api/notifications/[id]/read` | Pemilik | Menandai notifikasi sebagai sudah dibaca |
+| PATCH | `/api/notifications/[id]/read` | User/Admin (pemilik notifikasi) | Menandai notifikasi sebagai sudah dibaca |
+
+Parameter GET: `page` (default 1) dan `pageSize` (default 20, maksimum 50). Response GET berisi `items`, `pagination` (`page`, `pageSize`, `total`), dan `unreadCount`. PATCH tidak memerlukan request body. Notifikasi hanya dapat dibaca atau ditandai sudah dibaca oleh pemiliknya; pengiriman notifikasi dilakukan melalui trusted server-side logic, bukan endpoint publik.
 
 Tidak ada endpoint publik untuk mengirim notifikasi arbitrer dari browser.
 
