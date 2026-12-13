@@ -15,7 +15,7 @@ export default function FoodPhoto({
     <div
       role="img"
       aria-label={alt}
-      className={`bg-rasora-soft-green bg-cover bg-center ${className}`}
+      className={`bg-bite-green-soft bg-cover bg-center ${className}`}
       style={{
         backgroundImage: `url("${imageUrl}")`,
         backgroundPosition: position,
