@@ -46,9 +46,8 @@ export default function VerificationForm({
         <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
           Verifikasi Email
         </h1>
-        <p className="mt-1.5 text-sm leading-6 text-rasora-muted">
-          Masukkan email terdaftar untuk menguji simulasi pengiriman tautan
-          verifikasi.
+        <p className="mt-1.5 text-sm leading-6 text-bite-muted">
+          Minta Supabase mengirim ulang tautan verifikasi ke email terdaftar.
         </p>
       </div>
 
@@ -75,15 +74,15 @@ export default function VerificationForm({
         />
         <div className="pt-1">
           <Button className="w-full" isLoading={isSubmitting} type="submit">
-            Kirim Simulasi Verifikasi
+            Kirim ulang tautan
           </Button>
         </div>
       </form>
 
-      <p className="mt-6 text-center text-sm text-rasora-muted">
+      <p className="mt-6 text-center text-sm text-bite-muted">
         Kembali ke{" "}
         <Link
-          className="font-semibold text-rasora-red hover:underline"
+          className="font-semibold text-bite-tomato hover:underline"
           href="/auth/login"
         >
           halaman masuk
