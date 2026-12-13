@@ -346,7 +346,64 @@ Contoh response detail Claim:
 
 Metadata lampiran tetap diambil melalui endpoint Attachment pada bagian 4. Pembacaan detail submission tidak mengembalikan signed URL atau isi file.
 
-### 2.7 Error umum submission
+### 2.7 Daftar pengajuan untuk Admin
+
+`GET /api/admin/submissions?page=1&pageSize=20&type=claim&status=pending_approval`
+
+Akses: hanya Admin dengan session yang sudah diverifikasi. Request menggunakan Supabase session client dan tetap tunduk pada RLS; `applicantId` tidak dapat ditentukan atau diganti melalui query parameter.
+
+Query opsional:
+- `page`: integer mulai dari 1, default `1`.
+- `pageSize`: integer 1–50, default `20`.
+- `type`: `claim`, `correction`, atau `promotion`. Jika tidak dikirim, daftar mencakup ketiga jenis pengajuan.
+- `status`: `pending_approval`, `revision_requested`, `approved`, `rejected`, `pending_payment`, `expired`, atau `cancelled`. Jika tidak dikirim, semua status ditampilkan.
+
+Urutan default: `submitted_at` terbaru lebih dahulu. Filter tanggal dan pencarian teks belum termasuk dalam endpoint Sprint 2 ini.
+
+Response `200`:
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "type": "claim",
+        "status": "pending_approval",
+        "applicantId": "11111111-1111-4111-8111-111111111111",
+        "restaurantId": "22222222-2222-4222-8222-222222222222",
+        "restaurant": {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "name": "Warung Soto Bening",
+          "address": "Tembalang, Semarang",
+          "imageUrl": null
+        },
+        "submittedAt": "2026-12-12T08:00:00.000Z",
+        "resubmittedAt": null,
+        "createdAt": "2026-12-12T08:00:00.000Z",
+        "updatedAt": "2026-12-12T08:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}
+```
+
+`applicantId` disertakan sebagai referensi pemohon. Data pribadi pemohon dan detail tiap jenis pengajuan diambil melalui endpoint detail sesuai kebutuhan review; endpoint daftar tidak mengembalikan seluruh data formulir.
+
+Error khusus:
+- `401 UNAUTHENTICATED`: belum login atau session tidak valid.
+- `403 FORBIDDEN`: role bukan Admin.
+- `400 INVALID_PAGINATION`: nilai page/pageSize tidak valid.
+- `400 INVALID_SUBMISSION_TYPE` / `INVALID_SUBMISSION_STATUS`: filter tidak dikenal.
+- `500 SUBMISSION_FETCH_FAILED`: query daftar gagal.
+
+### 2.8 Error umum submission
 
 | HTTP | Code | Kondisi |
 |---|---|---|
@@ -576,15 +633,7 @@ Field database paket yang tersedia: `id`, `name`, `description`, `price_amount`,
 
 Harga/durasi paket yang sudah dipakai submission harus tetap berupa snapshot agar perubahan paket tidak mengubah pengajuan/invoice yang sudah dibuat.
 
-### 5.2 Daftar pengajuan Admin — target Sprint 2
-
-| Method | Endpoint usulan | Akses | Fungsi |
-|---|---|---|---|
-| GET | `/api/admin/submissions` | Admin | Daftar pengajuan dengan filter tipe/status dan pagination |
-
-Daftar pengajuan User dan detail submission pemilik/Admin sudah diimplementasikan pada bagian 2.5–2.6. Endpoint daftar Admin masih direncanakan untuk Sprint 2.
-
-### 5.3 Resubmit, cancel, dan review — target Sprint 3
+### 5.2 Resubmit, cancel, dan review — target Sprint 3
 
 | Method | Endpoint usulan | Akses | Fungsi |
 |---|---|---|---|
@@ -602,7 +651,7 @@ Contoh request review yang diusulkan:
 }
 ```
 
-### 5.4 Invoice, payment, refund, dan statistik — target Sprint 4
+### 5.3 Invoice, payment, refund, dan statistik — target Sprint 4
 
 | Method | Endpoint usulan | Akses | Fungsi |
 |---|---|---|---|
