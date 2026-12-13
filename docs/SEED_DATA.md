@@ -9,8 +9,14 @@ File: `supabase/seed.sql`
 
 Seed tidak membuat akun Auth maupun Admin, dan tidak mengubah schema.
 Seed mengikuti schema `supabase/migrations/001_initial_schema.sql` (plus
-migration P3 bila sudah ada) dan bersifat **idempotent** karena memakai UUID
+migration P3 dan Sprint 2) dan bersifat **idempotent** karena memakai UUID
 stabil dengan `INSERT ... ON CONFLICT`.
+
+Urutan manual yang disarankan: terapkan migration `001` sampai `006`, lalu
+jalankan `supabase/seed.sql`. Migration `005_catalog_sprint2.sql` membuat
+kolom `restaurants.slug` wajib dan unik, sehingga seed sudah mengisi `slug`
+untuk 10 restoran demo. Migration `006_catalog_import_and_soft_delete.sql`
+menambahkan soft delete kategori/varian dan RPC commit import.
 
 Data baru ditambahkan tanpa menghapus atau mengubah UUID data demo lama
 (`01`–`04`). Bagian produk tambahan memakai temporary table yang otomatis
@@ -34,18 +40,18 @@ memastikan keduanya ada (`ON CONFLICT (code) DO NOTHING`).
 
 ## 2. Restoran (10, fiktif, berbagai area Semarang)
 
-| UUID | Nama | Area (fiktif) |
-|---|---|---|
-| `11111111-1111-4111-8111-111111111101` | DEMO Dapur Pandan Semarang | Semarang (data lama) |
-| `11111111-1111-4111-8111-111111111102` | DEMO Warung Melati Semarang | Semarang (data lama) |
-| `11111111-1111-4111-8111-111111111103` | DEMO Kedai Banyumanik | Banyumanik |
-| `11111111-1111-4111-8111-111111111104` | DEMO Warung Tembalang | Tembalang |
-| `11111111-1111-4111-8111-111111111105` | DEMO Dapur Simpang Lima | Simpang Lima |
-| `11111111-1111-4111-8111-111111111106` | DEMO Kantin Pedurungan | Pedurungan |
-| `11111111-1111-4111-8111-111111111107` | DEMO Rumah Makan Candisari | Candisari |
-| `11111111-1111-4111-8111-111111111108` | DEMO Warung Gajahmungkur | Gajahmungkur |
-| `11111111-1111-4111-8111-111111111109` | DEMO Coffee Ngaliyan | Ngaliyan |
-| `11111111-1111-4111-8111-111111111110` | DEMO Bakery Gunungpati | Gunungpati |
+| UUID | Slug | Nama | Area (fiktif) |
+|---|---|---|---|
+| `11111111-1111-4111-8111-111111111101` | `demo-dapur-pandan-semarang` | DEMO Dapur Pandan Semarang | Semarang (data lama) |
+| `11111111-1111-4111-8111-111111111102` | `demo-warung-melati-semarang` | DEMO Warung Melati Semarang | Semarang (data lama) |
+| `11111111-1111-4111-8111-111111111103` | `demo-kedai-banyumanik` | DEMO Kedai Banyumanik | Banyumanik |
+| `11111111-1111-4111-8111-111111111104` | `demo-warung-tembalang` | DEMO Warung Tembalang | Tembalang |
+| `11111111-1111-4111-8111-111111111105` | `demo-dapur-simpang-lima` | DEMO Dapur Simpang Lima | Simpang Lima |
+| `11111111-1111-4111-8111-111111111106` | `demo-kantin-pedurungan` | DEMO Kantin Pedurungan | Pedurungan |
+| `11111111-1111-4111-8111-111111111107` | `demo-rumah-makan-candisari` | DEMO Rumah Makan Candisari | Candisari |
+| `11111111-1111-4111-8111-111111111108` | `demo-warung-gajahmungkur` | DEMO Warung Gajahmungkur | Gajahmungkur |
+| `11111111-1111-4111-8111-111111111109` | `demo-coffee-ngaliyan` | DEMO Coffee Ngaliyan | Ngaliyan |
+| `11111111-1111-4111-8111-111111111110` | `demo-bakery-gunungpati` | DEMO Bakery Gunungpati | Gunungpati |
 
 ## 3. Kategori (6)
 
