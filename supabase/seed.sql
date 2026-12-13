@@ -1,5 +1,5 @@
 -- =====================================================
--- RASORA WEB APP
+-- BITE N BYTE WEB APP
 -- SPRINT 1 - DEVELOPMENT SEED DATA (DEMO ONLY)
 -- PostgreSQL / Supabase
 -- =====================================================
@@ -44,17 +44,17 @@ VALUES
     (
         '22222222-2222-4222-8222-222222222201',
         'Makanan Utama',
-        'Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual.'
+        'Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual.'
     ),
     (
         '22222222-2222-4222-8222-222222222202',
         'Minuman',
-        'Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual.'
+        'Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual.'
     ),
     (
         '22222222-2222-4222-8222-222222222203',
         'Camilan',
-        'Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual.'
+        'Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual.'
     )
 ON CONFLICT (id) DO UPDATE
 SET
@@ -70,7 +70,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111101',
         'DEMO Dapur Pandan Semarang',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 1, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -78,7 +78,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111102',
         'DEMO Warung Melati Semarang',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 2, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -94,7 +94,7 @@ SET
 
 -- =====================================================
 -- 4. PRODUCTS (4)
--- One Rasora product identity per menu item. Each product is
+-- One Bite N Byte product identity per menu item. Each product is
 -- linked to both GoFood and GrabFood via platform_offers below;
 -- no duplicate product rows are created per platform.
 -- =====================================================
@@ -114,7 +114,7 @@ VALUES
         '11111111-1111-4111-8111-111111111101',
         '22222222-2222-4222-8222-222222222201',
         'DEMO Nasi Ayam Panggang Sambal',
-        'Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.',
+        'Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.',
         NULL,
         TRUE
     ),
@@ -123,7 +123,7 @@ VALUES
         '11111111-1111-4111-8111-111111111101',
         '22222222-2222-4222-8222-222222222202',
         'DEMO Es Teh Manis',
-        'Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.',
+        'Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.',
         NULL,
         TRUE
     ),
@@ -132,7 +132,7 @@ VALUES
         '11111111-1111-4111-8111-111111111102',
         '22222222-2222-4222-8222-222222222201',
         'DEMO Mie Goreng Jawa',
-        'Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.',
+        'Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.',
         NULL,
         TRUE
     ),
@@ -141,7 +141,7 @@ VALUES
         '11111111-1111-4111-8111-111111111102',
         '22222222-2222-4222-8222-222222222203',
         'DEMO Tempe Mendoan',
-        'Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.',
+        'Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.',
         NULL,
         TRUE
     )
@@ -407,7 +407,7 @@ VALUES
         28000.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777702',
@@ -415,7 +415,7 @@ VALUES
         29500.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777703',
@@ -423,7 +423,7 @@ VALUES
         8000.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777704',
@@ -431,7 +431,7 @@ VALUES
         9000.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777705',
@@ -439,7 +439,7 @@ VALUES
         25000.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777706',
@@ -447,7 +447,7 @@ VALUES
         26500.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777707',
@@ -455,7 +455,7 @@ VALUES
         15000.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     ),
     (
         '77777777-7777-4777-8777-777777777708',
@@ -463,7 +463,7 @@ VALUES
         16000.00,
         'IDR',
         'demo',
-        'rasora-sprint1-seed'
+        'bite-n-byte-sprint1-seed'
     )
 ON CONFLICT (id) DO UPDATE
 SET
@@ -548,17 +548,17 @@ VALUES
     (
         '22222222-2222-4222-8222-222222222204',
         'Dessert',
-        'Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual.'
+        'Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual.'
     ),
     (
         '22222222-2222-4222-8222-222222222205',
         'Western',
-        'Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual.'
+        'Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual.'
     ),
     (
         '22222222-2222-4222-8222-222222222206',
         'Sup & Berkuah',
-        'Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual.'
+        'Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual.'
     )
 ON CONFLICT (id) DO UPDATE
 SET
@@ -575,7 +575,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111103',
         'DEMO Kedai Banyumanik',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 3, Banyumanik, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -583,7 +583,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111104',
         'DEMO Warung Tembalang',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 4, Tembalang, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -591,7 +591,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111105',
         'DEMO Dapur Simpang Lima',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 5, Simpang Lima, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -599,7 +599,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111106',
         'DEMO Kantin Pedurungan',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 6, Pedurungan, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -607,7 +607,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111107',
         'DEMO Rumah Makan Candisari',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 7, Candisari, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -615,7 +615,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111108',
         'DEMO Warung Gajahmungkur',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 8, Gajahmungkur, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -623,7 +623,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111109',
         'DEMO Coffee Ngaliyan',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 9, Ngaliyan, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -631,7 +631,7 @@ VALUES
     (
         '11111111-1111-4111-8111-111111111110',
         'DEMO Bakery Gunungpati',
-        'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
+        'Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 10, Gunungpati, Semarang (alamat fiktif)',
         NULL,
         TRUE
@@ -652,7 +652,7 @@ SET
 -- IDs deterministic and stable without duplicating VALUES blocks.
 -- =====================================================
 
-CREATE TEMP TABLE tmp_rasora_demo_products (
+CREATE TEMP TABLE tmp_bite_n_byte_demo_products (
     n INTEGER PRIMARY KEY,
     product_id UUID NOT NULL,
     restaurant_id UUID NOT NULL,
@@ -667,7 +667,7 @@ CREATE TEMP TABLE tmp_rasora_demo_products (
         CHECK (grabfood_status IN ('available', 'unavailable', 'unknown'))
 ) ON COMMIT DROP;
 
-INSERT INTO tmp_rasora_demo_products (
+INSERT INTO tmp_bite_n_byte_demo_products (
     n,
     product_id,
     restaurant_id,
@@ -688,7 +688,7 @@ SELECT
     demo_data.restaurant_id,
     demo_data.category_id,
     demo_data.name,
-    'Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.',
+    'Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.',
     demo_data.base_price,
     demo_data.delta,
     demo_data.gofood_status,
@@ -759,7 +759,7 @@ SELECT
     description,
     NULL,
     TRUE
-FROM tmp_rasora_demo_products
+FROM tmp_bite_n_byte_demo_products
 ON CONFLICT (id) DO UPDATE
 SET
     restaurant_id = EXCLUDED.restaurant_id,
@@ -949,7 +949,7 @@ SELECT
     'demo-' || platform_ids.code || '-product-' || lpad(products.n::TEXT, 3, '0'),
     NULL,
     TRUE
-FROM tmp_rasora_demo_products AS products
+FROM tmp_bite_n_byte_demo_products AS products
 CROSS JOIN platform_ids
 ON CONFLICT (id) DO UPDATE
 SET
@@ -1006,8 +1006,8 @@ SELECT
         + CASE WHEN platform_ids.code = 'gofood' THEN 0 ELSE products.delta END,
     'IDR',
     'demo',
-    'rasora-sprint1-seed'
-FROM tmp_rasora_demo_products AS products
+    'bite-n-byte-sprint1-seed'
+FROM tmp_bite_n_byte_demo_products AS products
 CROSS JOIN platform_ids
 ON CONFLICT (id) DO UPDATE
 SET
@@ -1062,7 +1062,7 @@ SELECT
         ELSE products.grabfood_status
     END,
     'demo'
-FROM tmp_rasora_demo_products AS products
+FROM tmp_bite_n_byte_demo_products AS products
 CROSS JOIN platform_ids
 ON CONFLICT (id) DO UPDATE
 SET

@@ -1,4 +1,4 @@
-# Rasora Catalog API Contract — Contoh Response (Sprint 1)
+# Bite N Byte Catalog API Contract — Contoh Response (Sprint 1)
 
 Status: **contoh kontrak untuk P1/P3**. Endpoint katalog belum diimplementasikan
 (scope implementasi ada di Sprint 2). Contoh di bawah memakai data dari
@@ -26,17 +26,17 @@ Konvensi:
       {
         "id": "22222222-2222-4222-8222-222222222201",
         "name": "Makanan Utama",
-        "description": "Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual."
+        "description": "Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual."
       },
       {
         "id": "22222222-2222-4222-8222-222222222202",
         "name": "Minuman",
-        "description": "Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual."
+        "description": "Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual."
       },
       {
         "id": "22222222-2222-4222-8222-222222222203",
         "name": "Camilan",
-        "description": "Kategori contoh Rasora untuk data DEMO. Bukan data katalog aktual."
+        "description": "Kategori contoh Bite N Byte untuk data DEMO. Bukan data katalog aktual."
       }
     ]
   }
@@ -52,7 +52,7 @@ Konvensi:
       {
         "id": "11111111-1111-4111-8111-111111111101",
         "name": "DEMO Dapur Pandan Semarang",
-        "description": "Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.",
+        "description": "Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.",
         "address": "Jl. Contoh Demo No. 1, Semarang (alamat fiktif)",
         "imageUrl": null,
         "isActive": true
@@ -60,7 +60,7 @@ Konvensi:
       {
         "id": "11111111-1111-4111-8111-111111111102",
         "name": "DEMO Warung Melati Semarang",
-        "description": "Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.",
+        "description": "Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.",
         "address": "Jl. Contoh Demo No. 2, Semarang (alamat fiktif)",
         "imageUrl": null,
         "isActive": true
@@ -82,7 +82,7 @@ Konvensi:
   "data": {
     "id": "11111111-1111-4111-8111-111111111101",
     "name": "DEMO Dapur Pandan Semarang",
-    "description": "Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.",
+    "description": "Restoran fiktif untuk data DEMO Bite N Byte. Bukan mitra resmi GoFood atau GrabFood.",
     "address": "Jl. Contoh Demo No. 1, Semarang (alamat fiktif)",
     "imageUrl": null,
     "isActive": true,
@@ -116,7 +116,7 @@ ada di endpoint produk.
       {
         "id": "33333333-3333-4333-8333-333333333301",
         "name": "DEMO Nasi Ayam Panggang Sambal",
-        "description": "Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.",
+        "description": "Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.",
         "imageUrl": null,
         "category": {
           "id": "22222222-2222-4222-8222-222222222201",
@@ -152,7 +152,7 @@ ada di endpoint produk.
 ## 5. GET /api/products/{id}
 
 Contoh produk yang terhubung ke GoFood **dan** GrabFood melalui satu identitas
-produk Rasora (bukan dua produk terpisah).
+produk Bite N Byte (bukan dua produk terpisah).
 
 ```json
 {
@@ -162,7 +162,7 @@ produk Rasora (bukan dua produk terpisah).
     "restaurantName": "DEMO Dapur Pandan Semarang",
     "categoryId": "22222222-2222-4222-8222-222222222201",
     "name": "DEMO Nasi Ayam Panggang Sambal",
-    "description": "Menu fiktif untuk data DEMO Rasora. Bukan menu atau harga aktual.",
+    "description": "Menu fiktif untuk data DEMO Bite N Byte. Bukan menu atau harga aktual.",
     "imageUrl": null,
     "isActive": true,
     "variantGroups": [

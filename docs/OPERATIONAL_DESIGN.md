@@ -1,4 +1,4 @@
-# Rasora — P3 Sprint 1 Operational Backend Design
+# Bite N Byte — P3 Sprint 1 Operational Backend Design
 
 Status: **Draft untuk review P2/P1**, belum menjadi schema final atau migration aktif.
 

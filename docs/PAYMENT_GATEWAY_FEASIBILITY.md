@@ -1,6 +1,6 @@
 # P3 – Midtrans Payment Gateway Decision and Feasibility (Sprint 1)
 
-**Project:** Rasora Food Aggregator
+**Project:** Bite N Byte Food Aggregator
 **Provider selected:** Midtrans
 **Integration approach under consideration:** Midtrans Snap
 **Research date:** 12 December 2026
@@ -8,7 +8,7 @@
 
 ## 1. Decision
 
-Midtrans is selected as Rasora's payment gateway for the planned promotion-package invoice workflow.
+Midtrans is selected as Bite N Byte's payment gateway for the planned promotion-package invoice workflow.
 
 The initial integration direction is to use **Midtrans Snap** for hosted checkout, subject to confirmation of the merchant account's enabled payment channels and team agreement on the final checkout experience.
 
@@ -32,9 +32,9 @@ Do not put the Midtrans Server Key in browser code, public environment variables
 
 ## 3. Why Midtrans fits the current use case
 
-Rasora's planned payment use case is domestic Indonesian Rupiah payment for UMKM promotion packages. Midtrans documents Indonesian payment options including bank transfer/virtual account, e-wallet, cards, over-the-counter payment, and cardless credit. It also supports integrating only selected payment methods rather than enabling every channel.
+Bite N Byte's planned payment use case is domestic Indonesian Rupiah payment for UMKM promotion packages. Midtrans documents Indonesian payment options including bank transfer/virtual account, e-wallet, cards, over-the-counter payment, and cardless credit. It also supports integrating only selected payment methods rather than enabling every channel.
 
-Snap is the preferred initial checkout direction because it provides a hosted payment experience and can reduce the amount of payment UI that Rasora must build and maintain.
+Snap is the preferred initial checkout direction because it provides a hosted payment experience and can reduce the amount of payment UI that Bite N Byte must build and maintain.
 
 Official references:
 
@@ -63,8 +63,8 @@ Official reference:
 4. The backend requests a Snap transaction from Midtrans using its server credential and the local invoice reference.
 5. The backend stores the Snap token/checkout URL and returns only the required checkout information to the client.
 6. The customer completes or abandons payment through Snap.
-7. Midtrans sends an HTTP(S) POST notification to Rasora when payment is completed or the transaction status changes.
-8. Rasora verifies the notification, checks invoice identity/amount/currency, and performs an idempotent state transition.
+7. Midtrans sends an HTTP(S) POST notification to Bite N Byte when payment is completed or the transaction status changes.
+8. Bite N Byte verifies the notification, checks invoice identity/amount/currency, and performs an idempotent state transition.
 9. If notification delivery is delayed or uncertain, the backend can query Midtrans transaction status as a reconciliation step.
 
 ### Notification authenticity
@@ -91,7 +91,7 @@ Not every payment method returns `fraud_status`; absence of that field is not by
 
 ### Idempotency and safe processing
 
-Midtrans notes that duplicate notifications can occur in rare cases. Rasora must therefore:
+Midtrans notes that duplicate notifications can occur in rare cases. Bite N Byte must therefore:
 
 - Treat the local invoice/order reference as a unique business key.
 - Store the provider transaction identifier and the status event information needed for audit/reconciliation.
@@ -106,7 +106,7 @@ Official reference:
 
 ## 6. Invoice deadline and transaction expiry
 
-Rasora should own a canonical invoice deadline in its database, for example `payment_invoices.expires_at`, stored as a UTC timestamp. This is the application's deadline and must be enforced by the backend.
+Bite N Byte should own a canonical invoice deadline in its database, for example `payment_invoices.expires_at`, stored as a UTC timestamp. This is the application's deadline and must be enforced by the backend.
 
 Midtrans Snap supports custom transaction expiry with the `expiry` object, using:
 
@@ -137,11 +137,11 @@ The current API reference lists these supported payment types for Refund Transac
 - `kredivo`
 - `akulaku`
 
-The general Midtrans refund help article describes refund support at a broader category level (credit card, e-wallet, QRIS, ShopeePay, and Akulaku) and states that unsupported methods must be refunded by the merchant outside the provider flow. Therefore, Rasora must confirm exact refund eligibility for each enabled payment channel and the merchant account before promising automatic refunds.
+The general Midtrans refund help article describes refund support at a broader category level (credit card, e-wallet, QRIS, ShopeePay, and Akulaku) and states that unsupported methods must be refunded by the merchant outside the provider flow. Therefore, Bite N Byte must confirm exact refund eligibility for each enabled payment channel and the merchant account before promising automatic refunds.
 
 The Refund API uses a merchant-provided `refund_key` as a unique identifier. Reuse the same key when retrying the same refund request; generate a new key only for a genuinely new refund request. Refund handling must remain asynchronous and idempotent, and the local invoice/refund record should not be marked fully refunded merely because a request was submitted.
 
-**Implication for Rasora:** A manual refund workflow may be necessary for payment channels not supported by Midtrans's refund API. The admin refund policy should distinguish `refund_requested`, `refund_pending`, `refunded`, `refund_failed`, and manual-refund handling as appropriate to the agreed schema/workflow.
+**Implication for Bite N Byte:** A manual refund workflow may be necessary for payment channels not supported by Midtrans's refund API. The admin refund policy should distinguish `refund_requested`, `refund_pending`, `refunded`, `refund_failed`, and manual-refund handling as appropriate to the agreed schema/workflow.
 
 Official references:
 
@@ -165,7 +165,7 @@ The Midtrans Indonesia pricing page currently publishes the following examples f
 | Akulaku PayLater | 1,7% |
 | Kredivo | 2% |
 
-These are public pricing-page examples, not a binding quote for Rasora. Rates can differ by merchant/business category, channel, tax treatment, agreement, and account status. Reconfirm the applicable rate with Midtrans during merchant onboarding before using it in business calculations or customer-facing disclosures.
+These are public pricing-page examples, not a binding quote for Bite N Byte. Rates can differ by merchant/business category, channel, tax treatment, agreement, and account status. Reconfirm the applicable rate with Midtrans during merchant onboarding before using it in business calculations or customer-facing disclosures.
 
 Official reference:
 
@@ -175,7 +175,7 @@ Official reference:
 
 ### Decisions recorded
 
-- [x] Midtrans is the selected payment gateway for the Rasora implementation direction.
+- [x] Midtrans is the selected payment gateway for the Bite N Byte implementation direction.
 - [x] Midtrans Sandbox is the target environment for development and end-to-end testing.
 - [x] Midtrans Snap is the preferred initial checkout approach, subject to team confirmation of the frontend checkout experience.
 - [x] Server-side notification verification and idempotent invoice updates are mandatory design requirements.
@@ -185,7 +185,7 @@ Official reference:
 - [ ] Merchant onboarding eligibility and required business documents.
 - [ ] Sandbox account access and server/client key availability.
 - [ ] Exact payment channels to enable for the first release.
-- [ ] Actual fee schedule for Rasora's merchant category.
+- [ ] Actual fee schedule for Bite N Byte's merchant category.
 - [ ] Exact refund eligibility and refund window for the enabled channels.
 - [ ] Public HTTPS callback URL for Sandbox testing.
 - [ ] Invoice expiry duration and policy for late payment.
@@ -209,4 +209,4 @@ Official reference:
 
 ---
 
-**Final status:** Midtrans has been selected as Rasora's target payment gateway. Feasibility has been documented from Midtrans's official materials. Merchant onboarding, Sandbox transaction execution, webhook testing, and payment implementation remain pending future sprint work.
+**Final status:** Midtrans has been selected as Bite N Byte's target payment gateway. Feasibility has been documented from Midtrans's official materials. Merchant onboarding, Sandbox transaction execution, webhook testing, and payment implementation remain pending future sprint work.

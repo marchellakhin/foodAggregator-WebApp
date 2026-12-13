@@ -1,5 +1,5 @@
 -- ================================================================
--- RASORA WEB APP
+-- BITE N BYTE WEB APP
 -- SPRINT 1 - P3 OPERATIONAL SCHEMA
 -- PostgreSQL / Supabase
 -- Depends on: 001_initial_schema.sql (P2)

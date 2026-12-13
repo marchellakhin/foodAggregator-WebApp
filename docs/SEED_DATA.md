@@ -1,4 +1,4 @@
-# Rasora — Development Seed Data (DEMO)
+# Bite N Byte — Development Seed Data (DEMO)
 
 File: `supabase/seed.sql`
 
@@ -394,7 +394,7 @@ Contoh sukses:
 {
   "data": {
     "status": "ok",
-    "service": "rasora-backend",
+    "service": "bite-n-byte-backend",
     "database": "ok",
     "timestamp": "2026-12-12T00:00:00.000Z"
   }

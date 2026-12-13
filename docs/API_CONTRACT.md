@@ -1,4 +1,4 @@
-# Rasora API Contract — Auth P2 Sprint 1
+# Bite N Byte API Contract — Auth P2 Sprint 1
 
 Dokumen ini adalah kontrak resmi untuk endpoint autentikasi yang dipakai P1 (frontend)
 dan P3 (backend operasional). Kontrak mengikuti implementasi kode, bukan rencana.
@@ -213,7 +213,7 @@ Mendukung dua bentuk parameter:
 ### Perilaku
 
 - Sukses: redirect ke `next` (default `/`).
-- Gagal: redirect ke `/login?error=<pesan>`.
+- Gagal: redirect ke `/auth/login?error=<kode>`.
 - Endpoint ini tidak mengembalikan JSON.
 
 `next` divalidasi agar tidak menjadi open redirect.
@@ -290,7 +290,7 @@ Supabase project (bukan di repo):
   nilai yang sama dengan `NEXT_PUBLIC_SITE_URL`, mis. `http://localhost:3000`.
 - **Redirect URLs** harus mencakup:
   - `http://localhost:3000/api/auth/callback`
-  - URL production, mis. `https://rasora.example.com/api/auth/callback`
+  - URL production, mis. `https://bite-n-byte.example.com/api/auth/callback`
 
 ### 9.3 Google OAuth
 
