@@ -1,142 +1,91 @@
-import Link from "next/link";
-import {
-  ArrowUpRight,
-  Bell,
-  ChevronRight,
-  CircleUserRound,
-  LockKeyhole,
-} from "lucide-react";
-import Badge from "@/components/ui/badge";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { BadgeCheck, Clock3, Heart, MapPin, UserRound } from "lucide-react";
 import Card from "@/components/ui/card";
-import { profileService } from "@/features/profile/services";
+import LogoutButton from "@/components/layout/logout-button";
+import LoadingState from "@/components/ui/loading-state";
+import { getProfileOverview } from "@/features/profile/services";
 
-const accountSections = [
-  {
-    icon: CircleUserRound,
-    title: "Informasi akun",
-    description: "Nama dan detail profil dasar",
-    status: "Pratinjau",
-  },
-  {
-    icon: LockKeyhole,
-    title: "Keamanan akun",
-    description: "Pengaturan kata sandi dan akses",
-    status: "Belum tersedia",
-  },
-  {
-    icon: Bell,
-    title: "Preferensi notifikasi",
-    description: "Atur pengingat dan pembaruan",
-    status: "Belum tersedia",
-  },
-];
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<LoadingState label="Memuat profil..." />}>
+      <ProfileContent />
+    </Suspense>
+  );
+}
 
-export default async function ProfilePage() {
-  const profile = await profileService.getProfileOverview();
+async function ProfileContent() {
+  const profile = await getProfileOverview();
+  if (!profile) redirect("/auth/login?next=%2Fprofile");
+
+  const accountSections = [
+    { icon: UserRound, title: "Informasi akun", status: "Dari sesi Supabase" },
+    { icon: MapPin, title: "Alamat", status: "Belum tersedia di Sprint 1" },
+    { icon: Heart, title: "Favorit", status: "Belum tersedia di Sprint 1" },
+    { icon: Clock3, title: "Riwayat aktivitas", status: "Belum tersedia di Sprint 1" },
+  ];
 
   return (
-    <section className="mx-auto max-w-5xl">
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-3xl">
-            Profil
-          </h1>
-          <p className="mt-1 text-sm text-rasora-muted">
-            Informasi akun pengguna Rasora
-          </p>
-        </div>
-        <Badge variant="neutral">Data simulasi</Badge>
+    <section className="mx-auto max-w-4xl">
+      <div className="mb-7">
+        <p className="text-sm font-semibold text-bite-tomato">Akunmu</p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.04em] text-bite-ink">
+          Profil
+        </h1>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <Card className="flex flex-col justify-between p-6 sm:p-7">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-rasora-muted">
-              {profile.accountLabel}
-            </p>
-            <div className="mt-6 flex items-center gap-4">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-rasora-red text-base font-bold text-white">
-                {profile.initials}
-              </div>
-              <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold text-foreground">
-                  {profile.displayName}
-                </h2>
-                <p className="mt-0.5 truncate text-sm text-rasora-muted">
-                  {profile.email}
-                </p>
-              </div>
+      <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+        <Card className="p-6 sm:p-7">
+          <div className="flex items-center gap-4">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-bite-tomato text-lg font-bold text-white">
+              {profile.initials}
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold text-bite-ink">
+                {profile.displayName}
+              </h2>
+              <p className="truncate text-sm text-bite-muted">{profile.email}</p>
             </div>
           </div>
 
-          <div className="mt-7 border-t border-rasora-border pt-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-rasora-muted">Status akun</span>
-              <span className="rounded-full border border-rasora-border bg-rasora-surface px-3 py-1 font-medium text-foreground">
-                {profile.memberSince}
-              </span>
+          <dl className="mt-7 space-y-3 border-t border-bite-border pt-5 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-bite-muted">Akun</dt>
+              <dd className="font-semibold text-bite-ink">{profile.accountLabel}</dd>
             </div>
-            <p className="mt-3 text-xs leading-5 text-rasora-muted">
-              Halaman ini menampilkan data profil contoh untuk Sprint 1 dan
-              belum terhubung ke backend.
-            </p>
-          </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-bite-muted">Bergabung</dt>
+              <dd className="font-semibold text-bite-ink">{profile.memberSince}</dd>
+            </div>
+          </dl>
+
+          <LogoutButton className="mt-6" />
         </Card>
 
         <Card className="overflow-hidden p-0 sm:p-0">
-          <div className="border-b border-rasora-border px-5 py-4 sm:px-6">
-            <h2 className="text-base font-semibold text-foreground">
-              Pengaturan akun
-            </h2>
+          <div className="border-b border-bite-border px-5 py-4 sm:px-6">
+            <h2 className="text-base font-bold text-bite-ink">Ruang personal</h2>
+            <p className="mt-1 text-sm text-bite-muted">
+              Informasi akunmu sudah terhubung ke sesi.
+            </p>
           </div>
-          <ul className="divide-y divide-rasora-border">
-            {accountSections.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <li
-                  key={item.title}
-                  className="flex items-center gap-3.5 px-5 py-4 sm:px-6"
-                >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rasora-orange-soft text-rasora-red">
-                    <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-rasora-muted">
-                      {item.description}
-                    </p>
-                  </div>
-                  <span className="hidden text-xs font-medium text-rasora-muted sm:inline">
-                    {item.status}
-                  </span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="shrink-0 text-rasora-muted"
-                    size={16}
-                  />
-                </li>
-              );
-            })}
+          <ul className="divide-y divide-bite-border">
+            {accountSections.map(({ icon: Icon, title, status }) => (
+              <li key={title} className="flex items-center gap-3.5 px-5 py-4 sm:px-6">
+                <Icon aria-hidden="true" className="shrink-0 text-bite-tomato" size={18} />
+                <span className="min-w-0 flex-1 text-sm font-semibold text-bite-ink">
+                  {title}
+                </span>
+                <span className="text-right text-xs text-bite-muted">{status}</span>
+              </li>
+            ))}
           </ul>
-          <div className="border-t border-rasora-border bg-rasora-surface/70 px-5 py-3.5 sm:px-6">
-            <Link
-              href="/auth/login"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-rasora-red transition-colors hover:text-rasora-red-hover"
-            >
-              Buka halaman masuk
-              <ArrowUpRight aria-hidden="true" size={14} />
-            </Link>
+          <div className="flex items-center gap-2 border-t border-bite-border bg-bite-surface/60 px-5 py-3.5 text-xs leading-5 text-bite-muted sm:px-6">
+            <BadgeCheck aria-hidden="true" className="shrink-0 text-bite-green" size={16} />
+            Sesi dan identitas akun dibaca dari backend.
           </div>
         </Card>
       </div>
-
-      <p className="mt-5 text-center text-xs text-rasora-muted">
-        Fitur favorit, riwayat, dan pengelolaan alamat belum termasuk dalam
-        Sprint 1.
-      </p>
     </section>
   );
 }
