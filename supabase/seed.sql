@@ -65,10 +65,11 @@ SET
 -- 3. RESTAURANTS (2, fictional, Semarang)
 -- =====================================================
 
-INSERT INTO public.restaurants (id, name, description, address, image_url, is_active)
+INSERT INTO public.restaurants (id, slug, name, description, address, image_url, is_active)
 VALUES
     (
         '11111111-1111-4111-8111-111111111101',
+        'demo-dapur-pandan-semarang',
         'DEMO Dapur Pandan Semarang',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 1, Semarang (alamat fiktif)',
@@ -77,6 +78,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111102',
+        'demo-warung-melati-semarang',
         'DEMO Warung Melati Semarang',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 2, Semarang (alamat fiktif)',
@@ -85,6 +87,7 @@ VALUES
     )
 ON CONFLICT (id) DO UPDATE
 SET
+    slug = EXCLUDED.slug,
     name = EXCLUDED.name,
     description = EXCLUDED.description,
     address = EXCLUDED.address,
@@ -570,10 +573,11 @@ SET
 -- Fictional restaurants across Semarang areas.
 -- =====================================================
 
-INSERT INTO public.restaurants (id, name, description, address, image_url, is_active)
+INSERT INTO public.restaurants (id, slug, name, description, address, image_url, is_active)
 VALUES
     (
         '11111111-1111-4111-8111-111111111103',
+        'demo-kedai-banyumanik',
         'DEMO Kedai Banyumanik',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 3, Banyumanik, Semarang (alamat fiktif)',
@@ -582,6 +586,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111104',
+        'demo-warung-tembalang',
         'DEMO Warung Tembalang',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 4, Tembalang, Semarang (alamat fiktif)',
@@ -590,6 +595,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111105',
+        'demo-dapur-simpang-lima',
         'DEMO Dapur Simpang Lima',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 5, Simpang Lima, Semarang (alamat fiktif)',
@@ -598,6 +604,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111106',
+        'demo-kantin-pedurungan',
         'DEMO Kantin Pedurungan',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 6, Pedurungan, Semarang (alamat fiktif)',
@@ -606,6 +613,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111107',
+        'demo-rumah-makan-candisari',
         'DEMO Rumah Makan Candisari',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 7, Candisari, Semarang (alamat fiktif)',
@@ -614,6 +622,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111108',
+        'demo-warung-gajahmungkur',
         'DEMO Warung Gajahmungkur',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 8, Gajahmungkur, Semarang (alamat fiktif)',
@@ -622,6 +631,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111109',
+        'demo-coffee-ngaliyan',
         'DEMO Coffee Ngaliyan',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 9, Ngaliyan, Semarang (alamat fiktif)',
@@ -630,6 +640,7 @@ VALUES
     ),
     (
         '11111111-1111-4111-8111-111111111110',
+        'demo-bakery-gunungpati',
         'DEMO Bakery Gunungpati',
         'Restoran fiktif untuk data DEMO Rasora. Bukan mitra resmi GoFood atau GrabFood.',
         'Jl. Contoh Demo No. 10, Gunungpati, Semarang (alamat fiktif)',
@@ -638,6 +649,7 @@ VALUES
     )
 ON CONFLICT (id) DO UPDATE
 SET
+    slug = EXCLUDED.slug,
     name = EXCLUDED.name,
     description = EXCLUDED.description,
     address = EXCLUDED.address,
