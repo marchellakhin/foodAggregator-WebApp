@@ -2,7 +2,7 @@
 
 Status: **Implemented endpoints + planned endpoints for coordination**  
 Owner: Programmer 3 — UMKM & Business Operations  
-Last updated: 12 December 2026
+Last updated: 13 December 2026
 
 Dokumen ini memisahkan endpoint yang sudah tersedia di backend P3 dari endpoint yang masih direncanakan untuk sprint berikutnya. P1 dapat mengintegrasikan endpoint berstatus **Implemented**. Endpoint berstatus **Planned** belum boleh dianggap tersedia sampai implementasi dan pengujian selesai.
 
@@ -202,17 +202,166 @@ Response `201`:
 }
 ```
 
-### 2.4 Error umum submission
+### 2.4 Daftar dan detail paket promosi aktif
+
+Endpoint paket promosi hanya dapat diakses User yang sudah login. Paket nonaktif tidak ditampilkan dan diperlakukan sebagai tidak ditemukan pada endpoint detail.
+
+**Daftar paket**
+
+`GET /api/umkm/promotion-packages`
+
+Response `200`:
+
+```json
+{
+  "data": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "name": "Paket Basic",
+      "description": "Promosi selama tujuh hari",
+      "priceAmount": 50000,
+      "currency": "IDR",
+      "durationDays": 7,
+      "terms": "Berlaku untuk satu restoran."
+    }
+  ]
+}
+```
+
+Jika belum ada paket aktif, `data` berupa array kosong.
+
+**Detail paket**
+
+`GET /api/umkm/promotion-packages/[id]`
+
+`id` harus berupa UUID paket. Response `200` menggunakan bentuk objek paket yang sama dengan satu item pada daftar. ID bukan UUID menghasilkan `400 VALIDATION_ERROR`; paket tidak ditemukan atau nonaktif menghasilkan `404 PROMOTION_PACKAGE_NOT_FOUND`.
+
+Field harga dan durasi dibaca dari database. Client tidak mengirim harga atau durasi sebagai nilai tepercaya ketika membuat pengajuan promosi.
+
+### 2.5 Membaca daftar pengajuan milik User
+
+`GET /api/umkm/submissions?page=1&pageSize=20&type=claim&status=pending_approval`
+
+Akses: hanya User yang sudah login. Daftar selalu dibatasi ke `applicant_id` dari session; client tidak dapat meminta daftar milik user lain.
+
+Query opsional:
+- `page`: integer mulai dari 1, default `1`.
+- `pageSize`: integer 1–50, default `20`.
+- `type`: `claim`, `correction`, atau `promotion`.
+- `status`: `pending_approval`, `revision_requested`, `approved`, `rejected`, `pending_payment`, `expired`, atau `cancelled`.
+
+Urutan default: `submitted_at` terbaru lebih dahulu.
+
+Response `200`:
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "type": "claim",
+        "status": "pending_approval",
+        "restaurantId": "11111111-1111-4111-8111-111111111111",
+        "restaurant": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "name": "Warung Soto Bening",
+          "address": "Tembalang, Semarang",
+          "imageUrl": null
+        },
+        "submittedAt": "2026-12-12T08:00:00.000Z",
+        "resubmittedAt": null,
+        "createdAt": "2026-12-12T08:00:00.000Z",
+        "updatedAt": "2026-12-12T08:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}
+```
+
+Jika belum ada pengajuan, `items` berupa array kosong dan nilai pagination tetap dikirim. `restaurant` dapat bernilai `null` apabila data restoran tidak dapat dibaca melalui policy katalog; `restaurantId` tetap tersedia.
+
+### 2.6 Membaca detail pengajuan
+
+`GET /api/umkm/submissions/[id]`
+
+Akses: pemilik pengajuan atau Admin. User hanya dapat membaca pengajuannya sendiri. Admin dapat membaca submission untuk kebutuhan operasional.
+
+Response `200` berisi field umum submission, `restaurant`, `details`, dan `reviews`. Bentuk `details` mengikuti tipe pengajuan:
+
+- `details.claim`: `applicantFullName`, `applicantPhone`, `businessRelationship`, `socialMediaUrl`, `officialContact`, dan `additionalInformation`.
+- `details.correction`: `additionalInformation` dan array `items` berisi `id`, `fieldKey`, `fieldLabel`, `currentValue`, `proposedValue`, `reason`, serta `sortOrder`.
+- `details.promotion`: `package` berisi snapshot `id`, `name`, `priceAmount`, `currency`, `durationDays`, dan `terms`, serta `promotionTitle`, `promotionDescription`, dan `startsAt`.
+
+`reviews` berisi `id`, `action`, `note`, dan `reviewedAt`, diurutkan terbaru lebih dahulu. User hanya menerima review dengan `visible_to_applicant = true`; Admin dapat membaca seluruh review sesuai RLS. Detail paket promosi berasal dari snapshot ketika submission dibuat, bukan dari nilai paket terbaru.
+
+Contoh response detail Claim:
+
+```json
+{
+  "data": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "type": "claim",
+    "status": "revision_requested",
+    "restaurantId": "11111111-1111-4111-8111-111111111111",
+    "restaurant": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "Warung Soto Bening",
+      "address": "Tembalang, Semarang",
+      "imageUrl": null
+    },
+    "submittedAt": "2026-12-12T08:00:00.000Z",
+    "resubmittedAt": null,
+    "createdAt": "2026-12-12T08:00:00.000Z",
+    "updatedAt": "2026-12-12T08:00:00.000Z",
+    "cancelledAt": null,
+    "cancelReason": null,
+    "details": {
+      "claim": {
+        "applicantFullName": "Nama Pemohon",
+        "applicantPhone": "081234567890",
+        "businessRelationship": "Pemilik",
+        "socialMediaUrl": null,
+        "officialContact": "081234567890",
+        "additionalInformation": null
+      }
+    },
+    "reviews": [
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "action": "request_revision",
+        "note": "Mohon unggah bukti kepemilikan.",
+        "reviewedAt": "2026-12-13T08:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+Metadata lampiran tetap diambil melalui endpoint Attachment pada bagian 4. Pembacaan detail submission tidak mengembalikan signed URL atau isi file.
+
+### 2.7 Error umum submission
 
 | HTTP | Code | Kondisi |
 |---|---|---|
 | 400 | `INVALID_JSON` | Request body bukan JSON valid |
 | 400 | `VALIDATION_ERROR` | Field wajib, UUID, tanggal, atau item koreksi tidak valid |
+| 400 | `INVALID_PAGINATION` | Parameter pagination tidak valid |
+| 400 | `INVALID_SUBMISSION_ID` | ID submission bukan UUID valid |
+| 400 | `INVALID_SUBMISSION_TYPE` / `INVALID_SUBMISSION_STATUS` | Filter tipe atau status tidak valid |
 | 400 | `INVALID_REFERENCE` | ID restoran/paket tidak ditemukan atau referensi tidak valid |
 | 401 | `UNAUTHENTICATED` | User belum login |
-| 403 | `FORBIDDEN` | Role bukan `user` atau tidak memiliki izin |
+| 403 | `FORBIDDEN` | Role tidak diizinkan atau tidak memiliki akses |
+| 404 | `SUBMISSION_NOT_FOUND` | Submission tidak ditemukan atau bukan milik User yang meminta |
 | 409 | `RESTAURANT_ALREADY_VERIFIED` | Restoran sudah memiliki klaim kepemilikan yang disetujui |
 | 500 | `SUBMISSION_CREATE_FAILED` | Pembuatan submission gagal karena kesalahan database tak terpetakan |
+| 500 | `SUBMISSION_FETCH_FAILED` | Pembacaan daftar/detail submission gagal |
 | 500 | `INTERNAL_ERROR` | Kesalahan server yang tidak terduga |
 
 ---
@@ -413,29 +562,27 @@ Signed URL berlaku selama 300 detik (5 menit). Frontend tidak boleh menyimpan at
 
 Endpoint di bagian ini merupakan target implementasi berdasarkan Sprint Plan. Endpoint belum dianggap tersedia untuk dipanggil frontend sampai implementasi selesai dan kontrak detail disepakati.
 
-### 5.1 Paket promosi — target Sprint 2
+### 5.1 Manajemen paket promosi oleh Admin
 
 | Method | Endpoint usulan | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/api/umkm/promotion-packages` | User | Daftar paket aktif |
-| GET | `/api/umkm/promotion-packages/[id]` | User | Detail paket aktif |
 | POST | `/api/admin/promotion-packages` | Admin | Tambah paket |
 | PATCH | `/api/admin/promotion-packages/[id]` | Admin | Edit paket |
 | PATCH | `/api/admin/promotion-packages/[id]/deactivate` | Admin | Nonaktifkan paket |
 
-Field database paket yang tersedia: `id`, `name`, `description`, `price_amount`, `currency`, `duration_days`, `terms`, dan `is_active`. Bentuk payload final dan response perlu disejajarkan dengan kebutuhan layar P1.
+GET daftar dan detail paket aktif untuk User sudah diimplementasikan pada bagian 2.4. Manajemen paket oleh Admin masih menjadi pekerjaan terpisah.
+
+Field database paket yang tersedia: `id`, `name`, `description`, `price_amount`, `currency`, `duration_days`, `terms`, dan `is_active`.
 
 Harga/durasi paket yang sudah dipakai submission harus tetap berupa snapshot agar perubahan paket tidak mengubah pengajuan/invoice yang sudah dibuat.
 
-### 5.2 Read/list pengajuan — target Sprint 2
+### 5.2 Daftar pengajuan Admin — target Sprint 2
 
 | Method | Endpoint usulan | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/api/umkm/submissions` | User | Daftar pengajuan milik user session |
-| GET | `/api/umkm/submissions/[id]` | Pemilik/Admin | Detail submission terbaru dan catatan yang terlihat bagi pemohon |
 | GET | `/api/admin/submissions` | Admin | Daftar pengajuan dengan filter tipe/status dan pagination |
 
-Filter, sorting, pagination, dan field detail final perlu disepakati berdasarkan layar yang dikerjakan P1.
+Daftar pengajuan User dan detail submission pemilik/Admin sudah diimplementasikan pada bagian 2.5–2.6. Endpoint daftar Admin masih direncanakan untuk Sprint 2.
 
 ### 5.3 Resubmit, cancel, dan review — target Sprint 3
 
