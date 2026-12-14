@@ -299,6 +299,52 @@ export default async function Page() {
 
 Ingat: `lib/auth` tidak boleh diimpor ke Client Component.
 
+### 3.8 Integrasi katalog dan import Sprint 2
+
+Katalog publik tidak memerlukan login:
+
+- `GET /api/categories`
+- `GET /api/restaurants`
+- `GET /api/restaurants/{idOrSlug}`
+- `GET /api/restaurants/{idOrSlug}/products`
+- `GET /api/products/{uuid}`
+
+Katalog Admin memerlukan role `admin`:
+
+- `/api/admin/restaurants`, `/api/admin/categories`, `/api/admin/products`
+- `/api/admin/products/{id}/variant-groups`,
+  `/api/admin/variant-groups/{id}/options`
+- `/api/admin/products/{id}/offers`,
+  `/api/admin/offers/{id}/prices`,
+  `/api/admin/offers/{id}/availability`
+- `/api/admin/platforms`
+
+Import Admin:
+
+- `GET /api/admin/catalog/import/template?format=csv|xlsx`
+- `POST /api/admin/catalog/import/preview` (`multipart/form-data`, field
+  `file`)
+- `POST /api/admin/catalog/import/commit` (JSON preview rows)
+- `POST /api/admin/catalog/import/error-report`
+
+Aturan penting:
+
+1. **Jangan menulis tabel katalog langsung dari P3.** Gunakan endpoint katalog
+   P2 di atas agar validasi, soft delete, dan riwayat harga/ketersediaan tetap
+   konsisten.
+2. **Delete bersifat soft delete.** Restoran/produk/kategori/varian/offer
+   dinonaktifkan dengan `is_active = false`; data historis tidak dihapus.
+3. **Riwayat harga dan availability bersifat append-only.** Jangan menimpa
+   baris lama; tambahkan record baru.
+4. **Import commit bersifat atomik.** Gunakan `all_or_nothing` bila seluruh
+   baris harus berhasil, atau `valid_only` untuk melewati baris bermasalah.
+5. Terapkan migration `005_catalog_sprint2.sql` dan
+   `006_catalog_import_and_soft_delete.sql` secara manual sebelum memakai slug,
+   soft delete kategori/varian, atau import commit.
+
+Kontrak lengkap: `docs/CATALOG_API_CONTRACT.md`. Format import:
+`docs/CATALOG_IMPORT_FORMAT.md`.
+
 ---
 
 ## 4. Peran `proxy.js`
@@ -334,6 +380,9 @@ Rincian langkah ada di `docs/API_CONTRACT.md` bagian 9.
   menjalankan seed manual ada di `docs/SEED_DATA.md`.
 - Contoh response katalog (restoran, menu, detail produk) ada di
   `docs/CATALOG_API_CONTRACT.md`.
+- Format import katalog Admin ada di `docs/CATALOG_IMPORT_FORMAT.md`.
+- Jalankan migration 005 dan 006 secara manual sebelum seed, lalu jalankan
+  `supabase/seed.sql`. Seed sudah mengisi `slug` untuk 10 restoran demo.
 - Health check Sprint 1: `GET /api/health`.
 - Semua data seed berlabel **DEMO** dan bukan data aktual/mitra resmi. Jangan
   menjalankan `db reset` atau `db push` hanya untuk seed.

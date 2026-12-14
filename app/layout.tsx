@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     "Temukan restoran dan bandingkan harga menu GoFood dan GrabFood.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children, }: { children: React.ReactNode; }) {
   return (
     <html lang="id" className={`${manrope.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
