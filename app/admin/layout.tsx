@@ -1,8 +1,26 @@
+import { Suspense } from "react";
 import type { ReactNode } from "react";
 import AdminHeader from "@/components/layout/admin-header";
 import AdminSidebar from "@/components/layout/admin-sidebar";
+import { getCurrentUser, getUserRole } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import LoadingState from "@/components/ui/loading-state";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<LoadingState label="Memeriksa akses admin..." />}>
+      <AuthorizedAdminLayout>{children}</AuthorizedAdminLayout>
+    </Suspense>
+  );
+}
+
+async function AuthorizedAdminLayout({ children }: { children: ReactNode }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/auth/login?next=%2Fadmin");
+
+  const role = await getUserRole(user.id);
+  if (role !== "admin") redirect("/access-denied?from=admin");
+
   return (
     <div className="min-h-screen bg-background md:flex">
       <AdminSidebar />

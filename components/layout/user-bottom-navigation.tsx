@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleUserRound, Compass } from "lucide-react";
+import { House, UserRound } from "lucide-react";
 
 const navigationItems = [
   {
     href: "/explore",
-    label: "Jelajahi",
-    icon: Compass,
+    label: "Explore",
+    icon: House,
   },
   {
     href: "/profile",
-    label: "Profil",
-    icon: CircleUserRound,
+    label: "Profile",
+    icon: UserRound,
   },
 ];
 
@@ -22,10 +22,10 @@ export default function UserBottomNavigation() {
 
   return (
     <nav
-      aria-label="Navigasi mobile"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
+      aria-label="Navigasi utama mobile"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
     >
-      <ul className="pointer-events-auto mx-auto grid max-w-xs grid-cols-2 gap-1.5 rounded-2xl border border-rasora-border bg-white/95 p-1.5 shadow-[0_8px_28px_rgba(19,27,38,0.12)] backdrop-blur-md">
+      <ul className="pointer-events-auto flex w-fit max-w-full items-center gap-1 rounded-full bg-bite-ink p-1 shadow-[0_8px_24px_rgba(31,26,23,0.14)]">
         {navigationItems.map((item) => {
           const isActive =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -36,14 +36,17 @@ export default function UserBottomNavigation() {
               <Link
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition-colors ${
+                aria-label={item.label}
+                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                   isActive
-                    ? "bg-rasora-ink text-white shadow-xs"
-                    : "text-rasora-muted hover:bg-rasora-surface hover:text-foreground"
+                    ? "bg-bite-tomato pl-1 pr-4"
+                    : "px-1 hover:bg-white/10"
                 }`}
               >
-                <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-                {item.label}
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-bite-ink">
+                  <Icon aria-hidden="true" size={18} strokeWidth={1.9} />
+                </span>
+                {isActive ? <span>{item.label}</span> : null}
               </Link>
             </li>
           );

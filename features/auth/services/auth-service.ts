@@ -18,10 +18,13 @@ export type AuthServiceResult =
       success: true;
       message: string;
       email: string;
+      role?: "user" | "admin" | null;
+      requiresEmailVerification?: boolean;
     }
   | {
       success: false;
       message: string;
+      code?: string;
     };
 
 export interface AuthService {

@@ -21,7 +21,7 @@ export async function POST(request) {
     type: "signup",
     email,
     options: {
-      emailRedirectTo: buildAuthCallbackUrl(request, "/"),
+      emailRedirectTo: buildAuthCallbackUrl(request, "/explore"),
     },
   });
 

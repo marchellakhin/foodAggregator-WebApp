@@ -1,4 +1,4 @@
-# Rasora — P3 API Contract
+# Bite N Byte — P3 API Contract
 
 Status: **Implemented endpoints + planned endpoints for coordination**  
 Owner: Programmer 3 — UMKM & Business Operations  

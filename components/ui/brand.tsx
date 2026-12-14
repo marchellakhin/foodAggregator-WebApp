@@ -1,43 +1,32 @@
-import Image from "next/image";
 import Link from "next/link";
+import Image from "next/image";
 
 interface BrandProps {
   href?: string;
   size?: "small" | "large";
   className?: string;
-  showWordmark?: boolean;
 }
 
 export default function Brand({
   className = "",
   href = "/",
-  showWordmark = true,
   size = "small",
 }: BrandProps) {
-  const markSize = size === "large" ? 36 : 32;
-
   return (
     <Link
       href={href}
-      aria-label="Rasora — halaman utama"
-      className={`group inline-flex w-fit items-center gap-2.5 ${className}`}
+      aria-label="Bite N Byte, halaman utama"
+      className={`group inline-flex w-fit items-center ${className}`}
     >
       <Image
-        src="/rasora-mark.svg"
+        src="/bitenbyte-logotype.png"
         alt=""
-        width={markSize}
-        height={markSize}
-        className="shrink-0 transition-transform duration-200 motion-reduce:transition-none group-hover:scale-[1.03]"
+        width={size === "large" ? 64 : 52}
+        height={size === "large" ? 64 : 52}
+        sizes="64px"
+        className={`${size === "large" ? "size-16" : "size-[52px]"} object-contain transition-transform group-hover:scale-[1.03] group-focus-visible:scale-[1.03]`}
+        priority
       />
-      {showWordmark ? (
-        <span
-          className={`font-bold tracking-[-0.025em] text-foreground ${
-            size === "large" ? "text-xl" : "text-lg"
-          }`}
-        >
-          Rasora
-        </span>
-      ) : null}
     </Link>
   );
 }

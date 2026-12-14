@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import Alert from "@/components/ui/alert";
 import Button from "@/components/ui/button";
@@ -23,6 +24,7 @@ interface RegisterErrors {
 }
 
 export default function RegisterForm() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,7 +51,12 @@ export default function RegisterForm() {
 
     setIsSubmitting(true);
     try {
-      setResult(await authService.register({ name, email, password }));
+      const response = await authService.register({ name, email, password });
+      setResult(response);
+      if (response.success && !response.requiresEmailVerification && response.role) {
+        router.replace(response.role === "admin" ? "/admin" : "/explore");
+        router.refresh();
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -61,15 +68,15 @@ export default function RegisterForm() {
         <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
           Buat Akun Baru
         </h1>
-        <p className="mt-1.5 text-sm leading-6 text-rasora-muted">
-          Simulasi pendaftaran akun lokal. Belum terhubung ke backend.
+        <p className="mt-1.5 text-sm leading-6 text-bite-muted">
+          Buat akun untuk mengakses profil dan fitur personal.
         </p>
       </div>
 
       {result ? (
         <Alert className="mb-5" variant={result.success ? "success" : "error"}>
           {result.message}
-          {result.success ? (
+          {result.success && result.requiresEmailVerification ? (
             <>
               {" "}
               <Link
@@ -115,7 +122,7 @@ export default function RegisterForm() {
           autoComplete="new-password"
           enterKeyHint="next"
           error={errors.password}
-          hint="Minimal 8 karakter."
+          hint="Minimal 6 karakter."
           id="register-password"
           label="Password"
           name="password"
@@ -145,10 +152,10 @@ export default function RegisterForm() {
         </div>
       </form>
 
-      <p className="mt-6 text-center text-sm text-rasora-muted">
+      <p className="mt-6 text-center text-sm text-bite-muted">
         Sudah punya akun?{" "}
         <Link
-          className="font-semibold text-rasora-red hover:underline"
+          className="font-semibold text-bite-tomato hover:underline"
           href="/auth/login"
         >
           Masuk

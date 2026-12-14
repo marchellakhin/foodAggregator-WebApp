@@ -1,5 +1,6 @@
-# Rasora Catalog API Contract (Sprint 2)
+# Bite N Byte Catalog API Contract (Sprint 2)
 
+> **Catatan integrasi:** Dokumen ini merupakan pembaruan kontrak katalog Sprint 1 untuk implementasi Sprint 2. Struktur response dan endpoint di sini mengikuti implementasi backend terbaru. Seluruh contoh data tetap bersifat DEMO, bukan data restoran atau harga aktual.
 Status: **implemented** in `app/api/**` and `lib/server/catalog/**`.
 
 Scope:
@@ -12,9 +13,9 @@ Scope:
 
 Required migrations (apply manually in Supabase SQL Editor, in order):
 
-1. `supabase/migrations/005_catalog_sprint2.sql` — `restaurants.slug` and
+1. `supabase/migrations/005_catalog_sprint2.sql` - `restaurants.slug` and
    unique index.
-2. `supabase/migrations/006_catalog_import_and_soft_delete.sql` — `is_active`
+2. `supabase/migrations/006_catalog_import_and_soft_delete.sql` - `is_active`
    on categories/variant groups/variant options and the
    `commit_catalog_import` RPC.
 
@@ -85,7 +86,7 @@ Returns active categories sorted by name.
       {
         "id": "22222222-2222-4222-8222-222222222201",
         "name": "Makanan Utama",
-        "description": "Kategori contoh Rasora untuk data DEMO.",
+        "description": "Kategori contoh Bite N Byte untuk data DEMO.",
         "isActive": true
       }
     ]
@@ -115,7 +116,7 @@ Response items include `slug`:
         "id": "11111111-1111-4111-8111-111111111101",
         "slug": "demo-dapur-pandan-semarang",
         "name": "DEMO Dapur Pandan Semarang",
-        "description": "Restoran fiktif untuk data DEMO Rasora.",
+        "description": "Restoran fiktif untuk data DEMO Bite N Byte.",
         "address": "Jl. Contoh Demo No. 1, Semarang (alamat fiktif)",
         "imageUrl": null,
         "isActive": true
@@ -138,7 +139,7 @@ Unknown platform returns `INVALID_REFERENCE` (400).
     "id": "11111111-1111-4111-8111-111111111101",
     "slug": "demo-dapur-pandan-semarang",
     "name": "DEMO Dapur Pandan Semarang",
-    "description": "Restoran fiktif untuk data DEMO Rasora.",
+    "description": "Restoran fiktif untuk data DEMO Bite N Byte.",
     "address": "Jl. Contoh Demo No. 1, Semarang (alamat fiktif)",
     "imageUrl": null,
     "isActive": true,
@@ -171,7 +172,7 @@ Query parameters: `keyword`/`q`/`search`, `categoryId`, `platform`, `sort`
         "restaurantId": "11111111-1111-4111-8111-111111111101",
         "categoryId": "22222222-2222-4222-8222-222222222201",
         "name": "DEMO Nasi Ayam Panggang Sambal",
-        "description": "Menu fiktif untuk data DEMO Rasora.",
+        "description": "Menu fiktif untuk data DEMO Bite N Byte.",
         "imageUrl": null,
         "isActive": true,
         "category": { "id": "22222222-2222-4222-8222-222222222201", "name": "Makanan Utama" },
@@ -209,7 +210,7 @@ latest price and availability plus full price/availability history.
     "categoryId": "22222222-2222-4222-8222-222222222201",
     "category": { "id": "22222222-2222-4222-8222-222222222201", "name": "Makanan Utama" },
     "name": "DEMO Nasi Ayam Panggang Sambal",
-    "description": "Menu fiktif untuk data DEMO Rasora.",
+    "description": "Menu fiktif untuk data DEMO Bite N Byte.",
     "imageUrl": null,
     "isActive": true,
     "variantGroups": [
@@ -439,16 +440,16 @@ Commit request:
 
 Modes:
 
-- `valid_only` — commit valid rows; invalid/unresolved rows are skipped and
+- `valid_only` - commit valid rows; invalid/unresolved rows are skipped and
   reported in `results`.
-- `all_or_nothing` — cancel the whole import if any row is invalid or any
+- `all_or_nothing` - cancel the whole import if any row is invalid or any
   duplicate candidate is unresolved.
 
 Duplicate actions:
 
-- `update` — update the matched restaurant (and matched product in that
+- `update` - update the matched restaurant (and matched product in that
   restaurant when the product name already exists).
-- `skip` — do not import the row.
+- `skip` - do not import the row.
 
 Commit success:
 

@@ -37,7 +37,7 @@ export async function POST(request) {
     email,
     password,
     options: {
-      emailRedirectTo: buildAuthCallbackUrl(request, "/"),
+      emailRedirectTo: buildAuthCallbackUrl(request, "/explore"),
       data: fullName ? { full_name: fullName } : undefined,
     },
   });

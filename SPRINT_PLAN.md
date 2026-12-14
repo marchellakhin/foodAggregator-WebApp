@@ -1,7 +1,7 @@
-# Rencana Sprint Rasora — Sprint 1 sampai 4
+# Rencana Sprint Bite N Byte — Sprint 1 sampai 4
 
 > **Versi revisi pembagian tim:** 1 Frontend Developer + 2 Backend Developers.  
-> **Acuan produk:** `README_Rasora.md`.  
+> **Acuan produk:** `README.md`.
 > **Tujuan:** membagi pekerjaan secara jelas, menjaga ketiga programmer tetap produktif secara paralel, dan mengurangi ketergantungan yang membuat satu orang harus menunggu pekerjaan orang lain.
 
 ---
@@ -12,7 +12,7 @@ Pembagian yang digunakan adalah **satu programmer khusus frontend dan dua progra
 
 | Anggota | Posisi | Ownership utama | Cakupan |
 |---|---|---|---|
-| **Programmer 1 (P1)** | **Frontend Developer** | Seluruh frontend Rasora | Aplikasi pengguna (Guest/User) dan webapp Admin: halaman, navigasi, komponen, state, validasi UI, integrasi API, loading/error/empty state, serta frontend testing. |
+| **Programmer 1 (P1)** | **Frontend Developer** | Seluruh frontend Bite N Byte | Aplikasi pengguna (Guest/User) dan webapp Admin: halaman, navigasi, komponen, state, validasi UI, integrasi API, loading/error/empty state, serta frontend testing. |
 | **Programmer 2 (P2)** | **Backend Developer 1 — Core & Catalog** | Backend inti dan katalog | Infrastruktur backend inti, autentikasi/otorisasi bersama, profil/alamat/favorit/riwayat, restoran/menu/kategori/varian, pencarian, CRUD katalog, impor massal, pencocokan platform, perbandingan harga, data harga/ketersediaan, dan scheduler pembaruan katalog. |
 | **Programmer 3 (P3)** | **Backend Developer 2 — UMKM & Business Operations** | Backend workflow bisnis | Pengajuan klaim/koreksi/promosi, review Admin, status pengajuan, paket promosi, payment gateway, invoice/deadline/refund, siklus hidup promosi, notifikasi backend, dan statistik operasional. |
 
@@ -470,7 +470,7 @@ Menyelesaikan alur perbandingan harga dan fitur personal pengguna, sekaligus men
 4. Hanya menampilkan platform yang menyediakan kombinasi varian yang dipilih.
 5. Menampilkan pesan jika kedua platform tidak menyediakan kombinasi tersebut.
 6. Membuat tombol Buka GoFood dan Buka GrabFood pada masing-masing kartu.
-7. Menampilkan konfirmasi sebelum meninggalkan Rasora.
+7. Menampilkan konfirmasi sebelum meninggalkan Bite N Byte.
 8. Membuka aplikasi platform jika terpasang atau versi web jika tidak terpasang.
 9. Mempertahankan produk, varian, alamat, dan hasil perbandingan saat kembali.
 
@@ -538,7 +538,7 @@ Menyelesaikan alur perbandingan harga dan fitur personal pengguna, sekaligus men
 7. Menyediakan informasi timestamp harga terakhir untuk setiap platform.
 
 ### C. Mapping katalog lintas platform
-1. Memastikan satu produk Rasora dapat mempunyai offer dari GoFood dan GrabFood.
+1. Memastikan satu produk Bite N Byte dapat mempunyai offer dari GoFood dan GrabFood.
 2. Menyediakan data platform item yang tetap terpisah dari katalog gabungan.
 3. Menyediakan saran pencocokan berdasarkan nama dan informasi produk.
 4. Menyediakan API Admin untuk mengonfirmasi saran atau menghubungkan produk secara manual.
@@ -770,7 +770,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 3. Memverifikasi signature/callback/webhook di server.
 4. Menjadikan webhook idempotent agar callback berulang tidak menggandakan pembayaran/aktivasi.
 5. Memperbarui status pembayaran hanya setelah verifikasi server berhasil.
-6. Tidak menyimpan data kartu atau kredensial pembayaran sensitif di database Rasora.
+6. Tidak menyimpan data kartu atau kredensial pembayaran sensitif di database Bite N Byte.
 
 ### D. Kedaluwarsa pembayaran
 1. Membuat job server-side untuk memeriksa deadline.
