@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import {
+  ArrowRight,
   ChevronRight,
   Coffee,
   IceCreamBowl,
-  Info,
   MapPin,
   Pizza,
   Search,
@@ -11,6 +14,7 @@ import {
   Star,
   Utensils,
 } from "lucide-react";
+import EmptyState from "@/components/ui/empty-state";
 import FoodPhoto from "@/components/ui/food-photo";
 import type {
   ExploreCategoryIcon,
@@ -30,51 +34,41 @@ function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
   return (
     <Link
       href={`/explore/${restaurant.slug}`}
-      className="group flex flex-col overflow-hidden rounded-[20px] border border-rasora-border/75 bg-white shadow-[0_4px_20px_rgba(31,26,23,0.05)] transition duration-200 hover:-translate-y-0.5 hover:border-rasora-red/30 hover:shadow-[0_10px_28px_rgba(31,26,23,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rasora-red"
+      className="group flex w-[min(76vw,260px)] shrink-0 flex-col overflow-hidden rounded-2xl border border-bite-border bg-white transition-colors hover:border-bite-tomato/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato sm:w-[280px]"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-rasora-surface">
+      <div className="relative aspect-[4/3] overflow-hidden bg-bite-surface">
         <FoodPhoto
           alt={restaurant.name}
-          className="absolute inset-0 transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.04]"
+          className="absolute inset-0 transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.03]"
           imageUrl={restaurant.imageUrl}
           position={restaurant.imagePosition}
         />
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 to-transparent" />
-        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-foreground shadow-xs backdrop-blur-xs">
-          <Star
-            aria-hidden="true"
-            className="fill-rasora-gold text-rasora-gold"
-            size={12}
-          />
-          {restaurant.rating}
+        <span className="absolute left-3 top-3 rounded-md bg-bite-ink/85 px-2 py-1 text-[10px] font-bold tracking-wide text-white">
+          DEMO
         </span>
-        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-rasora-ink/80 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
-          {restaurant.category}
+        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-semibold text-bite-ink">
+          <Star aria-hidden="true" className="fill-bite-gold text-bite-gold" size={12} />
+          {restaurant.rating}
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
+      <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          <h2 className="line-clamp-1 text-sm font-bold tracking-tight text-foreground sm:text-base">
+          <p className="text-xs font-medium text-bite-tomato">{restaurant.category}</p>
+          <h2 className="mt-1 line-clamp-1 text-base font-bold text-bite-ink">
             {restaurant.name}
           </h2>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-rasora-muted">
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-bite-muted">
             {restaurant.summary}
           </p>
         </div>
-
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-rasora-border/70 pt-2.5 text-xs text-rasora-muted">
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-bite-border pt-3 text-xs text-bite-muted">
           <span className="inline-flex min-w-0 items-center gap-1 truncate">
-            <MapPin aria-hidden="true" className="shrink-0" size={12} />
+            <MapPin aria-hidden="true" className="shrink-0" size={13} />
             <span className="truncate">{restaurant.distance}</span>
-            <span className="hidden sm:inline">
-              · {restaurant.preparationTime}
-            </span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-rasora-red group-hover:text-rasora-red-hover">
-            <span className="hidden sm:inline">Lihat menu</span>
-            <span className="sm:hidden">Menu</span>
-            <ChevronRight aria-hidden="true" size={14} />
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-bite-tomato">
+            Lihat menu <ChevronRight aria-hidden="true" size={14} />
           </span>
         </div>
       </div>
@@ -82,107 +76,156 @@ function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
   );
 }
 
-export default function ExploreExperience({
-  content,
-}: {
-  content: ExploreContent;
-}) {
+export default function ExploreExperience({ content }: { content: ExploreContent }) {
+  const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [showAll, setShowAll] = useState(false);
+
+  const filteredRestaurants = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
+    return content.restaurants.filter((restaurant) => {
+      const matchesCategory =
+        selectedCategory === "all" || restaurant.category === selectedCategory;
+      const searchable = [
+        restaurant.name,
+        restaurant.category,
+        restaurant.summary,
+        ...restaurant.menus.map((menu) => `${menu.name} ${menu.description}`),
+      ]
+        .join(" ")
+        .toLocaleLowerCase("id-ID");
+      return matchesCategory && (!normalizedQuery || searchable.includes(normalizedQuery));
+    });
+  }, [content.restaurants, query, selectedCategory]);
+
+  const visibleRestaurants = showAll
+    ? filteredRestaurants
+    : filteredRestaurants.slice(0, 7);
+  const promotionImage = content.restaurants[0]?.imageUrl;
+
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <section aria-labelledby="explore-title" className="pt-1">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl">
+    <div className="space-y-8 pb-4 sm:space-y-10">
+      <section aria-labelledby="explore-title" className="relative mb-14 pt-2">
+        <div className="relative isolate min-h-[340px] overflow-hidden rounded-[26px] bg-bite-ink sm:min-h-[410px]">
+          {promotionImage ? (
+            <FoodPhoto
+              alt="Pilihan makanan Bite N Byte"
+              className="absolute inset-0"
+              imageUrl={promotionImage}
+              position="center"
+            />
+          ) : null}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-bite-ink/95 via-bite-ink/75 to-bite-ink/15"
+          />
+          <div className="relative z-10 flex min-h-[340px] max-w-2xl flex-col items-start justify-center px-6 pb-16 pt-8 sm:min-h-[410px] sm:px-10 sm:pb-20 lg:px-14">
+            <span className="text-[10px] font-normal tracking-[0.18em] text-bite-orange sm:text-xs">
+              BITE N BYTE PICKS
+            </span>
             <h1
               id="explore-title"
-              className="text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-3xl"
+              className="mt-5 max-w-xl text-4xl font-semibold leading-[1.08] tracking-[-0.045em] text-white sm:text-5xl lg:text-6xl"
             >
-              Jelajahi Restoran
+              Good food.
+              <br />
+              Pilihan lebih cerdas.
             </h1>
-            <p className="mt-1.5 text-sm leading-6 text-rasora-muted sm:text-base">
-              Pilih restoran untuk melihat daftar menu dan membandingkan harga
-              GoFood dan GrabFood.
+            <p className="mt-4 max-w-lg text-sm leading-6 text-white/85 sm:text-base">
+              Bandingkan harga menu dan ongkir sebelum memilih tempat makan favoritmu.
             </p>
-          </div>
-
-          <div className="w-full max-w-md">
-            <label className="sr-only" htmlFor="explore-search-preview">
-              Cari restoran atau jenis makanan
-            </label>
-            <div className="flex min-h-11 items-center gap-2.5 rounded-xl border border-rasora-border bg-white px-3.5 shadow-[0_2px_10px_rgba(31,26,23,0.04)]">
-              <Search
-                aria-hidden="true"
-                className="shrink-0 text-rasora-muted"
-                size={18}
-              />
-              <input
-                id="explore-search-preview"
-                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-rasora-muted/75"
-                placeholder="Cari restoran atau jenis makanan..."
-                readOnly
-                type="search"
-              />
-              <span className="rounded-md bg-rasora-surface px-2 py-0.5 text-[11px] font-medium text-rasora-muted">
-                Pratinjau
-              </span>
-            </div>
+            <a
+              className="mt-6 inline-flex min-h-12 items-center gap-3 rounded-xl bg-white px-5 text-sm font-bold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-bite-ink"
+              href="#restaurants-heading"
+            >
+              Temukan menu favorit <ArrowRight aria-hidden="true" size={17} />
+            </a>
           </div>
         </div>
+
+        <label
+          id="explore-search"
+          className="absolute -bottom-7 left-1/2 z-20 flex min-h-[60px] w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-bite-border bg-white px-5 shadow-[0_12px_30px_rgba(31,26,23,0.14)] transition focus-within:border-bite-tomato focus-within:ring-2 focus-within:ring-bite-tomato/15 sm:w-[min(84%,900px)] sm:px-7"
+        >
+          <Search aria-hidden="true" className="shrink-0 text-bite-ink" size={20} />
+          <span className="sr-only">Cari restoran atau menu</span>
+          <input
+            className="min-w-0 flex-1 bg-transparent text-sm text-bite-ink outline-none placeholder:text-bite-muted sm:text-base"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Cari restoran atau menu..."
+            type="search"
+            value={query}
+          />
+        </label>
       </section>
 
-      <section aria-label="Kategori restoran">
+      <section aria-label="Filter kategori restoran">
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {content.categories.map((category, index) => {
+          {content.categories.map((category) => {
             const Icon = categoryIcons[category.icon];
-
+            const active =
+              (category.id === "all" && selectedCategory === "all") ||
+              category.label === selectedCategory;
             return (
-              <span
+              <button
                 key={category.id}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium sm:text-sm ${
-                  index === 0
-                    ? "bg-rasora-ink text-white shadow-xs"
-                    : "border border-rasora-border bg-white text-foreground"
-                }`}
+                aria-pressed={active}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${active ? "bg-bite-ink text-white" : "border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"}`}
+                onClick={() => setSelectedCategory(category.id === "all" ? "all" : category.label)}
+                type="button"
               >
-                <Icon aria-hidden="true" size={15} strokeWidth={1.8} />
+                <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
                 {category.label}
-              </span>
+              </button>
             );
           })}
         </div>
       </section>
 
       <section aria-labelledby="restaurants-heading">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2
-            id="restaurants-heading"
-            className="text-lg font-semibold tracking-tight text-foreground sm:text-xl"
-          >
-            Daftar Restoran
-          </h2>
-          <span className="text-xs font-medium text-rasora-muted">
-            {content.restaurants.length} restoran (simulasi)
-          </span>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 id="restaurants-heading" className="text-xl font-bold tracking-tight text-bite-ink sm:text-2xl">
+              Restoran untuk dijelajahi
+            </h2>
+            <p className="mt-1 text-xs text-bite-muted">{filteredRestaurants.length} hasil contoh</p>
+          </div>
+          {filteredRestaurants.length > 7 ? (
+            <button
+              className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-semibold text-bite-tomato hover:bg-bite-orange-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
+              onClick={() => setShowAll((value) => !value)}
+              type="button"
+            >
+              {showAll ? "Tampilkan carousel" : "Lihat semua"}
+            </button>
+          ) : null}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
-          {content.restaurants.map((restaurant) => (
-            <RestaurantCard key={restaurant.id} restaurant={restaurant} />
-          ))}
-        </div>
+        {filteredRestaurants.length ? (
+          showAll ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleRestaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} />)}
+            </div>
+          ) : (
+            <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+              {visibleRestaurants.map((restaurant) => (
+                <div className="snap-start" key={restaurant.id}>
+                  <RestaurantCard restaurant={restaurant} />
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+          <EmptyState
+            title="Belum ada hasil"
+            description="Coba kata pencarian atau kategori lain."
+          />
+        )}
       </section>
 
-      <aside className="flex items-start gap-3 rounded-2xl border border-rasora-border/80 bg-white p-4 text-xs leading-5 text-rasora-muted sm:items-center sm:p-5 sm:text-sm sm:leading-6">
-        <Info
-          aria-hidden="true"
-          className="mt-0.5 shrink-0 text-rasora-red sm:mt-0"
-          size={18}
-        />
-        <p>
-          Daftar restoran, jarak, rating, dan harga menu merupakan data
-          simulasi untuk pratinjau Sprint 1. Rasora tidak memproses pemesanan
-          atau pembayaran.
-        </p>
-      </aside>
+      <p className="rounded-xl bg-bite-surface px-4 py-3 text-xs leading-5 text-bite-muted">
+        Konten restoran, rating, jarak, dan harga pada pratinjau ini adalah data DEMO, bukan informasi mitra aktual.
+      </p>
     </div>
   );
 }

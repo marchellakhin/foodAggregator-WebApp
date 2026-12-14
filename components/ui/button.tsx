@@ -11,11 +11,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-rasora-red text-white shadow-xs hover:bg-rasora-red-hover focus-visible:ring-rasora-red",
+    "bg-bite-tomato text-white shadow-xs hover:bg-bite-tomato-hover focus-visible:ring-bite-tomato",
   secondary:
-    "border border-rasora-border bg-white text-foreground hover:bg-rasora-surface focus-visible:ring-rasora-ink",
+    "border border-bite-border bg-white text-foreground hover:bg-bite-surface focus-visible:ring-bite-ink",
   ghost:
-    "bg-transparent text-rasora-muted hover:bg-rasora-surface hover:text-foreground focus-visible:ring-rasora-ink",
+    "bg-transparent text-bite-muted hover:bg-bite-surface hover:text-foreground focus-visible:ring-bite-ink",
 };
 
 export default function Button({

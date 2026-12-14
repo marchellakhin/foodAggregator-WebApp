@@ -24,7 +24,7 @@ export async function GET() {
 
     return jsonOk({
       status: "ok",
-      service: "rasora-backend",
+      service: "bite-n-byte-backend",
       database: "ok",
       timestamp: new Date().toISOString(),
     });

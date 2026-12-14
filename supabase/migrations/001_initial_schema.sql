@@ -1,5 +1,5 @@
 -- =====================================================
--- RASORA WEB APP
+-- BITE N BYTE WEB APP
 -- SPRINT 1 - INITIAL DATABASE SCHEMA
 -- PostgreSQL / SUPABASE
 -- =====================================================
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS public.categories (
 
 -- =====================================================
 -- 5. PRODUCTS
--- Identitas produk/menu Rasora.
+-- Identitas produk/menu Bite N Byte.
 -- Satu produk bisa memiliki banyak penawaran platform.
 -- =====================================================
 
@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS public.platforms (
 
 -- =====================================================
 -- 9. PLATFORM OFFERS
--- Relasi produk Rasora dengan produk pada platform.
+-- Relasi produk Bite N Byte dengan produk pada platform.
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS public.platform_offers (
@@ -460,5 +460,5 @@ VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- =====================================================
--- END OF RASORA INITIAL SCHEMA
+-- END OF BITE N BYTE INITIAL SCHEMA
 -- =====================================================

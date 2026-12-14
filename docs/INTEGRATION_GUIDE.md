@@ -1,4 +1,4 @@
-# Rasora — Panduan Integrasi Auth (P1 & P3)
+# Bite N Byte — Panduan Integrasi Auth (P1 & P3)
 
 Panduan ini menjelaskan cara memakai Auth P2 yang sudah diimplementasikan.
 Kontrak endpoint lengkap ada di `docs/API_CONTRACT.md`.
@@ -166,6 +166,17 @@ Kode yang perlu ditangani P1:
 - Jangan membaca token dari localStorage; tidak dipakai di arsitektur ini.
 - `proxy.js` hanya me-refresh sesi. Proteksi halaman tetap harus memeriksa
   `/api/auth/me` atau guard server.
+
+### 2.9 Batas integrasi Sprint 1
+
+- Tidak ada endpoint reset password pada backend saat ini. Frontend tidak boleh
+  menampilkan seolah-olah email pemulihan telah dikirim.
+- Google OAuth memerlukan provider Google aktif dan URL redirect yang benar di
+  dashboard Supabase. Kode endpoint tersedia, tetapi konfigurasi provider harus
+  diverifikasi pada project tim sebelum login Google dinyatakan siap.
+- Registrasi email/password mengirim pengguna ke `/explore` setelah verifikasi.
+- Endpoint katalog dan statistik belum tersedia pada Sprint 1. Gunakan fixture
+  DEMO yang ditandai jelas sampai API dan data aktual disediakan.
 
 ---
 

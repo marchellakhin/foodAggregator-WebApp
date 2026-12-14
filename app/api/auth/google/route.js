@@ -14,6 +14,11 @@ export async function GET(request) {
   });
 
   if (error || !data?.url) {
+    if (request.headers.get("accept")?.includes("text/html")) {
+      const loginUrl = new URL("/auth/login", request.url);
+      loginUrl.searchParams.set("error", "google_unavailable");
+      return NextResponse.redirect(loginUrl);
+    }
     return jsonError(
       "OAUTH_FAILED",
       error?.message ?? "Gagal memulai Google OAuth",

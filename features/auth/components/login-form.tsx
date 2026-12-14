@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import Alert from "@/components/ui/alert";
 import Button from "@/components/ui/button";
 import Card from "@/components/ui/card";
@@ -11,18 +12,36 @@ import { authService } from "@/features/auth/services";
 import type { AuthServiceResult } from "@/features/auth/services/auth-service";
 import { validateEmail, validatePassword } from "@/lib/validation/auth";
 
+const rememberedEmailKey = "bite-n-byte:remembered-email";
+
 interface LoginErrors {
   email?: string;
   password?: string;
 }
 
-export default function LoginForm() {
+export default function LoginForm({ oauthError }: { oauthError?: string }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberEmail, setRememberEmail] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [result, setResult] = useState<AuthServiceResult>();
-  const [googleNotice, setGoogleNotice] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const savedEmail = window.localStorage.getItem(rememberedEmailKey);
+        if (savedEmail) {
+          setEmail(savedEmail);
+          setRememberEmail(true);
+        }
+      } catch {
+        // Private browsing may disable local storage; login still works.
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,61 +49,72 @@ export default function LoginForm() {
       email: validateEmail(email),
       password: validatePassword(password),
     };
-
     setErrors(nextErrors);
     setResult(undefined);
-    setGoogleNotice(undefined);
-
-    if (nextErrors.email || nextErrors.password) {
-      return;
-    }
+    if (nextErrors.email || nextErrors.password) return;
 
     setIsSubmitting(true);
-    try {
-      setResult(await authService.login({ email, password }));
-    } finally {
-      setIsSubmitting(false);
+    const response = await authService.login({ email, password });
+    setResult(response);
+    setIsSubmitting(false);
+
+    if (response.success) {
+      try {
+        if (rememberEmail) {
+          window.localStorage.setItem(rememberedEmailKey, email.trim());
+        } else {
+          window.localStorage.removeItem(rememberedEmailKey);
+        }
+      } catch {
+        // Remember email is optional and never stores credentials.
+      }
+      if (response.role) {
+        router.replace(response.role === "admin" ? "/admin" : "/explore");
+        router.refresh();
+      }
     }
   }
 
-  function handleGoogleSignInPreview() {
-    setResult(undefined);
-    setGoogleNotice(
-      "Masuk dengan Google belum tersedia pada Sprint 1. Silakan gunakan akun demo email dan password.",
-    );
-  }
+  const needsVerification = !result?.success && result?.code === "EMAIL_NOT_VERIFIED";
 
   return (
     <Card className="p-6 sm:p-8">
       <div className="mb-6">
-        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Masuk ke Rasora
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Masuk ke akunmu
         </h1>
-        <p className="mt-1.5 text-sm leading-6 text-rasora-muted">
-          Masuk dengan akun simulasi untuk mencoba alur autentikasi.
+        <p className="mt-2 text-sm leading-6 text-bite-muted">
+          Lanjutkan menemukan menu dan membandingkan harga.
         </p>
       </div>
 
-      <Alert className="mb-5 text-xs leading-5" variant="info">
-        Akun demo: <strong>demo@rasora.test</strong> · Password:{" "}
-        <strong>Rasora123!</strong>
-      </Alert>
-
+      {oauthError ? (
+        <Alert className="mb-5" variant="error">
+          {oauthError === "google_unavailable"
+            ? "Google Sign-In belum dapat digunakan. Provider belum tersedia di konfigurasi Supabase."
+            : "Google Sign-In tidak berhasil. Coba lagi atau gunakan email dan password."}
+        </Alert>
+      ) : null}
       {result ? (
         <Alert className="mb-5" variant={result.success ? "success" : "error"}>
           {result.message}
-        </Alert>
-      ) : null}
-
-      {googleNotice ? (
-        <Alert className="mb-5" variant="info">
-          {googleNotice}
+          {needsVerification ? (
+            <>
+              {" "}
+              <Link
+                className="font-semibold underline underline-offset-2"
+                href={`/auth/verify-email?email=${encodeURIComponent(email)}`}
+              >
+                Kirim ulang verifikasi
+              </Link>
+            </>
+          ) : null}
         </Alert>
       ) : null}
 
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
         <Input
-          autoComplete="username"
+          autoComplete="email"
           enterKeyHint="next"
           error={errors.email}
           id="login-email"
@@ -110,42 +140,52 @@ export default function LoginForm() {
           type="password"
           value={password}
         />
-        <div className="pt-1">
-          <Button className="w-full" isLoading={isSubmitting} type="submit">
-            Masuk
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-bite-muted">
+            <input
+              checked={rememberEmail}
+              className="size-4 accent-bite-tomato"
+              onChange={(event) => setRememberEmail(event.target.checked)}
+              type="checkbox"
+            />
+            Ingat email saya
+          </label>
+          <Link
+            className="inline-flex min-h-11 items-center font-semibold text-bite-tomato hover:underline"
+            href="/auth/forgot-password"
+          >
+            Lupa password?
+          </Link>
         </div>
+        <Button className="w-full" isLoading={isSubmitting} type="submit">
+          Lanjutkan
+        </Button>
       </form>
 
       <div className="my-5 flex items-center gap-3" role="separator">
-        <span className="h-px flex-1 bg-rasora-border" />
-        <span className="text-xs font-medium text-rasora-muted">atau</span>
-        <span className="h-px flex-1 bg-rasora-border" />
+        <span className="h-px flex-1 bg-bite-border" />
+        <span className="text-xs font-medium text-bite-muted">atau</span>
+        <span className="h-px flex-1 bg-bite-border" />
       </div>
 
-      <Button
-        className="w-full"
-        onClick={handleGoogleSignInPreview}
-        type="button"
-        variant="secondary"
-      >
-        <Image
-          src="/logos/google.png"
-          alt=""
-          width={18}
-          height={18}
-          className="size-[18px] shrink-0 object-contain"
-        />
-        Masuk dengan Google
-      </Button>
+      <form action="/api/auth/google" method="get">
+        <input name="next" type="hidden" value="/explore" />
+        <Button className="w-full" type="submit" variant="secondary">
+          <Image
+            src="/logos/google.png"
+            alt=""
+            width={18}
+            height={18}
+            className="size-[18px] shrink-0 object-contain"
+          />
+          Continue with Google
+        </Button>
+      </form>
 
-      <p className="mt-6 text-center text-sm text-rasora-muted">
+      <p className="mt-6 text-center text-sm text-bite-muted">
         Belum punya akun?{" "}
-        <Link
-          className="font-semibold text-rasora-red hover:underline"
-          href="/auth/register"
-        >
-          Daftar sekarang
+        <Link className="font-semibold text-bite-tomato hover:underline" href="/auth/register">
+          Daftar
         </Link>
       </p>
     </Card>
