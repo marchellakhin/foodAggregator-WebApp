@@ -520,6 +520,12 @@ Menyelesaikan alur perbandingan harga dan fitur personal pengguna, sekaligus men
 
 ## P2 — Backend: Comparison, Profile, Harga, dan Data Platform
 
+**Status implementasi Sprint 3 P2:** endpoint dan service sudah tersedia di
+`app/api/**` dan `lib/server/sprint3/**`; migration manual yang dibutuhkan adalah
+`supabase/migrations/008_sprint3_p2_features.sql`. Kontrak request/response ada
+di `docs/SPRINT3_P2_API_CONTRACT.md`, dan langkah integrasi frontend ada di
+`docs/INTEGRATION_GUIDE.md` bagian 3.9.
+
 ### A. API Profile dan aktivitas pengguna
 1. API baca/edit profil.
 2. API tambah/edit/hapus/list alamat.

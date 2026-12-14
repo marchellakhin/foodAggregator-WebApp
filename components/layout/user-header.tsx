@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { House, UserRound } from "lucide-react";
 import Brand from "@/components/ui/brand";
@@ -19,7 +19,6 @@ const navLinks = [
 
 export default function UserHeader() {
   const pathname = usePathname();
-  const router = useRouter();
   const [session, setSession] = useState<SessionState | null>(null);
 
   useEffect(() => {
@@ -38,14 +37,11 @@ export default function UserHeader() {
       .then((data) => {
         if (data) {
           setSession(data);
-          if (data.role === "admin" && pathname.startsWith("/explore")) {
-            router.replace("/admin");
-          }
         }
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [pathname, router]);
+  }, [pathname]);
 
   return (
     <>
