@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { ReactNode } from "react";
+import { io } from "next/cache";
 import AdminHeader from "@/components/layout/admin-header";
 import AdminSidebar from "@/components/layout/admin-sidebar";
 import { getCurrentUser, getUserRole } from "@/lib/auth";
@@ -15,6 +16,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 }
 
 async function AuthorizedAdminLayout({ children }: { children: ReactNode }) {
+  await io();
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login?next=%2Fadmin");
 
