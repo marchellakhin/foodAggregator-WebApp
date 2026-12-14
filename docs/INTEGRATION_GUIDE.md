@@ -345,6 +345,47 @@ Aturan penting:
 Kontrak lengkap: `docs/CATALOG_API_CONTRACT.md`. Format import:
 `docs/CATALOG_IMPORT_FORMAT.md`.
 
+### 3.9 Integrasi personal, comparison, voucher, dan mapping Sprint 3 P2
+
+User yang sudah login:
+
+- `GET/PATCH /api/profile`
+- `GET/POST /api/profile/addresses`
+- `PATCH/DELETE /api/profile/addresses/{id}`
+- `POST /api/profile/addresses/{id}/primary`
+- `GET/POST /api/favorites`, `DELETE /api/favorites/{id}`
+- `GET/POST /api/history`
+
+Guest atau User:
+
+- `POST /api/comparison`
+- `POST /api/vouchers/estimate`
+
+Admin:
+
+- `GET/POST /api/admin/vouchers`, `GET/PATCH/DELETE /api/admin/vouchers/{id}`
+- `GET/POST /api/admin/offers/{id}/variant-prices`
+- `GET/POST /api/admin/offers/{id}/variant-availability`
+- `GET /api/admin/products/{id}/mapping-suggestions`
+- `POST /api/admin/products/{id}/mapping/confirm`
+
+Aturan penting:
+
+1. Terapkan `008_sprint3_p2_features.sql` secara manual. Jangan membuat nomor
+   migration `008` lain tanpa koordinasi P3.
+2. Comparison hanya memakai harga menu, penyesuaian varian, dan estimasi voucher.
+   Ongkir/service fee tidak boleh dikarang; `feesAvailable` bernilai `false`.
+3. Ketersediaan platform/varian bersifat konservatif: hanya status eksplisit
+   `available` yang dianggap tersedia.
+4. Voucher adalah metadata manual Admin. Estimasi bukan bukti voucher resmi
+   platform dan wajib mempertahankan flag `isEstimate`.
+5. Mapping produk selalu dikonfirmasi Admin. Konfirmasi tidak memindahkan riwayat
+   varian platform secara otomatis (`variantDataMoved: false`).
+6. Favorit menyimpan snapshot nama agar item nonaktif tetap dapat ditampilkan
+   tanpa membuka akses ke katalog nonaktif.
+
+Kontrak lengkap: `docs/SPRINT3_P2_API_CONTRACT.md`.
+
 ---
 
 ## 4. Peran `proxy.js`
