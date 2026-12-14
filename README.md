@@ -489,7 +489,23 @@ Pengguna tidak mengubah data secara langsung, termasuk setelah klaim bisnis dise
 - Setelah pengguna mengirim ulang hasil revisi, status kembali menjadi **Menunggu Persetujuan**.
 - Admin meninjau ulang pengajuan tersebut.
 
-### 14.7 Siklus status promosi
+### 14.7 Status Implementasi Payment Gateway
+
+Midtrans telah dipilih sebagai payment gateway Bite N Byte dengan pendekatan Midtrans Snap sebagai arah integrasi awal.
+
+Fondasi pembayaran pada backend sudah tersedia, meliputi:
+
+- Tabel `public.payment_invoices` untuk menyimpan informasi invoice pembayaran.
+- RPC `issue_umkm_promotion_invoice()` untuk menyimpan invoice gateway dan mengubah status pengajuan promosi menjadi `pending_payment`.
+- Trigger `set_p3_payment_due_at()` untuk menetapkan batas pembayaran selama 7 × 24 jam sejak invoice diterbitkan.
+- Helper `calculatePaymentDueAt()` dan `isPaymentDeadlinePassed()` untuk pengelolaan batas pembayaran.
+- Helper `shouldCancelAndRefundLatePayment()` untuk memeriksa pembayaran yang berhasil setelah tanggal mulai promosi.
+
+Namun, integrasi transaksi Midtrans belum selesai. Pembuatan transaksi Snap, webhook pembayaran, verifikasi status transaksi, scheduler kedaluwarsa invoice, dan pemrosesan refund masih menjadi pekerjaan sprint berikutnya.
+
+Pendaftaran merchant, aktivasi metode pembayaran, serta pengujian transaksi melalui Sandbox juga masih diperlukan.
+
+### 14.8 Siklus status promosi
 
 Status yang telah disebutkan dalam diskusi:
 
@@ -745,8 +761,8 @@ Bagian ini sengaja dipisahkan dari kebutuhan yang sudah disepakati. Jangan menga
 ### 21.2 Validasi teknis yang wajib dilakukan
 
 1. **Akses data GoFood dan GrabFood:** kemampuan mengambil harga dan ketersediaan otomatis setiap tiga jam perlu divalidasi secara teknis dan dari sisi ketentuan penggunaan masing-masing platform. Jangan menganggap API resmi atau akses otomatis tersedia sebelum diverifikasi.
-2. **Payment gateway:** provider, metode pembayaran, callback/webhook, verifikasi status pembayaran, dan kemampuan refund otomatis belum dipilih atau ditentukan.
-3. **Refund otomatis:** pastikan payment gateway benar-benar mendukung refund otomatis ke metode pembayaran semula dan tentukan penanganan bila refund gagal.
+2. **Integrasi payment gateway:** Midtrans telah dipilih sebagai provider dengan Midtrans Snap sebagai pendekatan checkout awal. Merchant onboarding, aktivasi metode pembayaran, transaksi Sandbox, callback/webhook, dan verifikasi status pembayaran masih perlu diimplementasikan dan diuji.
+3. **Refund otomatis:** Midtrans menyediakan refund untuk metode pembayaran tertentu dengan ketentuan yang berbeda. Kelayakan refund setiap channel, batas waktu pengajuan, penanganan kegagalan, dan alternatif refund manual harus dikonfirmasi sebelum menjanjikan refund otomatis untuk seluruh metode pembayaran.
 4. **Penjadwalan promosi:** sistem harus mampu mengaktifkan promosi pada tanggal mulai, mengakhiri promosi pada tanggal akhir, dan menghentikan penayangan ketika periode berakhir.
 5. **Scheduler pembaruan harga:** pastikan pekerjaan terjadwal setiap tiga jam tidak menimbulkan pembaruan ganda dan mencatat waktu pembaruan secara konsisten.
 6. **Lokasi dan estimasi biaya:** sumber koordinat, izin lokasi, geocoding, serta cara menghitung biaya berdasarkan alamat perlu didefinisikan.
