@@ -152,6 +152,19 @@ export function createFakeSupabase({ tables = {}, rpc } = {}) {
         };
       }
 
+      if (mutation.type === "delete") {
+        const rows = rowsFor(table);
+        const targets = rows.filter(matches);
+        const remaining = rows.filter((row) => !matches(row));
+        data[table] = remaining;
+
+        return {
+          data: targets.map(cloneRow),
+          error: null,
+          count: targets.length,
+        };
+      }
+
       return { data: null, error: null, count: 0 };
     }
 
@@ -175,6 +188,12 @@ export function createFakeSupabase({ tables = {}, rpc } = {}) {
       update(values) {
         state.mutation = { type: "update", values };
         calls.push({ table, method: "update", values });
+        return query;
+      },
+
+      delete() {
+        state.mutation = { type: "delete" };
+        calls.push({ table, method: "delete" });
         return query;
       },
 
