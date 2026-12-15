@@ -166,7 +166,7 @@ Komponen implementasi:
 | `lib/server/notification/email-delivery.service.js` | Mengambil delivery pending, mengirim email, dan memperbarui status delivery. |
 | `app/api/internal/notifications/dispatch/route.js` | Internal API untuk menjalankan worker. |
 | `supabase/migrations/011_notification_email_worker.sql` | Menambahkan lease, retry scheduling, provider tracking, dan RPC worker awal. |
-| `supabase/migrations/012_p3_sprint3_integration_completion.sql` | Memperluas CHECK constraint `notifications.event`, menambahkan trigger/outbox event resubmit, dan memperluas event yang dapat di-claim worker. |
+| `supabase/migrations/012_integration_completion.sql` | Memperluas CHECK constraint `notifications.event`, menambahkan trigger/outbox event resubmit, dan memperluas event yang dapat di-claim worker. |
 | `.github/workflows/dispatch-umkm-notifications.yml` | Menjalankan dispatch endpoint secara terjadwal setiap lima menit UTC. |
 
 ### 6.2 Proses Claim
@@ -482,7 +482,7 @@ Migration terkait notification:
 | `009_review_resubmission.sql` | Workflow review dan resubmission. |
 | `010_attachment_policy_cleanup.sql` | Pembersihan policy attachment. |
 | `011_notification_email_worker.sql` | Lease, retry scheduling, provider tracking, dan RPC email worker. |
-| `012_p3_sprint3_integration_completion.sql` | Status verifikasi katalog publik, validasi tanggal mulai promosi, event/trigger resubmit, dan dukungan worker email resubmit. |
+| `012_integration_completion.sql` | Status verifikasi katalog publik, validasi tanggal mulai promosi, event/trigger resubmit, dan dukungan worker email resubmit. |
 
 Catatan penerapan sebelumnya pada Supabase Development mencakup migration `007`, `009`, `010`, dan `011`; status itu tidak otomatis membuktikan migration terbaru sudah terpasang. Migration `008` merupakan migration fitur P2 dan harus dipastikan telah diterapkan. Migration `012` baru ditambahkan pada repository dalam paket perbaikan ini dan belum diterapkan atau diuji secara fungsional terhadap Supabase target. Terapkan migration `012` setelah seluruh migration sebelumnya berhasil diterapkan.
 
@@ -711,11 +711,11 @@ Test menggunakan mock Supabase RPC dan mock email adapter, mencakup:
 
 Migration:
 
-`supabase/migrations/012_p3_sprint3_integration_completion.sql`
+`supabase/migrations/012_integration_completion.sql`
 
 Test struktural:
 
-`tests/p3-sprint3-integration-completion.migration.test.mjs`
+`tests/integration-completion.migration.test.mjs`
 
 Migration ini menambahkan batch RPC status verifikasi publik, trigger validasi tanggal mulai promosi, event constraint `submission.resubmitted`, trigger notifikasi Admin/outbox pada resubmit, serta dukungan worker email untuk event tersebut. Test memeriksa kontrak SQL secara struktural; test ini tidak menggantikan penerapan dan pengujian fungsional pada PostgreSQL/Supabase aktual.
 
