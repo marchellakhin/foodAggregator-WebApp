@@ -75,21 +75,22 @@ test("correction submission sends all correction items to one atomic RPC", async
   assert.equal(supabase.calls[0].parameters.p_items[0].sortOrder, 0);
 });
 
-test("promotion submission normalizes startsAt to ISO and does not accept client price", async () => {
+test("promotion submission normalizes future startsAt to ISO and does not accept client price", async () => {
   const supabase = createMockSupabase({
     data: { id: "33333333-3333-4333-8333-333333333333", type: "promotion", status: "pending_approval" },
   });
+  const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
   await createPromotionSubmission(supabase, {
     restaurantId,
     packageId,
     promotionTitle: "Promo Akhir Tahun",
-    startsAt: "2027-01-01T07:00:00+07:00",
+    startsAt,
     price: 1,
   });
 
   assert.equal(supabase.calls[0].name, "create_umkm_promotion_submission");
-  assert.equal(supabase.calls[0].parameters.p_starts_at, "2027-01-01T00:00:00.000Z");
+  assert.equal(supabase.calls[0].parameters.p_starts_at, new Date(startsAt).toISOString());
   assert.equal("p_price" in supabase.calls[0].parameters, false);
 });
 
@@ -107,4 +108,39 @@ test("database permission failures are mapped to a safe 403 response error", asy
       && error.status === 403
       && error.message !== "internal database detail"
   );
+});
+
+test("promotion submission rejects a start date in the past", async () => {
+  const supabase = createMockSupabase();
+
+  await assert.rejects(
+    createPromotionSubmission(supabase, {
+      restaurantId,
+      packageId,
+      promotionTitle: "Promo Lama",
+      startsAt: "2020-01-01T00:00:00.000Z",
+    }),
+    (error) => error instanceof SubmissionServiceError
+      && error.code === "VALIDATION_ERROR"
+      && error.message.includes("masa depan")
+  );
+
+  assert.equal(supabase.calls.length, 0);
+});
+
+test("promotion submission rejects an invalid start date", async () => {
+  const supabase = createMockSupabase();
+
+  await assert.rejects(
+    createPromotionSubmission(supabase, {
+      restaurantId,
+      packageId,
+      promotionTitle: "Promo Invalid",
+      startsAt: "not-a-date",
+    }),
+    (error) => error instanceof SubmissionServiceError
+      && error.code === "VALIDATION_ERROR"
+  );
+
+  assert.equal(supabase.calls.length, 0);
 });

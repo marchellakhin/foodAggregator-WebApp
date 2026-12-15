@@ -75,6 +75,27 @@ const offerRow = {
   ],
 };
 
+function verificationRpc(verifiedIds = []) {
+  const verified = new Set(verifiedIds);
+
+  return (name, parameters) => {
+    if (name !== "get_restaurant_verification_statuses") {
+      return {
+        data: null,
+        error: { code: "42883", message: `Unexpected RPC: ${name}` },
+      };
+    }
+
+    return {
+      data: (parameters.p_restaurant_ids ?? []).map((id) => ({
+        restaurant_id: id,
+        is_verified: verified.has(id),
+      })),
+      error: null,
+    };
+  };
+}
+
 test("listCategories hides inactive categories", async () => {
   const supabaseClient = createFakeSupabase({
     tables: {
@@ -100,6 +121,7 @@ test("listRestaurants returns active rows, slug, and pagination", async () => {
         { ...restaurantRow, id: "inactive", name: "Tutup", is_active: false },
       ],
     },
+    rpc: verificationRpc([restaurantId]),
   });
 
   const result = await listRestaurants({
@@ -116,6 +138,7 @@ test("listRestaurants returns active rows, slug, and pagination", async () => {
 
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].slug, "demo-dapur-pandan");
+  assert.equal(result.items[0].isVerified, true);
   assert.deepEqual(result.pagination, { page: 1, pageSize: 20, total: 1 });
 });
 
@@ -125,6 +148,7 @@ test("listRestaurants filters by category through active products", async () => 
       restaurants: [restaurantRow],
       products: [productRow],
     },
+    rpc: verificationRpc(),
   });
 
   const result = await listRestaurants({
@@ -141,6 +165,7 @@ test("listRestaurants filters by category through active products", async () => 
 
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].id, restaurantId);
+  assert.equal(result.items[0].isVerified, false);
 });
 
 test("listRestaurants filters by platform offer", async () => {
@@ -151,6 +176,7 @@ test("listRestaurants filters by platform offer", async () => {
       platforms: [{ id: 1, code: "gofood", name: "GoFood" }],
       platform_offers: [{ product_id: productId, platform_id: 1, is_active: true }],
     },
+    rpc: verificationRpc(),
   });
 
   const result = await listRestaurants({
@@ -203,6 +229,7 @@ test("getRestaurantByIdentifier resolves by slug and includes products", async (
         },
       ],
     },
+    rpc: verificationRpc([restaurantId]),
   });
 
   const result = await getRestaurantByIdentifier({
@@ -212,6 +239,7 @@ test("getRestaurantByIdentifier resolves by slug and includes products", async (
 
   assert.equal(result.id, restaurantId);
   assert.equal(result.slug, "demo-dapur-pandan");
+  assert.equal(result.isVerified, true);
   assert.equal(result.products.length, 1);
   assert.equal(result.products[0].category.name, "Makanan Utama");
 });
