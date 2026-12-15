@@ -1238,50 +1238,173 @@ Repository menyediakan scheduler GitHub Actions pada `.github/workflows/dispatch
 
 Tanpa konfigurasi provider dan secret yang valid, endpoint mengembalikan error dan tidak mengklaim email telah terkirim.
 
-### 5.6 Invoice, payment, refund, dan statistik — target Sprint 4
 
-Endpoint berikut masih menjadi target implementasi Sprint 4 dan belum tersedia sebagai API route.
+### 5.6 Invoice, payment, refund, dan statistik — Sprint 4
 
-| Method | Endpoint usulan | Akses | Fungsi |
-|---|---|---|---|
-| POST | `/api/admin/submissions/[id]/invoice` | Admin | Membuat transaksi Snap dan menerbitkan invoice setelah promosi disetujui |
-| GET | `/api/umkm/submissions/[id]/invoice` | Pemilik | Membaca informasi invoice milik submission |
-| POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Menerima dan memverifikasi notifikasi pembayaran |
-| GET | `/api/admin/operational/stats` | Admin | Statistik operasional pengajuan dan promosi |
+Implementasi awal pembayaran promosi menggunakan Midtrans Snap sudah tersedia pada backend P3. Webhook, rekonsiliasi otomatis, scheduler kedaluwarsa, refund, dan statistik operasional masih menjadi pekerjaan lanjutan Sprint 4.
 
-**Provider yang dipilih:** Midtrans dengan pendekatan Snap sebagai checkout awal.
+| Method | Endpoint | Akses | Status | Fungsi |
+|---|---|---|---|---|
+| POST | `/api/admin/submissions/[id]/invoice` | Admin | Implemented | Membuat transaksi Snap dan menerbitkan invoice |
+| GET | `/api/umkm/submissions/[id]/invoice` | Pemilik | Implemented | Membaca invoice milik submission sendiri |
+| POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Planned | Menerima dan memverifikasi notifikasi pembayaran |
+| GET | `/api/admin/operational/stats` | Admin | Planned | Statistik operasional pengajuan dan promosi |
 
-#### Fondasi database yang sudah tersedia
+**Provider:** Midtrans dengan pendekatan Snap.
 
-Walaupun endpoint pembayaran belum diimplementasikan, migration `002_operational_schema.sql` sudah menyediakan tabel dan RPC untuk mendukung penerbitan invoice.
+#### 5.6.1 Penerbitan invoice oleh Admin
 
-**1. Tabel `public.payment_invoices`**
+`POST /api/admin/submissions/[id]/invoice`
 
-Field yang tersedia:
+Akses:
+- Hanya Admin yang sudah login.
+- Role diperiksa menggunakan `getAdminContext()`.
+- Submission harus bertipe `promotion` dan berstatus `approved`.
+- Harga dan mata uang berasal dari snapshot paket promosi database.
+- Mata uang yang didukung implementasi checkout saat ini adalah `IDR`.
 
-- `id`
-- `submission_id`
+Request menggunakan submission UUID pada path dan tidak memerlukan nominal pembayaran dari client.
+
+Backend menjalankan proses berikut:
+
+1. Memverifikasi session dan role Admin.
+2. Mengambil detail submission dan snapshot paket promosi.
+3. Memeriksa apakah invoice sebelumnya sudah tersedia.
+4. Membuat order reference yang deterministik berdasarkan submission ID.
+5. Meminta transaksi Midtrans Snap menggunakan Server Key.
+6. Mengirim Snap token, URL checkout, dan external reference ke RPC database.
+7. RPC menerbitkan invoice dan mengubah status submission menjadi `pending_payment`.
+8. Mengembalikan informasi invoice kepada Admin.
+
+Format external reference:
+
+`BNB-PROMO-{submissionUUID}`
+
+Nilai yang sama digunakan sebagai Midtrans order ID dan Idempotency-Key.
+
+Response `200`:
+
+```json
+{
+  "data": {
+    "invoiceId": "33333333-3333-4333-8333-333333333333",
+    "submissionId": "22222222-2222-4222-8222-222222222222",
+    "provider": "midtrans",
+    "amount": 125000,
+    "currency": "IDR",
+    "paymentUrl": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example",
+    "paymentStatus": "pending",
+    "issuedAt": "2026-12-15T10:00:00.000Z",
+    "dueAt": "2026-12-22T10:00:00.000Z"
+  }
+}
+```
+
+#### 5.6.2 Membaca invoice oleh pemilik
+
+`GET /api/umkm/submissions/[id]/invoice`
+
+Akses:
+- User harus sudah login.
+- Submission harus merupakan milik User yang sedang login.
+- Submission harus bertipe `promotion`.
+
+Endpoint menggunakan session User dan membatasi pembacaan melalui applicant ID serta RLS database.
+
+Informasi yang diberikan:
+
+- `invoiceId`
+- `submissionId`
 - `provider`
-- `provider_invoice_id`
-- `external_reference`
 - `amount`
 - `currency`
-- `payment_url`
-- `payment_status`
-- `issued_at`
-- `due_at`
-- `paid_at`
-- `expired_at`
-- `refund_status`
-- `refund_reference`
-- `refund_requested_at`
-- `refunded_at`
-- `refund_failure_reason`
-- `provider_payload`
-- `created_at`
-- `updated_at`
+- `paymentUrl`
+- `paymentStatus`
+- `issuedAt`
+- `dueAt`
+- `paidAt`
+- `expiredAt`
+- `refundStatus`
+- `refundedAt`
 
-Status pembayaran yang diizinkan:
+Payment URL hanya diberikan ketika status pembayaran `pending` dan deadline lokal belum terlewati.
+
+Endpoint tidak mengirim Snap token, external reference, transaction ID, atau provider payload kepada browser.
+
+Response sukses menggunakan format umum `{"data": {...}}`.
+
+#### 5.6.3 Implementasi Midtrans Client
+
+File utama:
+
+`lib/server/payment/midtrans-client.js`
+
+Fungsi utama:
+
+`createSnapTransaction()`
+
+Implementasi mencakup:
+
+- Pemilihan Sandbox atau Production berdasarkan environment.
+- Basic Authentication menggunakan Server Key.
+- Validasi order ID.
+- Validasi Idempotency-Key.
+- Validasi gross amount dan item details.
+- Normalisasi customer details.
+- Pengaturan expiry transaksi tujuh hari.
+- Pengaturan page expiry tujuh hari.
+- Timeout request.
+- Validasi Snap token.
+- Validasi redirect URL berdasarkan host environment.
+- Penanganan network error, provider error, dan hasil transaksi yang belum dapat dipastikan.
+
+#### 5.6.4 Implementasi Checkout Service
+
+File utama:
+
+`lib/server/payment/checkout.service.js`
+
+Fungsi utama:
+
+`createPromotionCheckout()`
+
+Tanggung jawab service:
+
+- Memastikan submission siap diterbitkan invoice.
+- Menggunakan harga snapshot, bukan nominal dari client.
+- Mencegah penerbitan checkout berulang untuk invoice yang sudah lengkap.
+- Menggunakan external reference yang konsisten.
+- Menggunakan session client untuk RPC yang membutuhkan identitas Admin.
+- Menggunakan service-role client hanya pada operasi database internal setelah pemeriksaan akses submission.
+- Memeriksa invoice yang sudah tersedia.
+- Menangani hasil RPC yang ambigu.
+- Menandai kondisi yang membutuhkan rekonsiliasi tanpa membuat transaksi baru secara sembarangan.
+
+#### 5.6.5 Pemetaan field invoice dan Midtrans
+
+Migration `002_operational_schema.sql` belum memiliki kolom khusus `snap_token` dan `transaction_id`.
+
+Pemetaan yang digunakan oleh implementasi awal:
+
+| Field database | Nilai |
+|---|---|
+| `provider` | `midtrans` |
+| `provider_invoice_id` | Snap token |
+| `external_reference` | Midtrans order ID |
+| `payment_url` | Snap redirect URL |
+| `amount` | Harga snapshot paket |
+| `currency` | `IDR` |
+| `payment_status` | `pending` setelah invoice diterbitkan |
+
+`transaction_id` belum disimpan karena pembuatan transaksi Snap belum menghasilkan informasi transaction ID untuk dipersistenkan melalui implementasi client saat ini.
+
+Pemetaan Snap token pada `provider_invoice_id` merupakan pemanfaatan kolom yang sudah ada. Kebutuhan penyimpanan transaction ID dan metadata rekonsiliasi perlu dilengkapi pada tahap webhook dan integrasi status transaksi.
+
+#### 5.6.6 Fondasi database invoice
+
+Tabel `public.payment_invoices` sudah tersedia melalui migration `002_operational_schema.sql`.
+
+Status pembayaran:
 
 - `pending`
 - `paid`
@@ -1289,78 +1412,77 @@ Status pembayaran yang diizinkan:
 - `failed`
 - `cancelled`
 
-Status refund yang diizinkan:
+Status refund:
 
 - `not_requested`
 - `pending`
 - `refunded`
 - `failed`
 
-**2. RPC penerbitan invoice**
-
-Database menyediakan RPC:
+RPC penerbitan invoice:
 
 `issue_umkm_promotion_invoice(p_submission_id, p_provider, p_provider_invoice_id, p_external_reference, p_payment_url)`
 
-RPC ini:
-
+RPC:
 - Memastikan pemanggil memiliki role Admin.
 - Memastikan submission bertipe `promotion`.
-- Memastikan status submission sudah `approved`.
-- Mengambil nominal dan mata uang dari snapshot paket promosi.
-- Menyimpan informasi invoice pada `public.payment_invoices`.
+- Memastikan status submission `approved`.
+- Mengambil nominal dan mata uang dari snapshot paket.
+- Menyimpan invoice.
 - Mengubah status submission menjadi `pending_payment`.
-- Mengembalikan informasi invoice, termasuk `invoiceId`, `submissionId`, `provider`, `amount`, `currency`, `paymentUrl`, `paymentStatus`, `issuedAt`, dan `dueAt`.
+- Mengembalikan data invoice.
 
-RPC tersebut mengharuskan server membuat invoice pada payment gateway terlebih dahulu, kemudian menyimpan informasi hasilnya melalui RPC.
+Urutan provider-first pada RPC tetap digunakan oleh implementasi saat ini.
 
-RPC database yang sudah tersedia tidak berarti API route penerbitan invoice sudah tersedia.
-
-**3. Batas waktu invoice**
+#### 5.6.7 Batas waktu pembayaran
 
 Trigger `set_p3_payment_due_at()` menetapkan:
 
 `due_at = issued_at + 168 hours`
 
-Artinya, batas pembayaran adalah 7 × 24 jam sejak invoice diterbitkan.
+Implementasi Midtrans Client juga mengirim expiry transaksi dan page expiry selama tujuh hari.
 
-Kolom `due_at` merupakan batas waktu pembayaran lokal, sedangkan `expired_at` mencatat waktu invoice ditandai kedaluwarsa.
+Batas waktu invoice lokal tetap menjadi acuan aplikasi. Perbedaan waktu mulai proses gateway dan penerbitan invoice lokal harus diperhatikan pada proses rekonsiliasi.
 
-Scheduler untuk memperbarui status invoice dan submission menjadi `expired` belum tersedia.
+Scheduler yang memperbarui invoice dan submission menjadi `expired` belum tersedia.
 
-**4. Helper kebijakan pembayaran**
+#### 5.6.8 Batas pekerjaan Sprint 4 yang tersisa
 
-File `lib/server/payment/payment-policy.js` telah menyediakan:
+Pekerjaan berikutnya:
 
-- `calculatePaymentDueAt()`
-- `isPaymentDeadlinePassed()`
-- `shouldCancelAndRefundLatePayment()`
+- Integrasi checkout pada frontend.
+- Endpoint webhook Midtrans.
+- Verifikasi `signature_key` menggunakan Signature Secret Key.
+- Validasi order ID, gross amount, currency, transaction status, dan merchant environment.
+- Penyimpanan transaction ID provider.
+- Pembaruan status invoice secara atomik dan idempotent.
+- Midtrans Get Status API untuk rekonsiliasi.
+- Pemulihan transaksi ketika provider berhasil tetapi invoice lokal gagal disimpan.
+- Scheduler otomatis invoice kedaluwarsa.
+- Aktivasi dan penjadwalan promosi setelah pembayaran berhasil.
+- Pembatalan promosi untuk pembayaran yang terlambat.
+- Integrasi refund dan penanganan refund manual.
+- Statistik operasional Admin.
+- Pengujian transaksi Sandbox end-to-end.
 
-Helper tersebut mendukung perhitungan deadline tujuh hari dan pemeriksaan kondisi pembayaran yang berhasil setelah tanggal mulai promosi.
+#### 5.6.9 Pengujian otomatis yang sudah tersedia
 
-Helper belum melakukan pemrosesan transaksi, perubahan status invoice, pembatalan promosi, atau refund melalui Midtrans.
+File pengujian:
 
-#### Batas implementasi payment gateway
+- `tests/midtrans-client.test.mjs`
+- `tests/payment-checkout.service.test.mjs`
+- `tests/payment-invoice-routes.test.mjs`
 
-Hal-hal berikut masih menjadi pekerjaan Sprint 4:
+Hasil pengujian terakhir pada 15 Desember 2026:
 
-- Pembuatan transaksi Midtrans Snap.
-- Penyimpanan Snap token dan transaction ID.
-- Integrasi checkout frontend.
-- Webhook Midtrans dan verifikasi `signature_key`.
-- Pemeriksaan `order_id`, nominal, mata uang, dan status transaksi.
-- Perubahan status invoice secara idempotent.
-- Rekonsiliasi status melalui Get Status API.
-- Scheduler kedaluwarsa invoice.
-- Aktivasi, penjadwalan, dan pembatalan promosi berdasarkan hasil pembayaran.
-- Pengajuan refund dan pemrosesan hasil refund.
-- Penanganan refund manual untuk metode pembayaran yang tidak didukung.
+| Komponen | Passed |
+|---|---:|
+| Midtrans Client | 31 |
+| Checkout Service | 20 |
+| Payment Invoice Routes | 13 |
+| Total test repository | 347 |
 
-Database belum memiliki kolom khusus `snap_token` dan `transaction_id`. Pemetaan penyimpanannya, termasuk kemungkinan penggunaan `provider_payload`, perlu ditentukan sebelum integrasi.
-
-**Catatan desain:** RPC yang tersedia menggunakan pendekatan provider invoice dibuat terlebih dahulu, kemudian disimpan ke database. Apabila tim memilih pendekatan local-invoice-first, diperlukan penyesuaian RPC atau schema database.
-
-Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund akan ditetapkan sebelum implementasi API pembayaran Sprint 4.
+Pengujian menggunakan mock untuk request Midtrans dan Supabase. Hasil tersebut belum merupakan bukti transaksi Sandbox sungguhan berhasil.
 
 ---
 

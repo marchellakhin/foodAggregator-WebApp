@@ -5,7 +5,7 @@
 **Pendekatan Integrasi:** Midtrans Snap  
 **Tanggal Penelitian:** 12 Desember 2026  
 **Tanggal Penyesuaian Teknis:** 15 Desember 2026  
-**Status:** Pemilihan provider telah ditetapkan; fondasi database invoice telah tersedia; pendaftaran merchant, pengujian Sandbox, dan integrasi pembayaran masih dalam proses perencanaan.
+**Status:** Midtrans Snap Client, checkout service, dan invoice API telah diimplementasikan pada backend P3. Automated tests dan production build berhasil. Merchant onboarding, transaksi Sandbox end-to-end, webhook, rekonsiliasi, scheduler, dan refund masih menjadi pekerjaan lanjutan Sprint 4.
 
 ---
 
@@ -176,14 +176,24 @@ Namun, helper tersebut belum melakukan pemanggilan API provider, memperbarui inv
 | Trigger `set_p3_payment_due_at()` | Sudah diimplementasikan |
 | Helper batas pembayaran tujuh hari | Sudah diimplementasikan |
 | Helper aturan pembayaran terlambat | Sudah diimplementasikan |
-| Pembuatan transaksi Midtrans Snap | Belum diimplementasikan |
-| API route penerbitan invoice | Belum diimplementasikan |
-| Penyimpanan Snap token dan proses checkout | Belum diimplementasikan |
+| Midtrans Snap Client | Sudah diimplementasikan |
+| Validasi konfigurasi dan request Snap | Sudah diimplementasikan |
+| Checkout Service | Sudah diimplementasikan |
+| API penerbitan invoice Admin | Sudah diimplementasikan |
+| API pembacaan invoice User | Sudah diimplementasikan |
+| Automated test pembayaran | Sudah diimplementasikan |
+| Midtrans Sandbox transaction end-to-end | Belum diuji |
+| Integrasi checkout frontend | Belum diimplementasikan |
 | Endpoint webhook Midtrans | Belum diimplementasikan |
-| Verifikasi dan rekonsiliasi status pembayaran | Belum diimplementasikan |
+| Signature verification | Belum diimplementasikan |
+| Get Status API dan rekonsiliasi | Belum diimplementasikan |
+| Penyimpanan transaction ID | Belum diimplementasikan |
 | Scheduler otomatis invoice kedaluwarsa | Belum diimplementasikan |
-| Integrasi API refund | Belum diimplementasikan |
-| Pengujian pembayaran end-to-end otomatis | Belum dilakukan |
+| Integrasi refund | Belum diimplementasikan |
+
+Implementasi checkout saat ini menggunakan pendekatan provider-first mengikuti RPC database yang sudah tersedia. Backend meminta pembuatan transaksi Midtrans Snap terlebih dahulu, kemudian menerbitkan invoice melalui RPC database.
+
+Apabila transaksi berhasil dibuat oleh provider tetapi penyimpanan invoice lokal gagal atau hasil RPC tidak dapat dipastikan, Checkout Service akan menandai kondisi tersebut sebagai membutuhkan rekonsiliasi. Service tidak otomatis membuat transaksi baru secara sembarangan untuk menghindari duplikasi transaksi pembayaran.
 
 **Pertimbangan desain lanjutan:**
 
@@ -754,4 +764,15 @@ Referensi resmi:
 
 ---
 
-**Status Akhir:** Midtrans telah dipilih sebagai payment gateway Bite N Byte dengan Snap sebagai pendekatan checkout awal yang diprioritaskan. Repository sudah menyediakan schema invoice pembayaran, RPC penerbitan invoice, trigger batas pembayaran tujuh hari, serta helper kebijakan pembayaran. Namun, pendaftaran merchant, pengujian transaksi Sandbox, penyimpanan Snap token, verifikasi webhook, pemrosesan status pembayaran, scheduler kedaluwarsa otomatis, dan integrasi refund masih menjadi pekerjaan pada sprint berikutnya.
+**Status Akhir:**
+Implementasi payment gateway pada backend P3 telah mencapai tahap integrasi awal Midtrans Snap.
+
+Komponen yang sudah tersedia meliputi database invoice, RPC penerbitan invoice, trigger batas pembayaran, Midtrans Snap Client, Checkout Service, API penerbitan invoice oleh Admin, dan API pembacaan invoice oleh User.
+
+Automated test untuk Midtrans Client, Checkout Service, dan Payment Invoice Routes telah tersedia. Pada 15 Desember 2026, seluruh 347 test repository berhasil dijalankan dan production build berhasil.
+
+Namun, keberhasilan automated test dan production build belum membuktikan bahwa transaksi Midtrans Sandbox sungguhan telah berhasil. Merchant onboarding dan pengujian transaksi Sandbox end-to-end masih diperlukan.
+
+Pekerjaan lanjutan mencakup integrasi checkout frontend, webhook dan signature verification, pembaruan status pembayaran, penyimpanan transaction ID, rekonsiliasi melalui Get Status API, scheduler kedaluwarsa invoice, aktivasi promosi, serta integrasi refund.
+
+Dengan demikian, Midtrans Snap sudah memiliki fondasi implementasi backend, tetapi integrasi payment gateway belum dapat dinyatakan selesai sepenuhnya.
