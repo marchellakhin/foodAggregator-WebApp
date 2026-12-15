@@ -64,6 +64,10 @@ function createMockSupabase(responses = {}) {
           calls.push({ method: "order", table, column, options });
           return builder;
         },
+        limit(value) {
+          calls.push({ method: "limit", table, value });
+          return builder;
+        },
         range(from, to) {
           calls.push({ method: "range", table, from, to });
           return Promise.resolve(result);
@@ -333,7 +337,7 @@ test("menolak Submission ID yang bukan UUID sebelum query database", async () =>
   assert.equal(client.calls.length, 0);
 });
 
-test("Admin dapat membaca detail tanpa filter applicant_id dan melihat seluruh review", async () => {
+test("Admin dapat membaca detail tanpa filter applicant_id dan hanya melihat review terbaru", async () => {
   const client = createMockSupabase({
     umkm_submissions: ok(baseSubmission),
     claim_submission_details: ok({
@@ -352,6 +356,9 @@ test("Admin dapat membaca detail tanpa filter applicant_id dan melihat seluruh r
   assert.equal(client.calls.some((call) => call.method === "eq"
     && call.table === "submission_reviews"
     && call.column === "visible_to_applicant"), false);
+  assert.ok(client.calls.some((call) => call.method === "limit"
+    && call.table === "submission_reviews"
+    && call.value === 1));
 });
 
 test("memetakan kegagalan query detail menjadi error aman", async () => {

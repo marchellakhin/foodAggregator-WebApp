@@ -1,0 +1,60 @@
+name: Dispatch UMKM notification emails
+
+on:
+  schedule:
+    # GitHub Actions cron uses UTC. This polls the transactional outbox every 5 minutes.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umkm-notification-email-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate scheduler configuration
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          INTERNAL_NOTIFICATION_DISPATCH_SECRET: ${{ secrets.INTERNAL_NOTIFICATION_DISPATCH_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${APP_BASE_URL}" ]]; then
+            echo "::error::Repository variable APP_BASE_URL belum diatur."
+            exit 1
+          fi
+          if [[ -z "${INTERNAL_NOTIFICATION_DISPATCH_SECRET}" ]]; then
+            echo "::error::Repository secret INTERNAL_NOTIFICATION_DISPATCH_SECRET belum diatur."
+            exit 1
+          fi
+          if [[ "${APP_BASE_URL}" != https://* ]]; then
+            echo "::error::APP_BASE_URL harus menggunakan HTTPS."
+            exit 1
+          fi
+
+      - name: Dispatch pending notification emails
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          INTERNAL_NOTIFICATION_DISPATCH_SECRET: ${{ secrets.INTERNAL_NOTIFICATION_DISPATCH_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="${APP_BASE_URL%/}"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --retry-delay 5 \
+            --max-time 70 \
+            --request POST \
+            "${base_url}/api/internal/notifications/dispatch" \
+            --header "Authorization: Bearer ${INTERNAL_NOTIFICATION_DISPATCH_SECRET}" \
+            --header "Content-Type: application/json" \
+            --data '{}'
