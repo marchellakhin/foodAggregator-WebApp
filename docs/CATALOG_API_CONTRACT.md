@@ -1,7 +1,7 @@
 # Bite N Byte Catalog API Contract (Sprint 2)
 
 > **Catatan integrasi:** Dokumen ini merupakan pembaruan kontrak katalog Sprint 1 untuk implementasi Sprint 2. Struktur response dan endpoint di sini mengikuti implementasi backend terbaru. Seluruh contoh data tetap bersifat DEMO, bukan data restoran atau harga aktual.
-Status: **implemented** in `app/api/**` and `lib/server/catalog/**`.
+Status: **implemented** in `app/api/**` and `lib/server/catalog/**`. Restaurant verification output is supplied by P3 migration `012`.
 
 Scope:
 
@@ -18,6 +18,9 @@ Required migrations (apply manually in Supabase SQL Editor, in order):
 2. `supabase/migrations/006_catalog_import_and_soft_delete.sql` - `is_active`
    on categories/variant groups/variant options and the
    `commit_catalog_import` RPC.
+3. `supabase/migrations/012_p3_sprint3_integration_completion.sql` - public
+   batch RPC `get_restaurant_verification_statuses()` used by restaurant list
+   and detail responses. Apply all migrations from `001` through `012` in order.
 
 ## 1. Response format
 
@@ -119,13 +122,16 @@ Response items include `slug`:
         "description": "Restoran fiktif untuk data DEMO Bite N Byte.",
         "address": "Jl. Contoh Demo No. 1, Semarang (alamat fiktif)",
         "imageUrl": null,
-        "isActive": true
+        "isActive": true,
+        "isVerified": true
       }
     ],
     "pagination": { "page": 1, "pageSize": 20, "total": 10 }
   }
 }
 ```
+
+`isVerified` merupakan boolean yang berasal dari approved claim pada domain P3. Nilainya hanya menyatakan apakah restoran sudah terverifikasi; endpoint tidak mengembalikan identitas pemohon atau dokumen klaim. Properti ini tersedia pada daftar dan detail restoran setelah migration `012` diterapkan.
 
 Unknown platform returns `INVALID_REFERENCE` (400).
 
@@ -143,6 +149,7 @@ Unknown platform returns `INVALID_REFERENCE` (400).
     "address": "Jl. Contoh Demo No. 1, Semarang (alamat fiktif)",
     "imageUrl": null,
     "isActive": true,
+    "isVerified": true,
     "products": [
       {
         "id": "33333333-3333-4333-8333-333333333301",

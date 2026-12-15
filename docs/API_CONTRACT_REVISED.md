@@ -194,7 +194,7 @@ Request JSON:
   "packageId": "22222222-2222-4222-8222-222222222222",
   "promotionTitle": "Promo Akhir Tahun",
   "promotionDescription": "Deskripsi singkat promosi",
-  "startsAt": "2027-01-01T07:00:00+07:00"
+  "startsAt": "2099-01-01T07:00:00+07:00"
 }
 ```
 
@@ -202,7 +202,7 @@ Wajib:
 - `restaurantId`: UUID.
 - `packageId`: UUID paket promosi.
 - `promotionTitle`: string tidak kosong.
-- `startsAt`: string tanggal/waktu yang dapat diparse oleh backend.
+- `startsAt`: string tanggal/waktu ISO 8601 yang valid dan harus berada di masa depan (lebih besar dari waktu database saat request diproses).
 
 Opsional: `promotionDescription` berupa string atau `null`.
 
@@ -552,6 +552,7 @@ Konfigurasi event yang didefinisikan pada backend:
 | Event | Penerima | Kanal yang didefinisikan | Status producer |
 |---|---|---|---|
 | `submission.created` | Admin | In-app dan email | Implemented - database trigger |
+| `submission.resubmitted` | Admin | In-app dan email | Implemented - database trigger setelah migration `012` |
 | `submission.status_changed` | Pemohon | In-app | Implemented - database trigger |
 | `promotion.status_changed` | Pemohon | In-app | Event contract tersedia, producer belum diimplementasikan |
 | `catalog.price_update_stale` | Admin | Dashboard dan in-app | Event contract tersedia, producer belum diimplementasikan |
@@ -564,10 +565,10 @@ Catatan implementasi:
 - Event `submission.created` dibuat oleh trigger `AFTER INSERT` pada `public.umkm_submissions`.
 - Ketiga RPC pembuatan pengajuan (`claim`, `correction`, dan `promotion`) menghasilkan row baru pada parent table tersebut, sehingga ketiganya menghasilkan notifikasi Admin.
 - Trigger membuat notifikasi in-app dan email outbox untuk setiap Admin.
-- Email delivery worker hanya memproses event `submission.created`.
+- Email delivery worker memproses event `submission.created` dan `submission.resubmitted` setelah migration `012`.
 - Event `submission.status_changed` dibuat oleh trigger `AFTER INSERT` pada `public.submission_reviews`, sehingga hanya terjadi ketika Admin melakukan review.
 - Event `submission.status_changed` hanya menghasilkan notifikasi in-app kepada applicant.
-- Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Karena itu, resubmit tidak menjalankan trigger `submission.created` dan belum menghasilkan notifikasi Admin baru.
+- Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Trigger `submission.resubmitted` yang baru dipasang pada update status/revision yang valid (dari `revision_requested` atau `rejected` menjadi `pending_approval` dengan revision number bertambah satu), lalu membuat notifikasi in-app dan email outbox untuk Admin.
 - Pembatalan pengajuan dan perubahan status operasional di luar Admin review juga tidak menghasilkan event `submission.status_changed`.
 - Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi belum memiliki producer otomatis dalam implementasi saat ini.
 - Kanal `dashboard` pada `catalog.price_update_stale` merupakan konfigurasi event; tabel `notification_deliveries` saat ini hanya mendukung kanal `in_app` dan `email`.
@@ -881,6 +882,8 @@ Field wajib:
 Field opsional:
 - `promotionDescription`
 
+`startsAt` wajib berupa timestamp valid di masa depan. Validasi dilakukan pada service dan database trigger, sehingga request langsung maupun resubmit tidak dapat menyimpan tanggal mulai yang sudah lewat atau sama dengan waktu saat diproses.
+
 Contoh:
 
 ```json
@@ -888,7 +891,7 @@ Contoh:
   "details": {
     "promotionTitle": "Promo Akhir Tahun",
     "promotionDescription": "Deskripsi promosi yang diperbarui",
-    "startsAt": "2027-01-01T07:00:00+07:00"
+    "startsAt": "2099-01-01T07:00:00+07:00"
   }
 }
 ```
@@ -897,7 +900,7 @@ Paket dan snapshot harga/durasi tidak dapat diganti saat resubmit.
 
 **Alur implementasi:**
 
-Pembaruan detail dan perubahan status menjadi `pending_approval` berlangsung atomik melalui database RPC `resubmit_umkm_submission_with_details()`.
+Pembaruan detail dan perubahan status menjadi `pending_approval` berlangsung atomik melalui database RPC `resubmit_umkm_submission_with_details()`. Setelah update tersebut, trigger `submission.resubmitted` membuat notifikasi baru untuk setiap Admin pada revision terbaru. Delivery email resubmit ikut masuk ke outbox dan diproses oleh worker.
 
 RPC:
 - Memeriksa bahwa submission dimiliki oleh User yang login.
@@ -922,11 +925,9 @@ Response `200`:
 }
 ```
 
-**Batasan notifikasi resubmit:**
+**Notifikasi resubmit:**
 
-Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Oleh karena itu, trigger `submission.created` tidak dijalankan kembali.
-
-Pada implementasi saat ini, resubmit belum menghasilkan notifikasi Admin baru maupun email delivery baru.
+Resubmit tidak menjalankan ulang `submission.created`. Sebagai gantinya, migration `012` memasang event terpisah `submission.resubmitted` yang menyertakan `revisionNumber` dan `previousStatus`, mencegah duplikasi per Admin/revisi, serta membuat delivery in-app dan email.
 
 ### 5.3 Pembatalan pengajuan promosi oleh pemilik
 
@@ -1152,9 +1153,10 @@ Email dikirim melalui Resend.
 | `lib/server/notification/email.adapter.js` | Adapter Resend |
 | `lib/server/notification/email-delivery.service.js` | Proses claim, send, completion, failure, dan retry |
 | `app/api/internal/notifications/dispatch/route.js` | Internal dispatch endpoint |
-| `supabase/migrations/011_notification_email_worker.sql` | Lease, retry scheduling, dan RPC worker |
+| `supabase/migrations/011_notification_email_worker.sql` | Lease, retry scheduling, dan RPC worker awal |
+| `supabase/migrations/012_p3_sprint3_integration_completion.sql` | Menambahkan event resubmit, validasi tanggal promosi, dan status verifikasi restoran publik |
 
-Worker hanya memproses event `submission.created`. Event email yang belum didukung akan diubah menjadi `skipped`, sedangkan delivery yang tidak memiliki alamat email penerima akan diubah menjadi `failed`.
+Setelah migration `012` diterapkan, worker memproses event `submission.created` dan `submission.resubmitted`. Event email lain yang belum didukung akan diubah menjadi `skipped`, sedangkan delivery yang tidak memiliki alamat email penerima akan diubah menjadi `failed`.
 
 **Konfigurasi server wajib:**
 
@@ -1232,7 +1234,7 @@ Jika provider sudah menerima email tetapi RPC completion gagal, worker mencatat 
 
 Error dari email adapter dan delivery service juga dapat dikembalikan dengan status dan code sesuai error yang terjadi.
 
-Scheduler/cron otomatis belum dikonfigurasi dalam repository saat ini. Selama development, endpoint dapat dipanggil secara manual. Setelah deployment, scheduler eksternal perlu dikonfigurasi untuk memanggil endpoint secara berkala menggunakan HTTPS dan Bearer secret.
+Repository menyediakan scheduler GitHub Actions pada `.github/workflows/dispatch-umkm-notifications.yml`. Workflow berjalan setiap lima menit (UTC) dan juga dapat dijalankan manual melalui `workflow_dispatch`. Untuk mengaktifkannya, atur Repository Variable `APP_BASE_URL` ke URL deployment HTTPS, lalu atur Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET` dengan nilai yang sama seperti environment variable deployment. Workflow terjadwal berjalan dari default branch repository; pastikan GitHub Actions diizinkan pada repository dan workflow sudah masuk ke default branch. GitHub Actions dapat menunda jadwal saat beban tinggi, sehingga interval lima menit bukan jaminan SLA atau waktu pengiriman. Selama development lokal, endpoint tetap dapat dipanggil manual menggunakan PowerShell seperti dijelaskan pada `docs/NOTIFICATION_EVENT_INTEGRATION.md`.
 
 Tanpa konfigurasi provider dan secret yang valid, endpoint mengembalikan error dan tidak mengklaim email telah terkirim.
 
@@ -1368,8 +1370,8 @@ Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund a
 2. Pembatalan promotion submission saat `revision_requested` atau `rejected` sudah diizinkan, selama belum pernah disetujui.
 3. Label/status UI untuk promosi yang sudah dibayar sebelum tanggal mulai perlu disepakati sebelum Sprint 4; jangan menambahkan status bisnis baru tanpa persetujuan.
 4. Batas attachment 5 MiB dan PDF/JPEG/PNG merupakan default keamanan implementasi Sprint 3; tim dapat mengubahnya jika ada keputusan produk baru, dengan memperbarui API dan bucket bersama-sama.
-5. Email Admin sudah masuk ke `notification_deliveries` dengan status `pending` melalui trigger database. Worker Resend dan mekanisme retry telah diimplementasikan, tetapi pengiriman nyata memerlukan credential provider yang valid serta scheduler deployment yang belum dikonfigurasi. Jangan menyatakan email sudah terkirim sebelum konfigurasi dan pengujian live dilakukan.
-6. Resubmit belum menghasilkan notification baru untuk Admin. Jika dibutuhkan, harus ada implementasi event producer atau trigger tambahan yang disepakati.
+5. Email Admin sudah masuk ke `notification_deliveries` dengan status `pending` melalui trigger database. Worker Resend dan mekanisme retry telah diimplementasikan. Repository juga menyediakan GitHub Actions workflow `.github/workflows/dispatch-umkm-notifications.yml` yang memanggil endpoint dispatch setiap lima menit (UTC) setelah workflow aktif di default branch. Pengiriman nyata tetap memerlukan repository variable `APP_BASE_URL`, repository secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, dan pengujian live. Jadwal GitHub Actions dapat tertunda dan tidak menjamin SLA pengiriman.
+6. Resubmit dari status `revision_requested` atau `rejected` ke `pending_approval` dengan `revision_number` bertambah satu menghasilkan event `submission.resubmitted` melalui trigger migration `012_p3_sprint3_integration_completion.sql`. Event ini membuat notifikasi in-app dan email outbox untuk Admin. Email aktual tetap bergantung pada konfigurasi provider dan aktivasi workflow scheduler.
 7. Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi producer otomatis belum tersedia.
 8. Trigger notifikasi memakai trusted database trigger dengan akses terbatas. Jangan mengekspos service-role key atau memperlonggar RLS untuk frontend.
 9. Koreksi otomatis saat ini hanya mendukung field profil restoran `name`, `description`, `address`, dan `image_url`/`imageUrl`. Field lain harus diproses secara manual.
@@ -1387,7 +1389,7 @@ Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund a
 - Untuk submission create, response sukses adalah `201` dan data submission berada di `response.data`.
 - Untuk Correction create, response juga mengembalikan `correctionItemCount`.
 - Untuk resubmit, gunakan field `details` sesuai tipe submission dan baca `revisionNumber` dari response.
-- Resubmit tidak otomatis menghasilkan notifikasi Admin baru pada implementasi sekarang.
+- Resubmit menghasilkan event `submission.resubmitted` untuk Admin setelah migration `012` diterapkan; pengiriman email otomatis tetap memerlukan konfigurasi GitHub Actions dan Resend.
 - Untuk GET notifications, gunakan `items`, `pagination`, dan `unreadCount` untuk daftar, pagination, dan badge unread.
 - Untuk attachment, kirim `FormData` dengan field `file`; jangan menetapkan header `Content-Type` secara manual karena browser perlu menambahkan multipart boundary.
 - Signed URL attachment hanya berlaku 300 detik dan tidak boleh diperlakukan sebagai URL permanen.

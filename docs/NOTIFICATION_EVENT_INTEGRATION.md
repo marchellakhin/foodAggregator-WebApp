@@ -1,17 +1,22 @@
 # Notification Event Integration and Email Delivery
 
+Status: Implemented with deployment configuration required
+Last updated: 15 December 2026
+
+
 ## 1. Scope Event
 
 | Event | Source | Recipient | Channel |
 |---|---|---|---|
 | `submission.created` | `AFTER INSERT` pada `public.umkm_submissions` | Semua user dengan role `admin` | In-app dan email |
+| `submission.resubmitted` | `AFTER UPDATE` pada `public.umkm_submissions` untuk transisi resubmit yang valid | Semua user dengan role `admin` | In-app dan email |
 | `submission.status_changed` | `AFTER INSERT` pada `public.submission_reviews` | `applicant_id` dari submission | In-app |
 
 Ketiga RPC pembuatan pengajuan (`claim`, `correction`, dan `promotion`) memasukkan row ke `umkm_submissions`. Satu trigger pada parent table tersebut menangani ketiganya.
 
 Function `review_umkm_submission()` memperbarui status submission dan memasukkan row ke `submission_reviews` dalam transaksi yang sama. Trigger review membaca status terbaru dari `umkm_submissions` setelah perubahan tersebut.
 
-Email eksternal saat ini hanya diaktifkan untuk event `submission.created`, dengan Admin sebagai penerima. Perubahan status pengajuan untuk applicant tetap menggunakan notifikasi in-app.
+Email eksternal untuk Admin diaktifkan pada event `submission.created` dan `submission.resubmitted`. Perubahan status pengajuan untuk applicant tetap menggunakan notifikasi in-app.
 
 ## 2. Trigger Status dan Batasan Event
 
@@ -21,12 +26,12 @@ Tujuannya adalah memastikan notifikasi `submission.status_changed` hanya dibuat 
 
 Peristiwa berikut tidak menghasilkan notifikasi review:
 
-- User mengirim ulang pengajuan melalui `resubmit_umkm_submission_with_details`.
+- User mengirim ulang pengajuan melalui `resubmit_umkm_submission_with_details`; tindakan ini memiliki event khusus `submission.resubmitted`, bukan `submission.status_changed`.
 - User membatalkan pengajuan promosi melalui `cancel_umkm_promotion_submission`.
 - Perubahan status menjadi `expired` melalui proses operasional di luar Admin review.
 - Perubahan status operasional lain yang tidak membuat row Admin review.
 
-Status `expired` yang diperbarui melalui proses operasional tidak menghasilkan notifikasi review karena trigger hanya dipasang pada `submission_reviews`.
+Status `expired` yang diperbarui melalui proses operasional tidak menghasilkan notifikasi review karena trigger hanya dipasang pada `submission_reviews`. Trigger resubmit terpisah hanya berjalan ketika status berubah dari `revision_requested`/`rejected` menjadi `pending_approval` dan revision number bertambah satu.
 
 Automatic expiry scheduler untuk menandai invoice dan submission yang melewati batas pembayaran sebagai `expired` belum diimplementasikan dalam repository saat ini.
 
@@ -50,7 +55,27 @@ Delivery:
 - `in_app`: `delivered` setelah row notifikasi berhasil dibuat.
 - `email`: `pending`, kemudian diproses oleh email delivery worker.
 
-### 3.2 User - `submission.status_changed`
+### 3.2 Admin - `submission.resubmitted`
+
+Notifikasi dibuat untuk setiap user dengan role `admin` ketika pemilik mengirim ulang pengajuan dari status `revision_requested` atau `rejected`.
+
+Kolom notifikasi:
+
+- `recipient_id`: `user_roles.user_id` untuk role `admin`.
+- `event`: `submission.resubmitted`.
+- `submission_id`: ID pengajuan yang sama; resubmit tidak membuat parent submission baru.
+- `title`: `Pengajuan UMKM dikirim ulang`.
+- `body`: Jenis pengajuan, nama restoran, status sebelumnya, dan informasi bahwa pengajuan menunggu review.
+- `data`: `submissionType`, `restaurantId`, `restaurantName`, `status`, `previousStatus`, `revisionNumber`, dan `occurredAt`.
+
+Delivery:
+
+- `in_app`: `delivered` setelah row notifikasi berhasil dibuat.
+- `email`: `pending`, kemudian diproses oleh email delivery worker.
+
+Trigger hanya berjalan untuk perubahan status/revision yang sesuai; update metadata biasa tidak menghasilkan event.
+
+### 3.3 User - `submission.status_changed`
 
 Notifikasi dikirim kepada pemilik pengajuan (`applicant_id`).
 
@@ -73,11 +98,12 @@ Delivery:
 
 ## 4. Idempotency dan Transaksi
 
-Setiap notifikasi yang dihasilkan oleh kedua trigger P3 menggunakan `event_key` yang mengidentifikasi sumber event dan penerimanya.
+Setiap notifikasi yang dihasilkan oleh ketiga trigger P3 menggunakan `event_key` yang mengidentifikasi sumber event dan penerimanya.
 
 Format event key:
 
 - `submission.created:<submission_id>:<admin_user_id>`
+- `submission.resubmitted:<submission_id>:<revision_number>:<admin_user_id>`
 - `submission.status_changed:<review_id>:<applicant_id>`
 
 Unique partial index pada `event_key` mencegah notifikasi dari event yang sama dibuat lebih dari satu kali.
@@ -139,7 +165,9 @@ Komponen implementasi:
 | `lib/server/notification/email.adapter.js` | Adapter pengiriman email menggunakan Resend SDK. |
 | `lib/server/notification/email-delivery.service.js` | Mengambil delivery pending, mengirim email, dan memperbarui status delivery. |
 | `app/api/internal/notifications/dispatch/route.js` | Internal API untuk menjalankan worker. |
-| `supabase/migrations/011_notification_email_worker.sql` | Menambahkan lease, retry scheduling, provider tracking, dan RPC worker. |
+| `supabase/migrations/011_notification_email_worker.sql` | Menambahkan lease, retry scheduling, provider tracking, dan RPC worker awal. |
+| `supabase/migrations/012_p3_sprint3_integration_completion.sql` | Memperluas CHECK constraint `notifications.event`, menambahkan trigger/outbox event resubmit, dan memperluas event yang dapat di-claim worker. |
+| `.github/workflows/dispatch-umkm-notifications.yml` | Menjalankan dispatch endpoint secara terjadwal setiap lima menit UTC. |
 
 ### 6.2 Proses Claim
 
@@ -158,7 +186,7 @@ Setiap delivery yang berhasil di-claim memperoleh:
 - Tambahan `attempt_count`.
 - `last_attempt_at` terbaru.
 
-Worker hanya memproses event `submission.created`.
+Worker memproses event `submission.created` dan `submission.resubmitted` setelah migration `012` diterapkan.
 
 Delivery email dengan event yang tidak didukung akan diubah menjadi `skipped`. Delivery dengan alamat email penerima yang tidak tersedia akan diubah menjadi `failed`.
 
@@ -340,9 +368,18 @@ Saat konfigurasi `.env` berubah, restart development server agar environment ter
 
 ## 9. Menjalankan Worker Secara Lokal
 
-Project saat ini masih berjalan secara lokal. Scheduler otomatis belum dikonfigurasi.
+Worker dapat dijalankan manual saat development dan otomatis setelah deployment dengan GitHub Actions. Workflow scheduler berada pada `.github/workflows/dispatch-umkm-notifications.yml`.
 
-Selama development, worker dijalankan secara manual melalui endpoint dispatch.
+Untuk scheduler GitHub Actions, konfigurasi berikut wajib di repository:
+
+| Jenis | Nama | Nilai |
+|---|---|---|
+| Repository Variable | `APP_BASE_URL` | URL deployment aplikasi, tanpa path, wajib HTTPS; contoh `https://bite-n-byte.example.com` |
+| Repository Secret | `INTERNAL_NOTIFICATION_DISPATCH_SECRET` | Secret yang sama dengan environment variable deployment |
+
+Workflow menggunakan cron `*/5 * * * *` (setiap lima menit UTC) dan dapat dijalankan manual dari tab Actions. Scheduled workflow hanya dijalankan dari default branch, jadi file workflow harus sudah di-merge ke default branch. Pastikan GitHub Actions diaktifkan pada repository. GitHub Actions dapat menunda jadwal saat beban tinggi; interval lima menit bukan jaminan SLA atau waktu pengiriman email.
+
+Kredensial Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`) dan Supabase (`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`) tetap disimpan pada environment deployment aplikasi, bukan pada workflow scheduler.
 
 ### 9.1 Menjalankan Next.js
 
@@ -411,9 +448,11 @@ Nilai metrik bergantung pada kondisi outbox ketika endpoint dipanggil. Response 
 
 ### 9.3 Scheduler
 
-Scheduler otomatis belum dibuat karena aplikasi masih berjalan secara lokal dan platform deployment belum dikonfirmasi.
+Untuk deployment, gunakan workflow GitHub Actions yang sudah ditambahkan:
 
-Ketika aplikasi sudah memiliki deployment publik, scheduler dapat ditambahkan untuk memanggil endpoint dispatch secara berkala. Scheduler harus menggunakan HTTPS dan mengirim dispatch secret melalui Authorization header.
+`.github/workflows/dispatch-umkm-notifications.yml`
+
+Workflow melakukan POST ke `/api/internal/notifications/dispatch` setiap lima menit UTC menggunakan HTTPS dan Bearer secret. Pengaturan repository variable/secret dijelaskan pada Bagian 8. Jika default branch atau repository berbeda dari asumsi tim, sesuaikan aktivasi workflow sebelum mengandalkannya.
 
 Jangan mengandalkan browser atau aplikasi pengguna yang sedang terbuka untuk menjalankan pengiriman email otomatis.
 
@@ -443,8 +482,9 @@ Migration terkait notification:
 | `009_review_resubmission.sql` | Workflow review dan resubmission. |
 | `010_attachment_policy_cleanup.sql` | Pembersihan policy attachment. |
 | `011_notification_email_worker.sql` | Lease, retry scheduling, provider tracking, dan RPC email worker. |
+| `012_p3_sprint3_integration_completion.sql` | Status verifikasi katalog publik, validasi tanggal mulai promosi, event/trigger resubmit, dan dukungan worker email resubmit. |
 
-Migration `007`, `009`, `010`, dan `011` telah diterapkan atau diverifikasi pada Supabase Development. Migration `008` merupakan migration fitur P2 dan harus dipastikan telah diterapkan pada environment yang digunakan.
+Catatan penerapan sebelumnya pada Supabase Development mencakup migration `007`, `009`, `010`, dan `011`; status itu tidak otomatis membuktikan migration terbaru sudah terpasang. Migration `008` merupakan migration fitur P2 dan harus dipastikan telah diterapkan. Migration `012` baru ditambahkan pada repository dalam paket perbaikan ini dan belum diterapkan atau diuji secara fungsional terhadap Supabase target. Terapkan migration `012` setelah seluruh migration sebelumnya berhasil diterapkan.
 
 Migration email worker menambahkan kolom:
 
@@ -519,7 +559,25 @@ Expected result:
 - `anon_can_execute = FALSE`.
 - `authenticated_can_execute = FALSE`.
 
-### 11.3 Query Verifikasi Trigger
+### 11.3 Query Verifikasi RPC Status Verifikasi Publik
+
+```sql
+SELECT
+    p.proname AS function_name,
+    pg_get_function_identity_arguments(p.oid) AS arguments,
+    pg_get_function_result(p.oid) AS return_type,
+    p.prosecdef AS security_definer,
+    has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_can_execute,
+    has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can_execute
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'get_restaurant_verification_statuses';
+```
+
+Expected result: satu fungsi ditemukan, `security_definer = TRUE`, dan `anon_can_execute` serta `authenticated_can_execute` bernilai `TRUE`. Fungsi hanya mengembalikan ID restoran dan boolean verifikasi; jangan menambahkan data applicant atau dokumen claim ke response publik.
+
+### 11.4 Query Verifikasi Trigger
 
 ```sql
 SELECT
@@ -530,12 +588,14 @@ SELECT
 FROM information_schema.triggers
 WHERE trigger_name IN (
     'trg_p3_umkm_submission_created_notification',
-    'trg_p3_umkm_submission_reviewed_notification'
+    'trg_p3_umkm_submission_reviewed_notification',
+    'trg_p3_umkm_submission_resubmitted_notification',
+    'trg_validate_future_promotion_starts_at'
 )
 ORDER BY event_object_table, trigger_name;
 ```
 
-### 11.4 Query Verifikasi Delivery
+### 11.5 Query Verifikasi Delivery
 
 ```sql
 SELECT
@@ -556,6 +616,7 @@ LEFT JOIN public.notification_deliveries AS delivery
     ON delivery.notification_id = notification.id
 WHERE notification.event IN (
     'submission.created',
+    'submission.resubmitted',
     'submission.status_changed'
 )
 ORDER BY notification.created_at DESC
@@ -563,6 +624,17 @@ LIMIT 30;
 ```
 
 Jangan menjalankan claim RPC secara manual ketika sedang memeriksa antrean. RPC claim dapat mengubah status dan mengambil delivery pending.
+
+### 11.6 Query Verifikasi Event Constraint
+
+```sql
+SELECT conname, pg_get_constraintdef(oid) AS definition
+FROM pg_constraint
+WHERE conrelid = 'public.notifications'::regclass
+  AND conname = 'notifications_event_check';
+```
+
+Pastikan definisi constraint mencakup `submission.resubmitted` bersama event lama.
 
 ## 12. Automated Verification
 
@@ -609,11 +681,10 @@ Test:
 
 `tests/email.adapter.test.mjs`
 
-Hasil:
+Test menggunakan mock Resend client, tanpa mengirim email sungguhan. Skenario yang didefinisikan mencakup validasi input, recipient, sender, content, tags, idempotency key, provider error, dan response validation.
 
-- Email adapter unit test: 18/18 PASS.
-
-Test menggunakan mock Resend client, tanpa mengirim email sungguhan. Skenario yang diuji mencakup validasi input, recipient, sender, content, tags, idempotency key, provider error, dan response validation.
+- Test suite berisi 18 test case.
+- Test suite belum dapat dieksekusi pada audit ZIP 15 Desember 2026 karena package `resend` tidak terpasang setelah `npm ci` timeout. Jangan menganggap hasil PASS terbaru sebelum test dijalankan ulang pada environment dengan dependency lengkap.
 
 ### 12.4 Email Delivery Service
 
@@ -621,7 +692,7 @@ Test:
 
 `tests/email-delivery.service.test.mjs`
 
-Hasil:
+Hasil pada audit ZIP 15 Desember 2026:
 
 - Email delivery service unit test: 20/20 PASS.
 
@@ -636,27 +707,52 @@ Test menggunakan mock Supabase RPC dan mock email adapter, mencakup:
 - HTML escaping.
 - Idempotency key yang tetap sama setelah lease diperbarui.
 
-### 12.5 Full Project Verification
+### 12.5 P3 Sprint 3 Integration Completion
 
-Hasil validasi terakhir:
+Migration:
 
-| Verification | Result |
+`supabase/migrations/012_p3_sprint3_integration_completion.sql`
+
+Test struktural:
+
+`tests/p3-sprint3-integration-completion.migration.test.mjs`
+
+Migration ini menambahkan batch RPC status verifikasi publik, trigger validasi tanggal mulai promosi, event constraint `submission.resubmitted`, trigger notifikasi Admin/outbox pada resubmit, serta dukungan worker email untuk event tersebut. Test memeriksa kontrak SQL secara struktural; test ini tidak menggantikan penerapan dan pengujian fungsional pada PostgreSQL/Supabase aktual.
+
+Hasil test pada audit ZIP 15 Desember 2026: 7/7 PASS untuk suite migration 012; tiga suite fokus katalog publik, submission, dan migration 012 menghasilkan 24/24 PASS.
+
+### 12.6 Full Project Verification
+
+Hasil verifikasi terbaru harus diperbarui setelah menjalankan perintah pada environment yang memiliki seluruh dependency. Jangan gunakan angka lama sebagai hasil terkini.
+
+Perintah standar:
+
+```bash
+npm ci
+npm test
+npm run lint
+npm run build
+```
+
+Catat tanggal, branch/commit, versi Node.js, serta ringkasan test/lint/build setelah semuanya dijalankan. Test struktural migration tidak membuktikan migration sudah diterapkan pada project Supabase; lakukan verifikasi database terpisah pada Bagian 11.
+
+**Snapshot audit ZIP — 15 Desember 2026:**
+
+| Pemeriksaan | Hasil pada environment audit |
 |---|---|
-| Full automated test suite | 274/274 PASS |
-| Notification event migration test | 11/11 PASS |
-| Email worker migration test | 12/12 PASS |
-| Email adapter test | 18/18 PASS |
-| Email delivery service test | 20/20 PASS |
-| ESLint | PASS |
-| Next.js production build | PASS |
-| Static page generation | 63/63 |
-| `git diff --check` | PASS |
+| Node.js | `v22.16.0` |
+| `npm ci` | Tidak selesai dalam batas waktu environment audit; dependency tidak terpasang |
+| `npm test` | 263/266 PASS; 3 gagal karena dependency yang tidak tersedia, bukan assertion aplikasi |
+| `npm run lint` | Belum dapat dijalankan karena dependency project belum terpasang |
+| `npm run build` | Belum dapat dijalankan karena dependency project belum terpasang |
+| 18 file test backend P3 (tanpa suite Resend yang membutuhkan package eksternal) | 188/188 PASS |
+| Test fokus perubahan audit (katalog publik, submission, migration 012) | 24/24 PASS |
 
-Peringatan Node.js `MODULE_TYPELESS_PACKAGE_JSON` masih muncul ketika menjalankan sebagian test. Peringatan tersebut tidak menyebabkan test gagal. Build juga pernah menampilkan peringatan lokasi `package-lock.json` di luar repository, tetapi production build tetap berhasil.
+Dua test pada `tests/catalog.import.test.mjs` tidak dapat memuat `exceljs`; satu suite `tests/email.adapter.test.mjs` tidak dapat memuat `resend`. Jalankan ulang setelah `npm ci` berhasil pada mesin developer/CI. Angka ini merupakan snapshot environment audit, bukan hasil CI deployment.
 
 ## 13. Functional Test Results - Supabase Development
 
-Pengujian fungsional notification event dilakukan pada Supabase Development menggunakan dua akun dengan role berbeda:
+Catatan: hasil pada Bagian 13 merupakan catatan pengujian Supabase Development yang sudah dilakukan sebelumnya dan tidak direproduksi pada audit ZIP ini. Pengujian fungsional notification event dilakukan menggunakan dua akun dengan role berbeda:
 
 - Akun User untuk membuat submission.
 - Akun Admin untuk melakukan review submission.
@@ -760,32 +856,32 @@ Pengujian ini membuktikan alur end-to-end dari Supabase outbox hingga email dite
 
 | Item | Status |
 |---|---|
-| Claim submission notification | Tested - PASS |
-| Admin review notification | Tested - PASS |
-| Email delivery `submission.created` melalui Resend | Tested end-to-end - PASS |
-| Email delivery status dan provider message ID | Tested - PASS |
-| Retryable provider error | Unit tested - PASS |
-| Permanent provider failure | Unit tested - PASS |
+| Claim submission notification | Ada catatan hasil Development PASS pada Bagian 13; belum direproduksi pada audit ZIP ini |
+| Admin review notification | Ada catatan hasil Development PASS pada Bagian 13; belum direproduksi pada audit ZIP ini |
+| Email delivery `submission.created` melalui Resend | Ada catatan pengujian end-to-end Development pada bagian 13; belum direproduksi pada audit ZIP ini |
+| Email delivery status dan provider message ID | Ada catatan hasil Development PASS pada Bagian 13; belum direproduksi pada audit ZIP ini |
+| Retryable provider error | Test unit tersedia; hasil ulang bergantung pada `npm test` dengan dependency lengkap |
+| Permanent provider failure | Test unit tersedia; hasil ulang bergantung pada `npm test` dengan dependency lengkap |
 | Lease expiration and lease loss | Structural/unit tested - PASS |
 | Idempotency key reuse during retry | Unit tested - PASS |
 | Correction submission notification | Not yet functionally tested |
 | Promotion submission notification | Not yet functionally tested |
 | Hidden review note (`visible_to_applicant = FALSE`) | Not yet functionally tested |
 | Event idempotency under concurrent database requests | Not yet functionally tested against PostgreSQL |
-| Resubmission, cancellation, and expiry without review notification | Not yet functionally tested |
+| Resubmission trigger, cancellation, and expiry without review notification | Migration 012 menambahkan trigger resubmit; functional test PostgreSQL/Supabase untuk event ini masih perlu dilakukan |
 | Automatic payment expiry scheduler | Not implemented |
 | In-app notification UI | Depends on frontend integration |
-| Automated email scheduler | Not configured; application still runs locally |
+| Automated email scheduler | Workflow tersedia; perlu Repository Variable `APP_BASE_URL`, Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, aktivasi pada default branch, dan konfigurasi deployment. Jadwal dapat tertunda dan bukan SLA. |
 | Production sender domain | Not configured; using Resend testing sender |
 
 ## 15. Conclusion
 
 Notification Event Integration pada Supabase Development telah berhasil diuji untuk pembuatan submission oleh User dan review oleh Admin.
 
-Email Delivery Worker juga telah diimplementasikan menggunakan Resend dengan transactional outbox, atomic claim, lease management, retry scheduling, idempotency key, dan delivery tracking.
+Email Delivery Worker juga telah diimplementasikan menggunakan Resend dengan transactional outbox, atomic claim, lease management, retry scheduling, idempotency key, dan delivery tracking. Migration `012` memperluas event constraint, membuat notifikasi Admin saat resubmit, dan mengikutsertakan event tersebut pada worker email.
 
 Pengujian end-to-end di Development berhasil memproses satu email `submission.created` sampai email diterima di inbox Gmail. Status delivery dan provider message ID juga berhasil disimpan di Supabase.
 
-Email worker saat ini dapat dijalankan secara manual melalui internal dispatch endpoint selama development lokal.
+Email worker dapat dijalankan manual melalui internal dispatch endpoint dan otomatis melalui GitHub Actions setelah repository variable/secret dan deployment dikonfigurasi. Workflow scheduler di repository tidak berarti pengiriman sudah aktif sampai pengaturan tersebut dibuat.
 
-Pekerjaan lanjutan yang belum diselesaikan adalah konfigurasi scheduler setelah deployment, implementasi automatic payment expiry scheduler, verifikasi domain pengirim untuk pengiriman ke seluruh Admin, serta pengujian skenario event tambahan dan konkurensi database.
+Pekerjaan lanjutan yang belum diselesaikan adalah implementasi automatic payment expiry scheduler, verifikasi domain pengirim untuk pengiriman ke seluruh Admin, serta pengujian skenario event dan konkurensi database terhadap Supabase/PostgreSQL aktual.

@@ -1,7 +1,14 @@
 # Bite N Byte — Panduan Integrasi Auth (P1 & P3)
 
 Panduan ini menjelaskan cara memakai Auth P2 yang sudah diimplementasikan.
-Kontrak endpoint lengkap ada di `docs/API_CONTRACT.md`.
+Dokumen ini hanya mencakup endpoint autentikasi; bukan kontrak seluruh API aplikasi.
+
+Rujukan kontrak lain:
+
+- `docs/API_CONTRACT.md` — kontrak Auth P2.
+- `docs/CATALOG_API_CONTRACT.md` — endpoint katalog P2, termasuk properti publik `isVerified` pada restoran.
+- `docs/API_CONTRACT_REVISED.md` — endpoint operasional P3 untuk submission, review, attachment, paket promosi, dan notifikasi.
+- `docs/NOTIFICATION_EVENT_INTEGRATION.md` — detail trigger, outbox, email worker, dan scheduler.
 
 File implementasi utama:
 

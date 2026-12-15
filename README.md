@@ -456,7 +456,7 @@ Pengguna tidak mengubah data secara langsung, termasuk setelah klaim bisnis dise
 
 - Paket promosi disediakan oleh Bite N Byte.
 - Nominal pembayaran otomatis mengikuti harga paket yang dipilih.
-- Admin memiliki CRUD penuh terhadap paket promosi, meliputi menambah, mengedit, dan menghapus paket.
+- Admin memiliki CRUD operasional terhadap paket promosi, meliputi menambah, mengedit, dan menonaktifkan paket. Paket yang sudah pernah digunakan pengajuan tidak dihapus permanen agar riwayat dan snapshot harga tetap terjaga.
 - Data paket mencakup harga, durasi, dan ketentuan.
 
 ### 14.3 Batas waktu pembayaran
@@ -563,7 +563,7 @@ Jika status pengajuan berubah karena tindakan Admin, pengguna menerima notifikas
 
 ### 15.4 Pengelolaan paket promosi
 
-Admin dapat menambah, mengedit, dan menghapus paket promosi. Informasi yang dapat dikelola mencakup harga, durasi, dan ketentuan.
+Admin dapat menambah, mengedit, dan menonaktifkan paket promosi. Paket yang dinonaktifkan tidak lagi ditampilkan sebagai pilihan baru, tetapi data paket dan relasi submission lama tetap dipertahankan agar riwayat dan snapshot transaksi tidak rusak. Informasi yang dapat dikelola mencakup harga, durasi, dan ketentuan.
 
 ### 15.5 Pengelolaan akun pengguna
 

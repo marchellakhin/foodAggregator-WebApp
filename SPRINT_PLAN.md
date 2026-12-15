@@ -659,7 +659,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 8. Menampilkan riwayat promosi dengan detail yang disimpan.
 
 ### B. Admin — Paket Promosi dan Dashboard
-1. Membuat UI CRUD paket promosi: tambah, edit, dan hapus/nonaktifkan sesuai keputusan data.
+1. Membuat UI pengelolaan paket promosi: tambah, edit, dan nonaktifkan. Paket yang sudah direferensikan submission tidak dihapus permanen agar snapshot/riwayat tetap konsisten.
 2. Mengelola harga, durasi, dan ketentuan paket.
 3. Membuat layar review promosi dan penerbitan instruksi pembayaran jika belum selesai di Sprint 3.
 4. Membuat dashboard statistik dengan data jumlah pengguna, restoran, menu, promosi aktif, dan jumlah pengajuan berdasarkan status.
@@ -759,7 +759,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 ## P3 — Backend: Payment Gateway, Refund, Promosi, Dashboard, dan Notifikasi Final
 
 ### A. CRUD paket promosi
-1. Menambah, mengedit, dan menghapus/nonaktifkan paket promosi.
+1. Menambah, mengedit, dan menonaktifkan paket promosi. Paket yang sudah digunakan pengajuan tidak dihapus permanen; gunakan soft delete.
 2. Mengelola harga, durasi, dan ketentuan.
 3. Menyediakan endpoint paket untuk UI pengguna.
 4. Menggunakan snapshot harga paket untuk transaksi yang sudah dibuat agar harga yang berubah tidak mengubah invoice lama.
