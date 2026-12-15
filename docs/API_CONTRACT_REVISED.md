@@ -1241,13 +1241,13 @@ Tanpa konfigurasi provider dan secret yang valid, endpoint mengembalikan error d
 
 ### 5.6 Invoice, payment, refund, dan statistik — Sprint 4
 
-Implementasi awal pembayaran promosi menggunakan Midtrans Snap sudah tersedia pada backend P3. Webhook, rekonsiliasi otomatis, scheduler kedaluwarsa, refund, dan statistik operasional masih menjadi pekerjaan lanjutan Sprint 4.
+Implementasi backend pembayaran promosi menggunakan Midtrans Snap telah mencakup pembuatan invoice, webhook, verifikasi signature, pemeriksaan status transaksi melalui Get Status API, dan pembaruan status invoice secara atomik. Integrasi checkout frontend, rekonsiliasi terjadwal, scheduler kedaluwarsa, refund, dan statistik operasional masih menjadi pekerjaan lanjutan Sprint 4.
 
 | Method | Endpoint | Akses | Status | Fungsi |
 |---|---|---|---|---|
 | POST | `/api/admin/submissions/[id]/invoice` | Admin | Implemented | Membuat transaksi Snap dan menerbitkan invoice |
 | GET | `/api/umkm/submissions/[id]/invoice` | Pemilik | Implemented | Membaca invoice milik submission sendiri |
-| POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Planned | Menerima dan memverifikasi notifikasi pembayaran |
+| POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Implemented | Menerima, memverifikasi, dan memproses notifikasi pembayaran |
 | GET | `/api/admin/operational/stats` | Admin | Planned | Statistik operasional pengajuan dan promosi |
 
 **Provider:** Midtrans dengan pendekatan Snap.
@@ -1446,43 +1446,93 @@ Batas waktu invoice lokal tetap menjadi acuan aplikasi. Perbedaan waktu mulai pr
 
 Scheduler yang memperbarui invoice dan submission menjadi `expired` belum tersedia.
 
-#### 5.6.8 Batas pekerjaan Sprint 4 yang tersisa
+#### 5.6.8 Implementasi Webhook Midtrans
+
+Endpoint:
+
+`POST /api/payments/midtrans/webhook`
+
+Komponen implementasi:
+
+- `app/api/payments/midtrans/webhook/route.js`
+- `lib/server/payment/midtrans-webhook-route-handler.js`
+- `lib/server/payment/midtrans-webhook.service.js`
+- `lib/server/payment/midtrans-signature.js`
+- `lib/server/payment/midtrans-status-client.js`
+- `supabase/migrations/013_midtrans_webhook.sql`
+
+Alur pemrosesan:
+
+1. Menerima notifikasi HTTP POST dari Midtrans.
+2. Memvalidasi struktur payload dan signature menggunakan Signature Secret Key.
+3. Memeriksa Merchant ID sesuai environment.
+4. Meminta status transaksi terbaru melalui Midtrans Get Status API.
+5. Mencocokkan order ID, transaction ID, nominal, currency, dan Merchant ID.
+6. Memproses status transaksi berdasarkan hasil verifikasi provider.
+7. Memanggil RPC `process_midtrans_payment_notification()` menggunakan Service Role.
+8. Memperbarui status invoice secara atomik dengan penguncian baris dan perlindungan idempotensi.
+
+Migration `013_midtrans_webhook.sql` menambahkan metadata transaction ID dan status provider serta RPC untuk pemrosesan notifikasi. Migration telah disiapkan, tetapi belum diterapkan ke database Supabase.
+
+Environment variable yang digunakan:
+
+- `MIDTRANS_MERCHANT_ID`
+- `MIDTRANS_SIGNATURE_SECRET_KEY`
+- `MIDTRANS_PREVIOUS_SIGNATURE_SECRET_KEY` (opsional untuk rotasi key)
+- `MIDTRANS_SERVER_KEY`
+- `MIDTRANS_ENVIRONMENT`
+
+Respons endpoint:
+
+| Kondisi | HTTP |
+|---|---:|
+| Berhasil diproses, duplikat, atau stale | 200 |
+| Payload tidak valid | 400 |
+| Kesalahan konfigurasi server | 500 |
+| Gangguan provider atau database yang dapat dicoba ulang | 503 |
+
+Pemrosesan refund, chargeback, aktivasi promosi, dan penanganan pembayaran terlambat belum menjadi tanggung jawab webhook pada checkpoint ini.
+
+#### 5.6.9 Batas pekerjaan Sprint 4 yang tersisa
 
 Pekerjaan berikutnya:
 
 - Integrasi checkout pada frontend.
-- Endpoint webhook Midtrans.
-- Verifikasi `signature_key` menggunakan Signature Secret Key.
-- Validasi order ID, gross amount, currency, transaction status, dan merchant environment.
-- Penyimpanan transaction ID provider.
-- Pembaruan status invoice secara atomik dan idempotent.
-- Midtrans Get Status API untuk rekonsiliasi.
-- Pemulihan transaksi ketika provider berhasil tetapi invoice lokal gagal disimpan.
+- Penerapan dan pengujian migration 013 pada Supabase.
+- Konfigurasi URL webhook publik untuk Midtrans Sandbox.
+- Pengujian transaksi Sandbox end-to-end.
+- Rekonsiliasi dan pemulihan transaksi secara terjadwal.
 - Scheduler otomatis invoice kedaluwarsa.
 - Aktivasi dan penjadwalan promosi setelah pembayaran berhasil.
 - Pembatalan promosi untuk pembayaran yang terlambat.
 - Integrasi refund dan penanganan refund manual.
+- Penanganan refund dan chargeback dari notifikasi provider.
 - Statistik operasional Admin.
-- Pengujian transaksi Sandbox end-to-end.
 
-#### 5.6.9 Pengujian otomatis yang sudah tersedia
+#### 5.6.10 Pengujian otomatis yang sudah tersedia
 
-File pengujian:
+File pengujian pembayaran:
 
 - `tests/midtrans-client.test.mjs`
 - `tests/payment-checkout.service.test.mjs`
 - `tests/payment-invoice-routes.test.mjs`
+- `tests/midtrans-signature.test.mjs`
+- `tests/midtrans-status-client.test.mjs`
+- `tests/midtrans-webhook.service.test.mjs`
+- `tests/midtrans-webhook-route.test.mjs`
+- `tests/midtrans-webhook.migration.test.mjs`
 
-Hasil pengujian terakhir pada 15 Desember 2026:
+Hasil pemeriksaan terakhir pada 15 Desember 2026:
 
-| Komponen | Passed |
+| Komponen | Hasil |
 |---|---:|
-| Midtrans Client | 31 |
-| Checkout Service | 20 |
-| Payment Invoice Routes | 13 |
-| Total test repository | 347 |
-
-Pengujian menggunakan mock untuk request Midtrans dan Supabase. Hasil tersebut belum merupakan bukti transaksi Sandbox sungguhan berhasil.
+| Total automated test repository | 441 passed |
+| Failed test | 0 |
+| ESLint | Passed |
+| Production build | Passed |
+| Git diff check | Passed |
+| Midtrans Sandbox end-to-end | Belum diuji |
+| Migration 013 pada Supabase | Belum diterapkan |
 
 ---
 
