@@ -966,3 +966,126 @@ test("comparison treats unknown availability as unavailable", async () => {
   );
   assert.equal(result.unavailablePlatforms[1].reason, "UNAVAILABLE");
 });
+
+test("comparison uses product variant fallback and never invents fees", async () => {
+  const client = createClient();
+
+  const result = await comparePlatformPrices({
+    supabaseClient: client,
+    user: null,
+    body: { productId: PRODUCT_ID, variantOptionIds: [VARIANT_OPTION_ID] },
+  });
+
+  const gofood = result.platforms.find(
+    (platform) => platform.platform.code === "gofood"
+  );
+
+  assert.equal(gofood.basePrice, 20000);
+  assert.equal(gofood.variantAdjustment, 2000);
+  assert.equal(gofood.variantAdjustments[0].source, "product_variant");
+  assert.equal(gofood.priceBeforeDiscount, 22000);
+  assert.equal(gofood.discountAmount, 0);
+  assert.equal(gofood.priceAfterDiscount, 22000);
+  assert.equal(gofood.totalEstimate, 22000);
+  assert.equal(gofood.shippingFee, null);
+  assert.equal(gofood.serviceFee, null);
+  assert.equal(gofood.feesIncluded, false);
+  assert.equal(result.feesAvailable, false);
+  assert.equal(result.comparisonBasis, "menu_and_voucher_only");
+  assert.match(result.message, /Ongkir dan biaya layanan belum tersedia/);
+});
+
+test("comparison excludes a platform whose selected variant is unavailable", async () => {
+  const client = createClient({
+    platform_variant_availability: [
+      {
+        id: randomUUID(),
+        offer_id: GOFOOD_OFFER_ID,
+        variant_option_id: VARIANT_OPTION_ID,
+        status: "unavailable",
+        source_type: "manual",
+        recorded_at: "2026-01-02T00:00:00.000Z",
+      },
+    ],
+  });
+
+  const result = await comparePlatformPrices({
+    supabaseClient: client,
+    user: null,
+    body: { productId: PRODUCT_ID, variantOptionIds: [VARIANT_OPTION_ID] },
+  });
+
+  assert.deepEqual(
+    result.platforms.map((platform) => platform.platform.code),
+    ["grabfood"]
+  );
+  assert.equal(result.unavailablePlatforms.length, 1);
+  assert.equal(result.unavailablePlatforms[0].platform.code, "gofood");
+  assert.equal(result.unavailablePlatforms[0].reason, "VARIANT_UNAVAILABLE");
+  assert.equal(result.feesAvailable, false);
+});
+
+test("comparison keeps menu and variant total when voucher cannot apply", async () => {
+  const client = createClient(
+    {
+      platform_variant_prices: [
+        {
+          id: randomUUID(),
+          offer_id: GOFOOD_OFFER_ID,
+          variant_option_id: VARIANT_OPTION_ID,
+          additional_price: 3000,
+          currency: "IDR",
+          source_type: "manual",
+          recorded_at: "2026-01-02T00:00:00.000Z",
+        },
+      ],
+    },
+    (name) => {
+      assert.equal(name, "resolve_platform_voucher");
+      return {
+        data: {
+          id: randomUUID(),
+          platformId: GOFOOD_ID,
+          platformCode: "gofood",
+          platformName: "GoFood",
+          code: "BIG50",
+          title: "Diskon Besar",
+          discountType: "nominal",
+          discountValue: 50000,
+          maxDiscount: null,
+          minTransaction: 50000,
+          currency: "IDR",
+          startsAt: "2026-01-01T00:00:00.000Z",
+          endsAt: "2099-12-31T00:00:00.000Z",
+          verificationStatus: "verified",
+          isActive: true,
+        },
+        error: null,
+      };
+    }
+  );
+
+  const result = await comparePlatformPrices({
+    supabaseClient: client,
+    user: null,
+    body: {
+      productId: PRODUCT_ID,
+      variantOptionIds: [VARIANT_OPTION_ID],
+      voucherCodes: { gofood: "BIG50" },
+    },
+  });
+
+  const gofood = result.platforms.find(
+    (platform) => platform.platform.code === "gofood"
+  );
+
+  assert.equal(gofood.priceBeforeDiscount, 23000);
+  assert.equal(gofood.voucher.applied, false);
+  assert.equal(gofood.voucher.reason, "MIN_TRANSACTION_NOT_MET");
+  assert.equal(gofood.discountAmount, 0);
+  assert.equal(gofood.priceAfterDiscount, 23000);
+  assert.equal(gofood.totalEstimate, 23000);
+  assert.equal(gofood.shippingFee, null);
+  assert.equal(gofood.serviceFee, null);
+  assert.equal(result.feesAvailable, false);
+});
