@@ -1,0 +1,2 @@
+"use client";
+export default function SearchError({reset}:{reset:()=>void}){return <section className="rounded-2xl border border-bite-border bg-white p-8 text-center"><h1 className="text-xl font-bold text-bite-ink">Pencarian belum dapat dimuat</h1><p className="mt-2 text-sm text-bite-muted">Terjadi kendala saat menyiapkan katalog demo.</p><button onClick={reset} className="mt-5 min-h-9 rounded-lg bg-bite-tomato px-3 text-xs font-bold text-white">Coba lagi</button></section>}
