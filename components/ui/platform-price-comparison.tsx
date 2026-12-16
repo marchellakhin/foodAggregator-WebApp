@@ -7,8 +7,8 @@ interface PlatformPriceComparisonProps {
 }
 
 const platformMeta = {
-  gofood: { name: "GoFood", logoSrc: "/logos/gofood-round.png" },
-  grabfood: { name: "GrabFood", logoSrc: "/logos/grabfood-round.jpg" },
+  gofood: { name: "GoFood", logoSrc: "/gofood-icon.png" },
+  grabfood: { name: "GrabFood", logoSrc: "/grabfood-icon.png" },
 } as const;
 
 export default function PlatformPriceComparison({
@@ -17,6 +17,7 @@ export default function PlatformPriceComparison({
 }: PlatformPriceComparisonProps) {
   const orderedKeys: Array<"gofood" | "grabfood"> = ["gofood", "grabfood"];
   const displayedKeys = orderedKeys.filter((key) => visiblePlatforms.includes(key));
+  const parseAmount = (value: string) => Number(value.replace(/[^0-9]/g, "")) || 0;
 
   return (
     <div aria-label="Perbandingan harga contoh GoFood dan GrabFood">
@@ -24,12 +25,15 @@ export default function PlatformPriceComparison({
         {displayedKeys.map((key, index) => {
           const meta = platformMeta[key];
           const quote = prices[key];
-          const isCheapest = displayedKeys.length > 1 && Boolean(quote.isCheapest);
+          const available = quote.available !== false;
+          const isCheapest = available && displayedKeys.length > 1 && Boolean(quote.isCheapest);
+          const itemPrice = parseAmount(quote.price);
+          const feeEstimate = quote.additionalFeeEstimate ? parseAmount(quote.additionalFeeEstimate) : 0;
 
           return (
             <div
               key={key}
-              className={`flex items-center justify-between gap-3 px-3.5 py-3 ${isCheapest ? "bg-bite-green-soft" : "bg-white"} ${index ? "border-t border-bite-border" : ""}`}
+              className={`flex items-center justify-between gap-3 px-3.5 py-3 ${isCheapest ? "bg-bite-green-soft" : "bg-white"} ${index ? "border-t border-bite-border" : ""} ${!available ? "opacity-70" : ""}`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="size-8 shrink-0 overflow-hidden rounded-full bg-white">
@@ -44,9 +48,10 @@ export default function PlatformPriceComparison({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-sm font-semibold text-bite-ink">{meta.name}</span>
+                    {!available ? <span className="rounded-md bg-bite-surface px-2 py-1 text-[10px] font-semibold text-bite-muted">Tidak tersedia</span> : null}
                     {isCheapest ? (
-                      <span className="rounded-md bg-bite-ink px-2 py-1 text-[10px] font-semibold text-white">
-                        Harga terendah · DEMO
+                      <span className="rounded-full bg-bite-green-soft px-2.5 py-1 text-[10px] font-bold text-bite-green">
+                        Lebih murah
                       </span>
                     ) : null}
                   </div>
@@ -55,15 +60,15 @@ export default function PlatformPriceComparison({
               </div>
               <div className="shrink-0 text-right">
                 <p className={`tabular-nums tracking-tight ${isCheapest ? "text-base font-bold text-bite-ink" : "text-sm font-semibold text-bite-muted"} ${!isCheapest && quote.strikethrough ? "line-through" : ""}`}>
-                  {quote.price}
+                  {available ? quote.price : "—"}
                 </p>
-                <p className="mt-0.5 text-[11px] text-bite-muted">{quote.subNote}</p>
+                <p className="mt-0.5 text-[11px] text-bite-muted">{available && feeEstimate ? `Estimasi total Rp${(itemPrice + feeEstimate).toLocaleString("id-ID")}` : available ? "Total akhir & biaya tambahan belum tersedia" : "Harga platform tidak tersedia"}</p>
               </div>
             </div>
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] text-bite-muted">Harga dan catatan merupakan data DEMO.</p>
+      <p className="mt-2 text-[11px] leading-5 text-bite-muted">Harga, ketersediaan, dan estimasi merupakan data DEMO untuk simulasi, bukan harga marketplace aktual. Biaya layanan, pajak, dan ongkir final belum tersedia.</p>
     </div>
   );
 }
