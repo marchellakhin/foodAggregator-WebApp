@@ -337,6 +337,7 @@ Bentuk `details` mengikuti tipe pengajuan:
 - `details.claim`: `applicantFullName`, `applicantPhone`, `businessRelationship`, `socialMediaUrl`, `officialContact`, dan `additionalInformation`.
 - `details.correction`: `additionalInformation` dan array `items` berisi `id`, `fieldKey`, `fieldLabel`, `currentValue`, `proposedValue`, `reason`, serta `sortOrder`.
 - `details.promotion`: `package` berisi snapshot `id`, `name`, `priceAmount`, `currency`, `durationDays`, dan `terms`, serta `promotionTitle`, `promotionDescription`, dan `startsAt`.
+- `details.promotion.lifecycle`: status lifecycle turunan, ID jadwal promosi, tanggal mulai/akhir, status pembayaran, waktu pembayaran, deadline invoice, dan status refund.
 
 `reviews` berisi `id`, `action`, `note`, dan `reviewedAt`, diurutkan terbaru lebih dahulu.
 
@@ -365,6 +366,15 @@ Kemungkinan status:
 Jika belum ada resolution, `correctionApplication` bernilai `null`.
 
 Detail paket promosi berasal dari snapshot ketika submission dibuat, bukan dari nilai paket terbaru.
+
+`details.promotion.lifecycle` dihitung dari invoice terverifikasi dan record `promotions`; nilainya tidak disimpan sebagai status baru pada `umkm_submissions.status`. Field yang dikirim:
+
+- `status`: `pending_payment`, `expired`, `payment_failed`, `payment_review_required`, `schedule_missing`, `scheduled`, `active`, `completed`, `cancelled`, `refund_pending`, `refunded`, atau `refund_review_required`.
+- `promotionId`: UUID jadwal promosi, atau `null` jika jadwal belum dibuat.
+- `startsAt` dan `endsAt`: periode jadwal; `endsAt` bernilai `null` jika jadwal belum tersedia.
+- `paymentStatus`, `paidAt`, `dueAt`, dan `refundStatus`: ringkasan status pembayaran tanpa transaction ID maupun payload provider.
+
+`scheduled`, `active`, dan `completed` merupakan status turunan berdasarkan waktu dan record jadwal. Status tersebut tidak mengubah constraint atau nilai `umkm_submissions.status` yang sudah ada. `payment_review_required` digunakan ketika provider terverifikasi menyatakan pembayaran selesai setelah `dueAt`; kondisi ini tidak membuat jadwal promosi otomatis karena aturan refund untuk pembayaran setelah deadline tetapi sebelum tanggal mulai belum ditetapkan.
 
 Contoh response detail Claim:
 
@@ -1615,3 +1625,53 @@ Hasil pemeriksaan terakhir pada 15 Desember 2026 (sebelum Checkpoint 4) tidak me
 | Attachment policy | `supabase/migrations/010_attachment_policy_cleanup.sql` |
 | Email worker | `supabase/migrations/011_notification_email_worker.sql` |
 | Payment invoice schema/RPC | `supabase/migrations/002_operational_schema.sql` |
+
+### 5.7 Jadwal promosi berbayar dan Explore feed — Sprint 4
+
+Jadwal promosi dibuat di database setelah invoice berubah menjadi `paid` melalui proses pembayaran server-side yang sudah diverifikasi. Trigger `create_p3_paid_promotion_schedule()` membuat paling banyak satu record pada `public.promotions` untuk setiap submission, berdasarkan `starts_at` dan `package_duration_days_snapshot` dari detail pengajuan. Perubahan harga atau durasi paket setelah submission dibuat tidak mengubah jadwal yang sudah dibayar.
+
+Jadwal hanya dibuat jika `paid_at` tidak melewati `due_at` invoice maupun `starts_at` promosi, dan belum ada permintaan refund. Pembayaran setelah `starts_at` tetap mengikuti alur Cancel/Refund yang sudah tersedia. Pembayaran setelah `due_at` tetapi sebelum `starts_at` tidak menghasilkan jadwal dan lifecycle API menandainya `payment_review_required`; keputusan refund otomatis untuk kasus ini belum ditetapkan dalam kebutuhan produk.
+
+**GET `/api/promotions?limit=20`**
+
+Akses: publik (Guest, User, dan Admin). Endpoint ini digunakan P1 untuk bagian khusus Promosi, banner, dan label promosi di Explore. Parameter `limit` opsional, integer 1–50, default 20.
+
+Endpoint hanya mengembalikan promosi yang saat ini berada dalam periode aktif, memiliki invoice dengan pembayaran terverifikasi tepat waktu, belum direfund, tidak dibatalkan, serta terhubung ke restoran aktif. Data yang dikembalikan dibatasi pada field publik promosi dan restoran.
+
+Response `200`:
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "77777777-7777-4777-8777-777777777777",
+        "title": "Promo Akhir Tahun",
+        "description": "Diskon menu pilihan.",
+        "startsAt": "2026-12-15T00:00:00.000Z",
+        "endsAt": "2026-12-22T00:00:00.000Z",
+        "restaurant": {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "slug": "warung-soto-bening",
+          "name": "Warung Soto Bening",
+          "description": "Soto ayam rumahan.",
+          "address": "Tembalang, Semarang",
+          "imageUrl": "https://example.test/restaurant.jpg"
+        }
+      }
+    ],
+    "count": 1,
+    "limit": 20
+  }
+}
+```
+
+Jika tidak ada promosi aktif, `items` berupa array kosong dan `count` bernilai `0`. Endpoint tidak mengirim data pemohon, invoice, transaction ID, refund reference, maupun payload Midtrans.
+
+Error response:
+
+| HTTP | Code | Kondisi |
+|---|---|---|
+| 400 | `INVALID_PROMOTION_FEED_LIMIT` | Parameter `limit` bukan integer 1–50 |
+| 503 | `PROMOTION_FEED_QUERY_FAILED` | Database gagal mengambil feed |
+| 500 | `INTERNAL_ERROR` | Kesalahan server yang tidak terduga |

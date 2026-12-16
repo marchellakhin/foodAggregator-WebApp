@@ -7,6 +7,8 @@ import {
   isPromotionPaymentLate,
   isPromotionDisplayable,
   isPromotionPeriodCompleted,
+  getPromotionLifecycleStatus,
+  PROMOTION_LIFECYCLE_STATUS,
 } from "../lib/server/promotion/lifecycle.js";
 
 const startsAt = "2026-12-15T00:00:00.000Z";
@@ -187,5 +189,90 @@ test("Tanggal akhir harus setelah tanggal mulai", () => {
       now: startsAt,
     }),
     TypeError
+  );
+});
+
+
+const lifecycleBase = {
+  submissionStatus: "pending_payment",
+  paymentStatus: "paid",
+  paidAt: "2026-12-14T12:00:00.000Z",
+  dueAt: "2026-12-22T00:00:00.000Z",
+  refundStatus: "not_requested",
+  promotionId: "77777777-7777-4777-8777-777777777777",
+  startsAt,
+  endsAt,
+};
+
+test("status lifecycle menjadi scheduled setelah pembayaran valid sebelum mulai", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      now: "2026-12-14T23:59:59.000Z",
+    }),
+    PROMOTION_LIFECYCLE_STATUS.SCHEDULED
+  );
+});
+
+test("status lifecycle menjadi active selama periode promosi", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      now: "2026-12-18T00:00:00.000Z",
+    }),
+    PROMOTION_LIFECYCLE_STATUS.ACTIVE
+  );
+});
+
+test("status lifecycle menjadi completed setelah endsAt", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      now: endsAt,
+    }),
+    PROMOTION_LIFECYCLE_STATUS.COMPLETED
+  );
+});
+
+test("status lifecycle tidak membuat jadwal untuk pembayaran setelah dueAt", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      paidAt: "2026-12-23T00:00:00.000Z",
+      now: "2026-12-24T00:00:00.000Z",
+    }),
+    PROMOTION_LIFECYCLE_STATUS.PAYMENT_REVIEW_REQUIRED
+  );
+});
+
+test("status lifecycle membatalkan pembayaran setelah startsAt", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      paidAt: "2026-12-15T00:00:01.000Z",
+    }),
+    PROMOTION_LIFECYCLE_STATUS.CANCELLED
+  );
+});
+
+test("status lifecycle menandai paid invoice tanpa schedule sebagai data yang perlu diperiksa", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      promotionId: null,
+    }),
+    PROMOTION_LIFECYCLE_STATUS.SCHEDULE_MISSING
+  );
+});
+
+test("status lifecycle mempertahankan expiry saat invoice belum dibayar", () => {
+  assert.equal(
+    getPromotionLifecycleStatus({
+      ...lifecycleBase,
+      paymentStatus: "expired",
+      paidAt: null,
+      now: "2026-12-23T00:00:00.000Z",
+    }),
+    PROMOTION_LIFECYCLE_STATUS.EXPIRED
   );
 });

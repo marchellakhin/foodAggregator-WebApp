@@ -1,6 +1,6 @@
 # P3 Operational Backend — Implementation Status
 
-**Status:** Implementasi Sprint 1–3 sudah berjalan. Dokumen desain awal yang tersimpan sebelumnya telah dipindahkan ke `docs/archive/OPERATIONAL_DESIGN_DRAFT.md` dan tidak lagi menjadi acuan implementasi aktif.
+**Status:** Implementasi Sprint 1–3 sudah berjalan; Sprint 4 P3 sedang diselesaikan bertahap. Dokumen desain awal yang tersimpan sebelumnya telah dipindahkan ke `docs/archive/OPERATIONAL_DESIGN_DRAFT.md` dan tidak lagi menjadi acuan implementasi aktif.
 
 Dokumen ini hanya merupakan indeks status dan batas scope. Kontrak endpoint dan aturan teknis yang lebih rinci berada pada dokumen khusus berikut.
 
@@ -24,7 +24,7 @@ P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi
 
 ## 2. Implementasi database
 
-Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `012_p3_sprint3_integration_completion.sql`.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `016_paid_promotion_schedule_and_feed.sql`.
 
 Migration operasional P3 utama:
 
@@ -35,6 +35,10 @@ Migration operasional P3 utama:
 - `009_review_resubmission.sql` — review atomik, resubmit, cancellation, dan metadata revision.
 - `011_notification_email_worker.sql` — outbox worker, lease, retry, dan provider tracking.
 - `012_p3_sprint3_integration_completion.sql` — status verifikasi publik batch, validasi tanggal mulai promosi di masa depan, perluasan event CHECK constraint, notifikasi resubmit untuk Admin, dan dukungan email event resubmit.
+- `013_midtrans_webhook.sql` — identitas transaksi Midtrans dan RPC pemrosesan webhook idempotent.
+- `014_late_promotion_payment_actions.sql` — Cancel/Refund pembayaran setelah tanggal mulai, reference stabil, lease, dan recovery.
+- `015_payment_invoice_expiry.sql` — rekonsiliasi invoice lewat deadline, expiry targeted, dan sinkronisasi status submission.
+- `016_paid_promotion_schedule_and_feed.sql` — pembuatan jadwal dari snapshot setelah pembayaran terverifikasi dan RPC publik untuk Explore promotion feed.
 
 Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
@@ -42,8 +46,8 @@ Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migr
 
 Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaksi penuh:
 
-- Pembuatan transaksi Midtrans Snap, webhook, verifikasi/reconciliation status pembayaran, dan refund tetap scope Sprint 4.
-- Scheduler expiry invoice/payment dan activation/expiry promosi tetap perlu implementasi sesuai Sprint 4.
+- Fondasi checkout Midtrans Snap, webhook, verifikasi/reconciliation, invoice expiry, dan Cancel/Refund late payment tersedia pada implementasi Sprint 4. Pengujian transaksi Sandbox end-to-end tetap perlu dilakukan.
+- Jadwal promosi dibuat dari pembayaran terverifikasi; status scheduled/active/completed dihitung dari record dan waktu, sedangkan worker notifikasi lifecycle tetap perlu diselesaikan pada Checkpoint 7.
 - Pengiriman email otomatis membutuhkan konfigurasi GitHub Actions repository variable/secret, URL deployment HTTPS, serta kredensial dan sender Resend yang valid.
 - Domain pengirim Resend harus diverifikasi untuk mengirim ke seluruh alamat Admin sesuai kebijakan Resend.
 - In-app notification UI merupakan integrasi frontend dan bukan bagian dari worker email.
@@ -59,7 +63,7 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 
 ## 5. Cara memverifikasi kondisi aktual
 
-1. Terapkan seluruh migration `001`–`012` pada project Supabase target.
+1. Terapkan migration `001`–`016` pada project Supabase target dan pastikan migration history local/remote sinkron.
 2. Jalankan `npm ci` lalu `npm test`.
 3. Jalankan `npm run lint` dan `npm run build`.
 4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email.

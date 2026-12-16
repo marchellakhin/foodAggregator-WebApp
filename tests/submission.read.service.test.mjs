@@ -293,6 +293,7 @@ test("mengambil detail Promotion dari snapshot paket, bukan harga paket terbaru"
     submission_type: "promotion",
     status: "pending_payment",
   };
+  const startsAt = "2027-01-01T00:00:00.000Z";
   const client = createMockSupabase({
     umkm_submissions: ok(promotionSubmission),
     promotion_submission_details: ok({
@@ -304,17 +305,37 @@ test("mengambil detail Promotion dari snapshot paket, bukan harga paket terbaru"
       package_terms_snapshot: "Satu restoran.",
       promotion_title: "Promo Akhir Tahun",
       promotion_description: null,
-      starts_at: "2027-01-01T00:00:00.000Z",
+      starts_at: startsAt,
+    }),
+    payment_invoices: ok({
+      payment_status: "paid",
+      paid_at: "2026-12-30T10:00:00.000Z",
+      due_at: "2027-01-06T10:00:00.000Z",
+      refund_status: "not_requested",
+    }),
+    promotions: ok({
+      id: "77777777-7777-4777-8777-777777777777",
+      starts_at: startsAt,
+      ends_at: "2027-01-08T00:00:00.000Z",
+      cancelled_at: null,
     }),
     submission_reviews: ok([]),
   });
 
-  const result = await getSubmissionDetail(client, SUBMISSION_ID, { applicantId: USER_ID });
+  const result = await getSubmissionDetail(client, SUBMISSION_ID, {
+    applicantId: USER_ID,
+    now: new Date("2026-12-31T00:00:00.000Z"),
+  });
 
   assert.equal(result.details.promotion.package.priceAmount, 50000);
   assert.equal(result.details.promotion.package.durationDays, 7);
   assert.equal(result.details.promotion.promotionTitle, "Promo Akhir Tahun");
+  assert.equal(result.details.promotion.lifecycle.status, "scheduled");
+  assert.equal(result.details.promotion.lifecycle.promotionId, "77777777-7777-4777-8777-777777777777");
+  assert.equal(result.details.promotion.lifecycle.endsAt, "2027-01-08T00:00:00.000Z");
   assert.ok(client.calls.some((call) => call.method === "from" && call.table === "promotion_submission_details"));
+  assert.ok(client.calls.some((call) => call.method === "from" && call.table === "payment_invoices"));
+  assert.ok(client.calls.some((call) => call.method === "from" && call.table === "promotions"));
   assert.equal(client.calls.some((call) => call.method === "from" && call.table === "promotion_packages"), false);
 });
 
