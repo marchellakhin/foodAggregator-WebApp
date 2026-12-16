@@ -874,7 +874,7 @@ Pengujian ini membuktikan alur end-to-end dari Supabase outbox hingga email dite
 | Automatic payment expiry scheduler | Implemented in Checkpoint 4; deployment scheduler and Midtrans Sandbox end-to-end must be verified |
 | In-app notification UI | Depends on frontend integration |
 | Promotion active/completed notification worker | Implemented in Checkpoint 7; workflow activation on default branch must be verified |
-| P2 catalog stale/recovered event producer | Owned by P2; P3 consumer endpoint and alert projection implemented in Checkpoint 7 |
+| P2 catalog stale event producer and closure state | P2 emits stale events and owns `closed_at`; P3 event consumer and reconciliation worker mirror the source state |
 | Automated email scheduler | Workflow tersedia; perlu Repository Variable `APP_BASE_URL`, Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, aktivasi pada default branch, dan konfigurasi deployment. Jadwal dapat tertunda dan bukan SLA. |
 | Production sender domain | Not configured; using Resend testing sender |
 
@@ -902,18 +902,42 @@ Endpoint internal: `POST /api/internal/notifications/promotion-lifecycle/dispatc
 
 ### 16.2 P2 -> P3 catalog price alert contract
 
-P2 tetap memiliki tanggung jawab mendeteksi data harga yang tidak berhasil diperbarui selama lebih dari 24 jam dan mengirim event. P3 menerima event melalui `POST /api/internal/notifications/catalog-price-alert` dengan `INTERNAL_CATALOG_ALERT_EVENT_SECRET`. Endpoint ini tidak melakukan query atau mutasi langsung ke tabel katalog P2.
+P2 mendeteksi freshness harga/ketersediaan per offer-platform, mengelola lifecycle pada `public.catalog_stale_alerts`, dan mengirim event stale ke `POST /api/internal/notifications/catalog-price-alert`. Header autentikasi menggunakan `Authorization: Bearer <INTERNAL_CATALOG_ALERT_EVENT_SECRET>`.
 
-Event stale memakai `event = catalog.price_update_stale` beserta `alertId` UUID stabil, `platformId`, `platformName`, dan `staleSince`. Retry untuk episode yang sama harus memakai `alertId` yang sama. Saat pembaruan berhasil, P2 mengirim `event = catalog.price_update_recovered` dengan `alertId` dan `staleSince` yang sama serta `successfulUpdateAt`.
+Payload menggunakan kontrak resmi P2:
 
-P3 menyimpan proyeksi status episode pada `public.catalog_price_alerts`, membuat satu notifikasi in-app per Admin untuk episode stale, dan mengubah status menjadi `resolved` saat event recovery diterima. Event recovery memperbarui `data.alertStatus`, tetapi tidak mengubah `notifications.is_read`; status alert dan status baca notifikasi adalah dua konsep berbeda.
+```json
+{
+  "event": "catalog.price_update_stale",
+  "eventKey": "catalog.price_update_stale:66666666-6666-4666-8666-666666666601:gofood:2026-12-13T06:00:00.000Z",
+  "offerId": "66666666-6666-4666-8666-666666666601",
+  "platformCode": "gofood",
+  "staleBasis": "price",
+  "hoursStale": 30,
+  "severity": "warning",
+  "lastPriceUpdatedAt": "2026-12-13T06:00:00.000Z",
+  "lastAvailabilityUpdatedAt": "2026-12-14T10:00:00.000Z",
+  "occurredAt": "2026-12-14T12:00:00.000Z"
+}
+```
 
-Admin dapat membaca daftar alert aktif melalui `GET /api/admin/operational/catalog-price-alerts?limit=50`. Akses memerlukan session role Admin. Tabel alert hanya dapat dibaca/ditulis melalui service-role backend.
+`eventKey` deterministik dan menjadi idempotency key utama. P2 memakai key yang sama saat alert terbuka dan membuat key baru untuk episode stale selanjutnya. Event dikirim saat alert baru dibuat atau severity meningkat. P3 memverifikasi payload dan mencari row sumber P2 berdasarkan `eventKey`; alert ID UUID, platform ID BIGINT, dan nama platform diambil dari database P2.
 
-### 16.3 Channel and delivery behavior
+P3 mempertahankan ownership notifikasi dan projection. Setiap Admin menerima paling banyak satu notifikasi in-app per event key. Eskalasi severity memperbarui notifikasi yang sama. Dashboard membaca projection dari `public.catalog_price_alerts`; `dashboard` bukan channel delivery.
 
-`notification_deliveries` hanya mendukung `in_app` dan `email`. Karena alert dashboard diambil dari endpoint daftar alert, `dashboard` bukan channel delivery terpisah. Stale-price notifications menggunakan delivery `in_app`; tidak ada email untuk event harga atau lifecycle promosi.
+### 16.3 Recovery and reconciliation
 
-### 16.4 Remaining integration responsibility
+P2 tidak mengirim event `catalog.price_update_recovered`. Saat data kembali fresh, P2 mengisi `closed_at` pada row `catalog_stale_alerts`. P3 membaca status tersebut melalui RPC reconciliation migration 020, memperbarui projection menjadi `resolved`, dan memperbarui metadata notifikasi yang sama tanpa mengubah `notifications.is_read`.
 
-P3 menyediakan consumer dan kontrak endpoint. Producer event stale dan recovered tetap harus diintegrasikan oleh P2 ke scheduler/update harga. Pengujian route P3 dengan fixture tidak membuktikan producer P2 telah memanggil endpoint pada deployment. Pengujian integrasi lintas P2/P3 diperlukan setelah producer P2 tersedia dan secret disamakan.
+P2 mengirim stale event melalui HTTP event sink pada jalur sync manual dan scheduled. Jika pengiriman gagal, P2 tetap menyimpan event pada tabel sumber. Workflow `.github/workflows/reconcile-catalog-price-alerts.yml` memanggil `POST /api/internal/notifications/catalog-price-alert/reconcile` setiap 15 menit untuk memperbaiki event yang terlewat dan memproyeksikan perubahan `closed_at`.
+
+Reconciliation menggunakan `source_updated_at` pada projection agar hanya membaca ulang alert P2 yang belum pernah diproyeksikan atau berubah sejak rekonsiliasi terakhir. P3 hanya membaca tabel P2; tidak ada mutasi ke tabel katalog milik P2.
+
+### 16.4 Migration and deployment requirements
+
+- Migration `019_sprint4_p2_price_sync.sql` adalah schema sumber P2. Pada Supabase Development, migration ini dijalankan manual melalui SQL Editor dan kemudian dicatat sebagai applied pada migration history.
+- Migration `020_p2_catalog_price_alert_compatibility.sql` memperluas projection P3 dan menambahkan RPC event/reconciliation. Migration ini diterapkan setelah migration 019 tersedia.
+- `INTERNAL_CATALOG_ALERT_EVENT_SECRET` harus sama pada runtime aplikasi dan GitHub Repository Secret.
+- Production juga memerlukan `INTERNAL_CATALOG_ALERT_BASE_URL` (atau `APP_BASE_URL` / `NEXT_PUBLIC_SITE_URL`) berupa origin HTTPS.
+- Repository Variable `APP_BASE_URL` harus menunjuk ke deployment HTTPS yang sama.
+- Aktivasi workflow pada repository tidak membuktikan deployment telah berjalan; verifikasi response endpoint dan hasil reconciliation tetap diperlukan.

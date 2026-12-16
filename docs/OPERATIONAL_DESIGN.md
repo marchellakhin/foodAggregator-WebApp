@@ -24,7 +24,7 @@ P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi
 
 ## 2. Implementasi database
 
-Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `018_notification_lifecycle_and_catalog_price_alerts.sql`. Migration 017 merupakan pekerjaan Checkpoint 6 dan masih perlu diterapkan serta diverifikasi pada Supabase target.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `020_p2_catalog_price_alert_compatibility.sql`. Migration 019 adalah schema sumber P2 yang telah dibuat melalui SQL Editor dan dicatat sebagai applied; migration 020 menambahkan kompatibilitas event/projection P2-P3.
 
 Migration operasional P3 utama:
 
@@ -40,7 +40,9 @@ Migration operasional P3 utama:
 - `015_payment_invoice_expiry.sql` — rekonsiliasi invoice lewat deadline, expiry targeted, dan sinkronisasi status submission.
 - `016_paid_promotion_schedule_and_feed.sql` — pembuatan jadwal dari snapshot setelah pembayaran terverifikasi dan RPC publik untuk Explore promotion feed.
 - `017_operational_stats_refund_review.sql` — RPC statistik operasional P3 dan antrean baca-saja untuk refund yang gagal atau membutuhkan penanganan manual.
-- `018_notification_lifecycle_and_catalog_price_alerts.sql` — dispatch notifikasi promosi active/completed yang idempotent dan proyeksi event stale/recovered dari P2.
+- `018_notification_lifecycle_and_catalog_price_alerts.sql` — dispatch notifikasi promosi active/completed dan projection awal alert katalog P3.
+- `019_sprint4_p2_price_sync.sql` — tabel job sync, freshness per offer-platform, stale alert, serta manual override milik P2.
+- `020_p2_catalog_price_alert_compatibility.sql` — projection alert P3 berdasarkan eventKey P2, notifikasi Admin idempotent, dan reconciliation dari closed_at.
 
 Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
@@ -66,11 +68,11 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 
 ## 5. Cara memverifikasi kondisi aktual
 
-1. Terapkan migration `001`–`017` pada project Supabase target sesuai status implementasi; pastikan migration history local/remote sinkron. Migration 017 belum boleh ditandai applied sebelum SQL dijalankan dan object-nya diverifikasi.
+1. Pastikan migration `001`–`020` tercatat pada migration history Supabase. Migration 019 telah dijalankan manual melalui SQL Editor dan dicatat applied setelah struktur tabel, constraint, index, trigger, RLS, dan grant diverifikasi. Migration 020 juga telah dijalankan manual dan dicatat applied; projection, RPC, serta reconciliation telah diverifikasi melalui pengujian integrasi P2–P3.
 2. Jalankan `npm ci` lalu `npm test`.
 3. Jalankan `npm run lint` dan `npm run build`.
 4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email dan promotion lifecycle.
-5. Konfigurasikan `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada deployment P3 dan samakan dengan secret yang digunakan producer P2.
+5. Konfigurasikan `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada deployment dan GitHub Actions, serta `INTERNAL_CATALOG_ALERT_BASE_URL` (atau `APP_BASE_URL`) untuk HTTP event sink P2.
 6. Verifikasi event, `notification_deliveries`, email provider, catalog-price alert projection, dan response endpoint pada Supabase/deployment yang benar-benar digunakan.
 
 Status test dari suatu environment harus dicatat bersama tanggal dan konteks environment; jangan menyalin angka test lama sebagai hasil verifikasi terbaru.

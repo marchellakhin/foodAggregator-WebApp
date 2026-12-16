@@ -3,110 +3,263 @@ import assert from "node:assert/strict";
 
 import {
   processCatalogPriceAlertEvent,
+  reconcileCatalogPriceAlerts,
   validateCatalogPriceAlertEvent,
   CatalogPriceAlertEventServiceError,
 } from "../lib/server/notification/catalog-price-alert-event.service.js";
 
-const STALE_EVENT = {
+const OFFER_ID = "66666666-6666-4666-8666-666666666601";
+const ALERT_ID = "77777777-7777-4777-8777-777777777701";
+const PRICE_AT = "2026-12-13T06:00:00.000Z";
+const AVAILABILITY_AT = "2026-12-14T10:00:00.000Z";
+const EVENT = {
   event: "catalog.price_update_stale",
-  alertId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  platformId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  platformName: "GoFood",
-  staleSince: "2026-12-15T00:00:00.000Z",
+  eventKey: `catalog.price_update_stale:${OFFER_ID}:gofood:${PRICE_AT}`,
+  offerId: OFFER_ID,
+  platformCode: "gofood",
+  staleBasis: "price",
+  hoursStale: 30,
+  severity: "warning",
+  lastPriceUpdatedAt: PRICE_AT,
+  lastAvailabilityUpdatedAt: AVAILABILITY_AT,
+  occurredAt: "2026-12-14T12:00:00.000Z",
 };
 
-test("memvalidasi dan menormalisasi stale event dari P2", () => {
-  const event = validateCatalogPriceAlertEvent(STALE_EVENT);
-  assert.equal(event.alertId, STALE_EVENT.alertId);
+test("memvalidasi payload stale P2 sesuai kontrak eventKey", () => {
+  const event = validateCatalogPriceAlertEvent(EVENT);
+
   assert.equal(event.event, "catalog.price_update_stale");
-  assert.equal(event.successfulUpdateAt, null);
+  assert.equal(event.eventKey, EVENT.eventKey);
+  assert.equal(event.offerId, OFFER_ID);
+  assert.equal(event.platformCode, "gofood");
+  assert.equal(event.staleSince, PRICE_AT);
+  assert.equal(event.hoursStale, 30);
 });
 
-test("memvalidasi recovered event dan timestamp pembaruan sukses", () => {
+test("menentukan anchor tertua untuk staleBasis both", () => {
   const event = validateCatalogPriceAlertEvent({
-    ...STALE_EVENT,
-    event: "catalog.price_update_recovered",
-    successfulUpdateAt: "2026-12-16T01:00:00+00:00",
+    ...EVENT,
+    staleBasis: "both",
+    eventKey: `catalog.price_update_stale:${OFFER_ID}:gofood:${PRICE_AT}`,
   });
-  assert.equal(event.successfulUpdateAt, "2026-12-16T01:00:00.000Z");
+
+  assert.equal(event.staleSince, PRICE_AT);
 });
 
-test("menolak event yang tidak dikenal", () => {
+test("menerima timestamp null untuk field yang tidak menjadi dasar stale", () => {
+  const event = validateCatalogPriceAlertEvent({
+    ...EVENT,
+    staleBasis: "price",
+    lastAvailabilityUpdatedAt: null,
+  });
+
+  assert.equal(event.lastAvailabilityUpdatedAt, null);
+});
+
+test("menolak event recovery karena P2 tidak mengirim recovery event", () => {
   assert.throws(
-    () => validateCatalogPriceAlertEvent({ ...STALE_EVENT, event: "catalog.price_updated" }),
-    (error) => error instanceof CatalogPriceAlertEventServiceError && error.status === 400
+    () =>
+      validateCatalogPriceAlertEvent({
+        ...EVENT,
+        event: "catalog.price_update_recovered",
+        successfulUpdateAt: "2026-12-16T01:00:00.000Z",
+      }),
+    (error) =>
+      error instanceof CatalogPriceAlertEventServiceError &&
+      error.code === "INVALID_CATALOG_PRICE_ALERT_EVENT"
   );
 });
 
-test("menolak alert ID atau platform ID invalid", () => {
-  assert.throws(() => validateCatalogPriceAlertEvent({ ...STALE_EVENT, alertId: "bad" }));
-  assert.throws(() => validateCatalogPriceAlertEvent({ ...STALE_EVENT, platformId: "bad" }));
+test("menolak payload non-object dan UUID offer invalid", () => {
+  assert.throws(() => validateCatalogPriceAlertEvent([]));
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({ ...EVENT, offerId: "bad" })
+  );
 });
 
-test("menolak nama platform kosong atau terlalu panjang", () => {
-  assert.throws(() => validateCatalogPriceAlertEvent({ ...STALE_EVENT, platformName: " " }));
-  assert.throws(() => validateCatalogPriceAlertEvent({ ...STALE_EVENT, platformName: "x".repeat(121) }));
+test("menolak platformCode invalid", () => {
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({ ...EVENT, platformCode: "Go Food!" })
+  );
 });
 
-test("menolak stale timestamp yang tidak valid", () => {
-  assert.throws(() => validateCatalogPriceAlertEvent({ ...STALE_EVENT, staleSince: "not-a-date" }));
+test("menolak eventKey yang tidak cocok dengan anchor dan identitas P2", () => {
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({
+      ...EVENT,
+      eventKey: "catalog.price_update_stale:wrong",
+    })
+  );
 });
 
-test("recovered event wajib memiliki successfulUpdateAt", () => {
-  assert.throws(() => validateCatalogPriceAlertEvent({
-    ...STALE_EVENT,
-    event: "catalog.price_update_recovered",
-  }));
+test("menolak staleBasis both tanpa kedua timestamp", () => {
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({
+      ...EVENT,
+      staleBasis: "both",
+      lastAvailabilityUpdatedAt: null,
+    })
+  );
 });
 
-test("recovered timestamp tidak boleh lebih awal dari staleSince", () => {
-  assert.throws(() => validateCatalogPriceAlertEvent({
-    ...STALE_EVENT,
-    event: "catalog.price_update_recovered",
-    successfulUpdateAt: "2026-12-14T00:00:00.000Z",
-  }));
+test("menolak hoursStale 24 atau kurang dan severity tidak valid", () => {
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({ ...EVENT, hoursStale: 24 })
+  );
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({ ...EVENT, severity: "urgent" })
+  );
 });
 
-test("mengirim stale event ke RPC menggunakan payload tervalidasi", async () => {
+test("menolak timestamp tidak valid", () => {
+  assert.throws(() =>
+    validateCatalogPriceAlertEvent({
+      ...EVENT,
+      lastPriceUpdatedAt: "not-a-date",
+    })
+  );
+});
+
+test("mengirim eventKey ke RPC dan menerima identitas alert dari P2", async () => {
   const calls = [];
   const client = {
     async rpc(name, args) {
       calls.push({ name, args });
-      return { data: { alertId: STALE_EVENT.alertId, status: "stale", notificationsCreated: 1 }, error: null };
+      return {
+        data: {
+          alertId: ALERT_ID,
+          eventKey: EVENT.eventKey,
+          status: "stale",
+          notificationsCreated: 1,
+        },
+        error: null,
+      };
     },
   };
-  const result = await processCatalogPriceAlertEvent(client, STALE_EVENT);
-  assert.equal(result.status, "stale");
+
+  const result = await processCatalogPriceAlertEvent(client, EVENT);
+
   assert.equal(calls[0].name, "process_catalog_price_alert_event");
-  assert.equal(calls[0].args.p_event_type, STALE_EVENT.event);
-  assert.equal(calls[0].args.p_alert_id, STALE_EVENT.alertId);
+  assert.deepEqual(calls[0].args, { p_event_key: EVENT.eventKey });
+  assert.equal(result.alertId, ALERT_ID);
+  assert.equal(result.status, "stale");
 });
 
-test("mengirim recovered event ke RPC", async () => {
+test("memetakan eventKey yang tidak ditemukan pada P2 menjadi 404", async () => {
   const client = {
-    async rpc(_name, args) {
-      assert.equal(args.p_event_type, "catalog.price_update_recovered");
-      assert.equal(args.p_successful_update_at, "2026-12-16T01:00:00.000Z");
-      return { data: { alertId: STALE_EVENT.alertId, status: "resolved", notificationsCreated: 0 }, error: null };
+    async rpc() {
+      return { data: null, error: { code: "P0002" } };
     },
   };
-  const result = await processCatalogPriceAlertEvent(client, {
-    ...STALE_EVENT,
-    event: "catalog.price_update_recovered",
-    successfulUpdateAt: "2026-12-16T01:00:00.000Z",
-  });
-  assert.equal(result.status, "resolved");
-});
 
-test("memetakan konflik alert aktif menjadi HTTP conflict service error", async () => {
-  const client = { async rpc() { return { data: null, error: { code: "23505" } }; } };
   await assert.rejects(
-    processCatalogPriceAlertEvent(client, STALE_EVENT),
-    (error) => error.code === "CATALOG_PRICE_ALERT_CONFLICT" && error.status === 409
+    processCatalogPriceAlertEvent(client, EVENT),
+    (error) =>
+      error.code === "CATALOG_PRICE_ALERT_SOURCE_NOT_FOUND" &&
+      error.status === 404
   );
 });
 
-test("menolak response RPC dengan alert ID atau status yang tidak cocok", async () => {
-  const client = { async rpc() { return { data: { alertId: STALE_EVENT.alertId, status: "unknown", notificationsCreated: 0 }, error: null }; } };
-  await assert.rejects(processCatalogPriceAlertEvent(client, STALE_EVENT), (error) => error.code === "INVALID_CATALOG_PRICE_ALERT_RESULT");
+test("memetakan konflik RPC menjadi service error 409", async () => {
+  const client = {
+    async rpc() {
+      return { data: null, error: { code: "23505" } };
+    },
+  };
+
+  await assert.rejects(
+    processCatalogPriceAlertEvent(client, EVENT),
+    (error) =>
+      error.code === "CATALOG_PRICE_ALERT_CONFLICT" && error.status === 409
+  );
+});
+
+test("menolak response RPC yang eventKey atau status-nya tidak cocok", async () => {
+  const client = {
+    async rpc() {
+      return {
+        data: {
+          alertId: ALERT_ID,
+          eventKey: "other-event",
+          status: "unknown",
+          notificationsCreated: 0,
+        },
+        error: null,
+      };
+    },
+  };
+
+  await assert.rejects(
+    processCatalogPriceAlertEvent(client, EVENT),
+    (error) => error.code === "INVALID_CATALOG_PRICE_ALERT_RESULT"
+  );
+});
+
+test("reconciliation memanggil RPC dengan batch size default", async () => {
+  const calls = [];
+  const client = {
+    async rpc(name, args) {
+      calls.push({ name, args });
+      return {
+        data: {
+          processed: 3,
+          notificationsCreated: 2,
+          staleCount: 2,
+          resolvedCount: 1,
+        },
+        error: null,
+      };
+    },
+  };
+
+  const result = await reconcileCatalogPriceAlerts(client);
+
+  assert.deepEqual(calls, [
+    {
+      name: "reconcile_catalog_price_alerts",
+      args: { p_batch_size: 100 },
+    },
+  ]);
+  assert.deepEqual(result, {
+    processed: 3,
+    notificationsCreated: 2,
+    staleCount: 2,
+    resolvedCount: 1,
+    batchSize: 100,
+  });
+});
+
+test("reconciliation menolak batch size invalid sebelum RPC", async () => {
+  let called = false;
+  const client = {
+    async rpc() {
+      called = true;
+      return { data: null, error: null };
+    },
+  };
+
+  await assert.rejects(
+    reconcileCatalogPriceAlerts(client, { batchSize: 501 }),
+    (error) =>
+      error.code === "INVALID_CATALOG_PRICE_ALERT_RECONCILIATION_BATCH" &&
+      error.status === 400
+  );
+  assert.equal(called, false);
+});
+
+test("reconciliation menolak response RPC yang tidak lengkap", async () => {
+  const client = {
+    async rpc() {
+      return {
+        data: { processed: 1, notificationsCreated: 0 },
+        error: null,
+      };
+    },
+  };
+
+  await assert.rejects(
+    reconcileCatalogPriceAlerts(client),
+    (error) =>
+      error.code === "INVALID_CATALOG_PRICE_ALERT_RECONCILIATION_RESULT"
+  );
 });

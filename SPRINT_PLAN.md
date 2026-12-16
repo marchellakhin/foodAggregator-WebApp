@@ -703,6 +703,17 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 
 ## P2 — Backend: Scheduler Harga, Ketersediaan, dan Hardening Core
 
+**Status implementasi Sprint 4 P2 (Tahap 1-7):** migration manual
+`supabase/migrations/019_sprint4_p2_price_sync.sql`, service-role client,
+provider simulation (`demo`/`manual`/`null`), job runner, scheduler berbasis
+external cron, stale alert/event adapter, dashboard sync, override manual, dan
+visibilitas availability sudah diimplementasikan. Kontrak ada di
+`docs/SPRINT4_P2_API_CONTRACT.md`. Tidak ada scraping/provider eksternal; data
+`demo` adalah simulasi dan tidak boleh disebut harga aktual. Endpoint cron
+internal membutuhkan `CATALOG_SYNC_SECRET`, dan scheduler baru aktif setelah cron
+deployment dikonfigurasi. Migration baru setelah migration P2 019 harus memakai nomor 020 atau lebih. Event `catalog.price_update_stale` diproduksi P2 dan dikonsumsi P3;
+detail integrasi ada di `docs/NOTIFICATION_EVENT_INTEGRATION.md` bagian 16.
+
 ### A. Pembaruan harga otomatis setiap 3 jam
 1. Membuat scheduler server-side dengan interval setiap 3 jam.
 2. Menggunakan provider/adapter yang sudah lolos uji kelayakan dan sesuai ketentuan sumber data.
@@ -824,7 +835,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 
 1. P1 mengintegrasikan layar pembayaran dan status ke API P3.
 2. P1 mengintegrasikan dashboard dengan statistik P2 dan P3.
-3. P2 mengirim event kegagalan update harga kepada service notifikasi P3 melalui kontrak yang disepakati.
+3. P2 mengirim event kegagalan update harga kepada service notifikasi P3 melalui kontrak `catalog.price_update_stale` di `docs/SPRINT4_P2_API_CONTRACT.md`.
 4. P3 mengirim daftar promosi aktif melalui API yang digunakan Explore P1.
 5. P1, P2, dan P3 menjalankan regression dan end-to-end test lintas semua domain.
 6. Sumber data eksternal yang belum tersedia harus ditandai belum terintegrasi; fitur manual tetap dijalankan sebagai fallback.

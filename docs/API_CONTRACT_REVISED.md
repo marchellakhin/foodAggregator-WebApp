@@ -581,7 +581,7 @@ Catatan implementasi:
 - Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Trigger `submission.resubmitted` yang baru dipasang pada update status/revision yang valid (dari `revision_requested` atau `rejected` menjadi `pending_approval` dengan revision number bertambah satu), lalu membuat notifikasi in-app dan email outbox untuk Admin.
 - Pembatalan pengajuan dan perubahan status operasional di luar Admin review juga tidak menghasilkan event `submission.status_changed`.
 - Event `promotion.status_changed` diproduksi oleh RPC scheduler P3 untuk status `active` dan `completed`, dengan `event_key` deterministik agar polling tidak membuat notifikasi ganda.
-- Event `catalog.price_update_stale` diterima dari P2 melalui internal endpoint dan dicatat sebagai alert aktif serta notifikasi in-app Admin. Event pemulihan `catalog.price_update_recovered` menutup alert dan memperbarui metadata notifikasi terkait.
+- Event `catalog.price_update_stale` diterima dari P2 berdasarkan `eventKey` dan dicatat sebagai projection alert serta notifikasi in-app Admin. Status pemulihan disinkronkan dari `catalog_stale_alerts.closed_at`; P2 tidak mengirim recovery event.
 - Tabel `notification_deliveries` hanya menggunakan kanal `in_app` untuk stale-price. Dashboard membaca daftar alert aktif dari endpoint Admin; tidak ada channel delivery database bernama `dashboard`.
 
 ### 3.4 Error notifications
@@ -1723,35 +1723,33 @@ Workflow `.github/workflows/dispatch-promotion-lifecycle-notifications.yml` mema
 
 ### 5.7 P2 catalog price alert event contract
 
-P2 mengirim event ke `POST /api/internal/notifications/catalog-price-alert` dengan header `Authorization: Bearer <INTERNAL_CATALOG_ALERT_EVENT_SECRET>`. P3 tidak menjalankan scheduler harga dan tidak mengubah tabel katalog P2.
+P2 mengirim event stale ke `POST /api/internal/notifications/catalog-price-alert` dengan header `Authorization: Bearer <INTERNAL_CATALOG_ALERT_EVENT_SECRET>`. Event yang diterbitkan P2 adalah `catalog.price_update_stale`; P2 tidak mengirim event recovery terpisah.
 
-Payload stale (setelah umur data lebih dari 24 jam):
+Payload mengikuti kontrak producer P2:
 
 ```json
 {
   "event": "catalog.price_update_stale",
-  "alertId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  "platformId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  "platformName": "GoFood",
-  "staleSince": "2026-12-15T00:00:00.000Z"
+  "eventKey": "catalog.price_update_stale:66666666-6666-4666-8666-666666666601:gofood:2026-12-13T06:00:00.000Z",
+  "offerId": "66666666-6666-4666-8666-666666666601",
+  "platformCode": "gofood",
+  "staleBasis": "price",
+  "hoursStale": 30,
+  "severity": "warning",
+  "lastPriceUpdatedAt": "2026-12-13T06:00:00.000Z",
+  "lastAvailabilityUpdatedAt": "2026-12-14T10:00:00.000Z",
+  "occurredAt": "2026-12-14T12:00:00.000Z"
 }
 ```
 
-Payload recovery setelah update harga berhasil harus memakai `alertId` dan `staleSince` yang sama untuk episode alert tersebut serta menambahkan `successfulUpdateAt`:
+`eventKey` deterministik untuk satu episode stale. P2 menggunakan kembali key yang sama selama alert tetap terbuka dan membuat key baru untuk episode berikutnya. P3 memvalidasi payload, lalu membaca row P2 berdasarkan `eventKey`; UUID alert, identitas platform numerik, nama platform, dan timestamp sumber diambil dari database P2, bukan ditebak dari payload.
 
-```json
-{
-  "event": "catalog.price_update_recovered",
-  "alertId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  "platformId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  "platformName": "GoFood",
-  "staleSince": "2026-12-15T00:00:00.000Z",
-  "successfulUpdateAt": "2026-12-16T01:00:00.000Z"
-}
-```
+P3 menyimpan projection pada `public.catalog_price_alerts` dan membuat satu notifikasi in-app per Admin dengan idempotency key turunan dari `eventKey`. Eskalasi severity memperbarui metadata notifikasi yang sama, bukan membuat notifikasi duplikat.
 
-`alertId` wajib stabil selama satu episode stale dan tidak boleh diganti pada retry. P2 menghasilkan ID baru hanya untuk episode stale berikutnya setelah episode sebelumnya pulih. P3 mengembalikan HTTP `202` setelah event diproses, `401` untuk secret salah, `409` untuk alert aktif lain pada platform yang sama, dan `400` untuk payload tidak valid.
+Pemulihan dibaca dari `catalog_stale_alerts.closed_at` milik P2. P3 tidak menerima `catalog.price_update_recovered`; reconciliation berkala memperbarui status projection menjadi `resolved` dan metadata notifikasi, tanpa mengubah `notifications.is_read`.
 
-Admin membaca alert yang masih aktif melalui `GET /api/admin/operational/catalog-price-alerts?limit=50`. Endpoint hanya untuk role Admin dan mengembalikan alert dengan status `stale`; recovery mengubah status record menjadi `resolved` dan metadata notifikasi lama, tanpa menandai notifikasi sebagai sudah dibaca.
+Endpoint Admin: `GET /api/admin/operational/catalog-price-alerts?limit=50`. Endpoint internal reconciliation: `POST /api/internal/notifications/catalog-price-alert/reconcile`. Kedua endpoint internal memakai `INTERNAL_CATALOG_ALERT_EVENT_SECRET`; akses daftar alert memerlukan session role Admin.
 
-Konfigurasi deployment tambahan: `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada P3 dan nilai secret yang sama pada producer P2.
+P2 mengirim event melalui HTTP event sink pada jalur sync manual dan scheduled. Jika pengiriman gagal, event tetap ada pada sumber P2 dan dapat dipulihkan oleh reconciliation worker. Workflow `.github/workflows/reconcile-catalog-price-alerts.yml` menjalankan reconciliation setiap 15 menit setelah `APP_BASE_URL` dan repository secret `INTERNAL_CATALOG_ALERT_EVENT_SECRET` dikonfigurasi.
+
+Migration `019_sprint4_p2_price_sync.sql` menyediakan tabel sumber P2. Migration `020_p2_catalog_price_alert_compatibility.sql` menyelaraskan projection serta RPC P3. Migration 020 harus diterapkan setelah schema 019 tersedia.
