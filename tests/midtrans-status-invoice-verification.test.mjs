@@ -138,3 +138,15 @@ test("menolak verifier saat merchant ID belum dikonfigurasi", () => {
     { code: "MIDTRANS_WEBHOOK_CONFIG_ERROR" }
   );
 });
+
+
+test("menggunakan transaction ID dari Status API jika invoice belum menyimpannya", () => {
+  const result = verifyMidtransStatusForInvoice(
+    providerResponse(),
+    { ...INVOICE, transaction_id: null },
+    { env: ENV }
+  );
+
+  assert.equal(result.orderId, INVOICE.external_reference);
+  assert.equal(result.transactionId, INVOICE.transaction_id);
+});

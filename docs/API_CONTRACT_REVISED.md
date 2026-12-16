@@ -1434,17 +1434,33 @@ RPC:
 
 Urutan provider-first pada RPC tetap digunakan oleh implementasi saat ini.
 
-#### 5.6.7 Batas waktu pembayaran
+#### 5.6.7 Batas waktu pembayaran dan rekonsiliasi otomatis
 
 Trigger `set_p3_payment_due_at()` menetapkan:
 
 `due_at = issued_at + 168 hours`
 
-Implementasi Midtrans Client juga mengirim expiry transaksi dan page expiry selama tujuh hari.
+Implementasi Midtrans Client juga mengirim expiry transaksi dan page expiry selama tujuh hari. Batas waktu invoice lokal tetap menjadi acuan aplikasi.
 
-Batas waktu invoice lokal tetap menjadi acuan aplikasi. Perbedaan waktu mulai proses gateway dan penerbitan invoice lokal harus diperhatikan pada proses rekonsiliasi.
+Migration `015_payment_invoice_expiry.sql` menambahkan:
 
-Scheduler yang memperbarui invoice dan submission menjadi `expired` belum tersedia.
+- Trigger `sync_p3_promotion_submission_payment_status()` untuk menyinkronkan status invoice dan submission promosi.
+- Kolom `provider_last_checked_at` untuk mencatat pemeriksaan status provider terakhir dan mengatur rotasi pemeriksaan ulang (maksimal satu lookup setiap 15 menit per invoice).
+- RPC `expire_due_promotion_invoices(UUID[])` yang hanya dapat dipanggil service role dan hanya meng-expire invoice pending yang sudah melewati `due_at`.
+
+Sebelum invoice di-expire, worker wajib memeriksa status transaksi terbaru menggunakan Midtrans Get Status API. Hanya transaksi yang terverifikasi masih pending atau yang tidak ditemukan ketika lookup menggunakan transaction ID tersimpan yang dapat diteruskan ke RPC expiry. Kegagalan jaringan/provider tidak dianggap sebagai bukti bahwa transaksi belum dibayar.
+
+Invoice lokal yang sudah `expired`, tetapi status provider terakhir masih `pending`, `authorize`, atau `capture`, tetap diperiksa ulang. Hal ini memungkinkan pembayaran yang sebenarnya terjadi sebelum `due_at` dipulihkan menjadi `paid` ketika webhook terlambat atau tidak diterima. Jika `paid_at <= due_at`, trigger mengembalikan submission promosi ke `pending_payment`; jika pembayaran terjadi setelah deadline, submission tetap `expired`.
+
+**Batasan lookup Midtrans:** ketika `transaction_id` belum tersimpan, worker mencoba lookup berdasarkan `external_reference`/order ID. Namun, Midtrans menyatakan lookup order ID tidak berlaku untuk BI-SNAP dan DANA. Karena itu, respons 404 pada kondisi tanpa transaction ID tidak cukup untuk menandai invoice expired. Kasus tersebut dilaporkan sebagai `unresolvedWithoutTransactionId` dan memerlukan pemeriksaan lanjutan; status transaksi tidak boleh ditebak.
+
+Endpoint internal:
+
+`POST /api/internal/payments/reconcile` (GET tetap didukung untuk kompatibilitas)
+
+Endpoint memerlukan header `Authorization: Bearer INTERNAL_PAYMENT_RECONCILIATION_SECRET`. Handler menjalankan rekonsiliasi invoice overdue dalam batch empat invoice dan late-payment recovery dalam batch dua invoice agar pemrosesan tetap berada dalam batas durasi route. Workflow `.github/workflows/reconcile-promotion-payments.yml` memanggil endpoint setiap lima menit (UTC) dan dapat dijalankan manual melalui GitHub Actions.
+
+Scheduler tidak membuat notifikasi khusus kepada User saat invoice kedaluwarsa, sesuai ketentuan Sprint Plan. Kode dan migration sudah disiapkan; deployment migration, environment variable `INTERNAL_PAYMENT_RECONCILIATION_SECRET` pada hosting aplikasi, repository variable `APP_BASE_URL`, dan repository secret bernama sama tetap perlu disiapkan sebelum scheduler aktif di lingkungan aplikasi.
 
 #### 5.6.8 Implementasi Webhook Midtrans
 
@@ -1491,18 +1507,18 @@ Respons endpoint:
 | Kesalahan konfigurasi server | 500 |
 | Gangguan provider atau database yang dapat dicoba ulang | 503 |
 
-Pemrosesan refund, chargeback, aktivasi promosi, dan penanganan pembayaran terlambat belum menjadi tanggung jawab webhook pada checkpoint ini.
+Setelah status transaksi terverifikasi dan invoice diperbarui, webhook juga memanggil `processLatePromotionPaymentAction()` untuk menyiapkan tindakan Cancel/Refund jika pembayaran terkonfirmasi setelah tanggal mulai promosi. Penjadwalan/aktivasi record promosi dan pemrosesan chargeback tetap menjadi pekerjaan checkpoint berikutnya.
 
 #### 5.6.9 Batas pekerjaan Sprint 4 yang tersisa
 
 Pekerjaan berikutnya:
 
 - Integrasi checkout pada frontend.
-- Penerapan dan pengujian migration 013 pada Supabase.
+- Penerapan dan pengujian migration 013, 014, dan 015 pada Supabase sesuai urutan dependency dan status migration aktual.
 - Konfigurasi URL webhook publik untuk Midtrans Sandbox.
 - Pengujian transaksi Sandbox end-to-end.
-- Rekonsiliasi dan pemulihan transaksi secara terjadwal.
-- Scheduler otomatis invoice kedaluwarsa.
+- Aktivasi workflow rekonsiliasi terjadwal melalui repository variable `APP_BASE_URL` dan secret `INTERNAL_PAYMENT_RECONCILIATION_SECRET`.
+- Penanganan manual invoice yang tidak dapat diverifikasi karena transaction ID belum tersedia.
 - Aktivasi dan penjadwalan promosi setelah pembayaran berhasil.
 - Pembatalan promosi untuk pembayaran yang terlambat.
 - Integrasi refund dan penanganan refund manual.
@@ -1521,8 +1537,11 @@ File pengujian pembayaran:
 - `tests/midtrans-webhook.service.test.mjs`
 - `tests/midtrans-webhook-route.test.mjs`
 - `tests/midtrans-webhook.migration.test.mjs`
+- `tests/payment-expiry.migration.test.mjs`
+- `tests/payment-reconciliation-worker.test.mjs`
+- `tests/payment-reconciliation-route-handler.test.mjs`
 
-Hasil pemeriksaan terakhir pada 15 Desember 2026:
+Hasil pemeriksaan terakhir pada 15 Desember 2026 (sebelum Checkpoint 4) tidak mencakup test baru pada daftar di atas:
 
 | Komponen | Hasil |
 |---|---:|
@@ -1532,7 +1551,7 @@ Hasil pemeriksaan terakhir pada 15 Desember 2026:
 | Production build | Passed |
 | Git diff check | Passed |
 | Midtrans Sandbox end-to-end | Belum diuji |
-| Migration 013 pada Supabase | Belum diterapkan |
+| Migration 013–015 pada Supabase | Status penerapan harus diverifikasi pada project Supabase; migration 015 bergantung pada schema payment dari migration sebelumnya |
 
 ---
 
@@ -1547,10 +1566,10 @@ Hasil pemeriksaan terakhir pada 15 Desember 2026:
 7. Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi producer otomatis belum tersedia.
 8. Trigger notifikasi memakai trusted database trigger dengan akses terbatas. Jangan mengekspos service-role key atau memperlonggar RLS untuk frontend.
 9. Koreksi otomatis saat ini hanya mendukung field profil restoran `name`, `description`, `address`, dan `image_url`/`imageUrl`. Field lain harus diproses secara manual.
-10. Database sudah memiliki fondasi invoice dan deadline pembayaran tujuh hari, tetapi automatic expiry scheduler belum tersedia.
-11. Midtrans merupakan provider yang sudah dipilih untuk arah implementasi berikutnya. Merchant onboarding, Sandbox transaction, webhook, dan refund masih menjadi pekerjaan lanjutan.
+10. Kode invoice reconciliation, expiry worker, internal endpoint, dan GitHub Actions scheduler telah disiapkan melalui Checkpoint 4. Migration 015 serta konfigurasi scheduler harus diterapkan sebelum aktif di Supabase/production.
+11. Midtrans merupakan provider yang sudah dipilih. Merchant onboarding, transaksi Sandbox end-to-end, dan verifikasi penerapan migration tetap menjadi pekerjaan lanjutan.
 12. Kemampuan refund harus dikonfirmasi kembali berdasarkan payment channel yang diaktifkan pada merchant account Midtrans.
-13. Detail callback/webhook, verifikasi, expiry invoice, serta kemampuan refund per channel Midtrans tetap menjadi scope Sprint 4.
+13. Detail callback/webhook, verifikasi, expiry invoice, serta kemampuan refund per channel Midtrans tetap menjadi scope Sprint 4. Pembayaran setelah `due_at` tetapi sebelum tanggal mulai promosi masih memerlukan keputusan kebijakan refund/manual review yang eksplisit.
 
 ---
 
