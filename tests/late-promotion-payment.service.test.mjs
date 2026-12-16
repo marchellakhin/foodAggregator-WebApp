@@ -71,6 +71,15 @@ function createHarness({
   recoveryClaimResult = DEFAULT_RECOVERY_CLAIM,
   rpcErrors = {},
   completionResult = null,
+  paymentNotificationResult = {
+    processed: true,
+    duplicate: false,
+    stale: false,
+    invoiceId: DEFAULT_PREPARED.invoiceId,
+    submissionId: DEFAULT_PREPARED.submissionId,
+    paymentStatus: "cancelled",
+    providerTransactionStatus: "cancel",
+  },
 } = {}) {
   const calls = [];
   const serviceClient = {
@@ -88,6 +97,9 @@ function createHarness({
       }
       if (functionName === "claim_late_promotion_payment_recovery") {
         return { data: recoveryClaimResult, error: null };
+      }
+      if (functionName === "process_midtrans_payment_notification") {
+        return { data: paymentNotificationResult, error: null };
       }
       if (functionName === "complete_late_promotion_payment_action") {
         return {
@@ -652,6 +664,117 @@ test("recovery cancel setelah berubah menjadi settlement memerlukan penanganan m
   assert.equal(
     harness.calls.at(-1).arguments_.p_failure_reason,
     "CANCEL_NO_LONGER_ELIGIBLE_AFTER_SETTLEMENT"
+  );
+  assert.equal(
+    harness.calls.at(-1).arguments_.p_lease_token,
+    cancelRecovery.leaseToken
+  );
+});
+
+test("recovery cancel yang sudah dikonfirmasi Midtrans menyinkronkan invoice dan menyelesaikan action", async () => {
+  const cancelPrepared = {
+    ...DEFAULT_PREPARED,
+    action: "cancel",
+    actionStatus: "unknown",
+    paymentType: "credit_card",
+    refundKey: null,
+    actionReference: "BNB-LATE-CANCEL-123",
+  };
+  const cancelRecovery = {
+    ...DEFAULT_RECOVERY_CLAIM,
+    action: "cancel",
+    refundKey: null,
+    actionReference: "BNB-LATE-CANCEL-123",
+  };
+  const harness = createHarness({
+    prepared: cancelPrepared,
+    recoveryClaimResult: cancelRecovery,
+  });
+  const result = await processLatePromotionPaymentAction(
+    defaultInput({
+      paymentType: "credit_card",
+      verifiedStatus: {
+        ...DEFAULT_SNAPSHOT,
+        paymentType: "credit_card",
+        transactionStatus: "cancel",
+        grossAmount: "125000.00",
+        currency: "IDR",
+        paidAt: null,
+        providerEventAt: "2026-12-15T09:05:00.000Z",
+      },
+    }),
+    defaultOptions(harness, {
+      cancelTransactionImpl: async () => {
+        assert.fail("Cancel API must not run after Get Status confirms cancellation");
+      },
+    })
+  );
+
+  assert.equal(result.action, "cancel");
+  assert.equal(result.actionStatus, "succeeded");
+  assert.equal(result.cancelConfirmed, true);
+  assert.deepEqual(
+    harness.calls.map((call) => call.functionName),
+    [
+      "prepare_late_promotion_payment_action",
+      "claim_late_promotion_payment_recovery",
+      "process_midtrans_payment_notification",
+      "complete_late_promotion_payment_action",
+    ]
+  );
+  assert.equal(harness.calls[2].arguments_.p_transaction_status, "cancel");
+  assert.equal(harness.calls[2].arguments_.p_gross_amount, "125000.00");
+  assert.equal(harness.calls[3].arguments_.p_action_status, "succeeded");
+  assert.equal(harness.calls[3].arguments_.p_lease_token, null);
+});
+
+test("recovery cancel status yang gagal disinkronkan masuk manual review", async () => {
+  const cancelPrepared = {
+    ...DEFAULT_PREPARED,
+    action: "cancel",
+    actionStatus: "unknown",
+    paymentType: "credit_card",
+    refundKey: null,
+    actionReference: "BNB-LATE-CANCEL-123",
+  };
+  const cancelRecovery = {
+    ...DEFAULT_RECOVERY_CLAIM,
+    action: "cancel",
+    refundKey: null,
+    actionReference: "BNB-LATE-CANCEL-123",
+  };
+  const harness = createHarness({
+    prepared: cancelPrepared,
+    recoveryClaimResult: cancelRecovery,
+    paymentNotificationResult: {
+      paymentStatus: "paid",
+      providerTransactionStatus: "capture",
+    },
+  });
+  const result = await processLatePromotionPaymentAction(
+    defaultInput({
+      paymentType: "credit_card",
+      verifiedStatus: {
+        ...DEFAULT_SNAPSHOT,
+        paymentType: "credit_card",
+        transactionStatus: "cancel",
+        grossAmount: "125000.00",
+        currency: "IDR",
+        paidAt: null,
+        providerEventAt: null,
+      },
+    }),
+    defaultOptions(harness)
+  );
+
+  assert.equal(result.actionStatus, "manual_required");
+  assert.equal(
+    harness.calls.at(-1).arguments_.p_failure_reason,
+    "MIDTRANS_CANCEL_STATUS_COULD_NOT_BE_SYNCHRONIZED"
+  );
+  assert.equal(
+    harness.calls.at(-1).arguments_.p_lease_token,
+    cancelRecovery.leaseToken
   );
 });
 
