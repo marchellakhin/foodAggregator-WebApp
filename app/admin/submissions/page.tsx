@@ -1,5 +1,2 @@
-import AdminPlaceholder from "@/features/admin-dashboard/components/admin-placeholder";
-
-export default function SubmissionsPage() {
-  return <AdminPlaceholder title="Pengajuan" description="Peninjauan pengajuan UMKM." />;
-}
+import LocalWorkspace from "@/features/local-ui/local-workspace";
+export default function SubmissionsPage() { return <LocalWorkspace area="admin-submissions" />; }
