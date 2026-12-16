@@ -564,8 +564,8 @@ Konfigurasi event yang didefinisikan pada backend:
 | `submission.created` | Admin | In-app dan email | Implemented - database trigger |
 | `submission.resubmitted` | Admin | In-app dan email | Implemented - database trigger setelah migration `012` |
 | `submission.status_changed` | Pemohon | In-app | Implemented - database trigger |
-| `promotion.status_changed` | Pemohon | In-app | Event contract tersedia, producer belum diimplementasikan |
-| `catalog.price_update_stale` | Admin | Dashboard dan in-app | Event contract tersedia, producer belum diimplementasikan |
+| `promotion.status_changed` | Pemohon | In-app | Producer lifecycle terjadwal melalui migration `018` |
+| `catalog.price_update_stale` | Admin | In-app dan indikator dashboard | Consumer P3 tersedia; producer event tetap milik P2 |
 
 Catatan implementasi:
 
@@ -580,8 +580,9 @@ Catatan implementasi:
 - Event `submission.status_changed` hanya menghasilkan notifikasi in-app kepada applicant.
 - Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Trigger `submission.resubmitted` yang baru dipasang pada update status/revision yang valid (dari `revision_requested` atau `rejected` menjadi `pending_approval` dengan revision number bertambah satu), lalu membuat notifikasi in-app dan email outbox untuk Admin.
 - Pembatalan pengajuan dan perubahan status operasional di luar Admin review juga tidak menghasilkan event `submission.status_changed`.
-- Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi belum memiliki producer otomatis dalam implementasi saat ini.
-- Kanal `dashboard` pada `catalog.price_update_stale` merupakan konfigurasi event; tabel `notification_deliveries` saat ini hanya mendukung kanal `in_app` dan `email`.
+- Event `promotion.status_changed` diproduksi oleh RPC scheduler P3 untuk status `active` dan `completed`, dengan `event_key` deterministik agar polling tidak membuat notifikasi ganda.
+- Event `catalog.price_update_stale` diterima dari P2 melalui internal endpoint dan dicatat sebagai alert aktif serta notifikasi in-app Admin. Event pemulihan `catalog.price_update_recovered` menutup alert dan memperbarui metadata notifikasi terkait.
+- Tabel `notification_deliveries` hanya menggunakan kanal `in_app` untuk stale-price. Dashboard membaca daftar alert aktif dari endpoint Admin; tidak ada channel delivery database bernama `dashboard`.
 
 ### 3.4 Error notifications
 
@@ -1710,3 +1711,47 @@ Error response:
 | 400 | `INVALID_PROMOTION_FEED_LIMIT` | Parameter `limit` bukan integer 1–50 |
 | 503 | `PROMOTION_FEED_QUERY_FAILED` | Database gagal mengambil feed |
 | 500 | `INTERNAL_ERROR` | Kesalahan server yang tidak terduga |
+
+
+### 5.6 Promotion lifecycle notification worker
+
+`POST /api/internal/notifications/promotion-lifecycle/dispatch`
+
+Endpoint internal menggunakan header `Authorization: Bearer <INTERNAL_NOTIFICATION_DISPATCH_SECRET>`. Worker memanggil RPC `dispatch_due_promotion_status_notifications(p_batch_size)` untuk menghasilkan notifikasi in-app kepada applicant ketika promosi mencapai waktu mulai (`active`) atau waktu akhir (`completed`). RPC hanya memproses promosi dengan invoice paid tepat waktu, tanpa refund/late-payment action, dan restoran aktif. `notifications.event_key` membuat proses polling idempotent.
+
+Workflow `.github/workflows/dispatch-promotion-lifecycle-notifications.yml` memanggil endpoint setiap lima menit UTC dan mendukung `workflow_dispatch`. Workflow memakai Repository Variable `APP_BASE_URL` dan Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET` yang sama dengan email dispatch. Jadwal dapat tertunda dan bukan SLA.
+
+### 5.7 P2 catalog price alert event contract
+
+P2 mengirim event ke `POST /api/internal/notifications/catalog-price-alert` dengan header `Authorization: Bearer <INTERNAL_CATALOG_ALERT_EVENT_SECRET>`. P3 tidak menjalankan scheduler harga dan tidak mengubah tabel katalog P2.
+
+Payload stale (setelah umur data lebih dari 24 jam):
+
+```json
+{
+  "event": "catalog.price_update_stale",
+  "alertId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "platformId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "platformName": "GoFood",
+  "staleSince": "2026-12-15T00:00:00.000Z"
+}
+```
+
+Payload recovery setelah update harga berhasil harus memakai `alertId` dan `staleSince` yang sama untuk episode alert tersebut serta menambahkan `successfulUpdateAt`:
+
+```json
+{
+  "event": "catalog.price_update_recovered",
+  "alertId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "platformId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "platformName": "GoFood",
+  "staleSince": "2026-12-15T00:00:00.000Z",
+  "successfulUpdateAt": "2026-12-16T01:00:00.000Z"
+}
+```
+
+`alertId` wajib stabil selama satu episode stale dan tidak boleh diganti pada retry. P2 menghasilkan ID baru hanya untuk episode stale berikutnya setelah episode sebelumnya pulih. P3 mengembalikan HTTP `202` setelah event diproses, `401` untuk secret salah, `409` untuk alert aktif lain pada platform yang sama, dan `400` untuk payload tidak valid.
+
+Admin membaca alert yang masih aktif melalui `GET /api/admin/operational/catalog-price-alerts?limit=50`. Endpoint hanya untuk role Admin dan mengembalikan alert dengan status `stale`; recovery mengubah status record menjadi `resolved` dan metadata notifikasi lama, tanpa menandai notifikasi sebagai sudah dibaca.
+
+Konfigurasi deployment tambahan: `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada P3 dan nilai secret yang sama pada producer P2.

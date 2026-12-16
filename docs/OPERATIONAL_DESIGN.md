@@ -24,7 +24,7 @@ P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi
 
 ## 2. Implementasi database
 
-Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `017_operational_stats_refund_review.sql`. Migration 017 merupakan pekerjaan Checkpoint 6 dan masih perlu diterapkan serta diverifikasi pada Supabase target.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `018_notification_lifecycle_and_catalog_price_alerts.sql`. Migration 017 merupakan pekerjaan Checkpoint 6 dan masih perlu diterapkan serta diverifikasi pada Supabase target.
 
 Migration operasional P3 utama:
 
@@ -40,6 +40,7 @@ Migration operasional P3 utama:
 - `015_payment_invoice_expiry.sql` — rekonsiliasi invoice lewat deadline, expiry targeted, dan sinkronisasi status submission.
 - `016_paid_promotion_schedule_and_feed.sql` — pembuatan jadwal dari snapshot setelah pembayaran terverifikasi dan RPC publik untuk Explore promotion feed.
 - `017_operational_stats_refund_review.sql` — RPC statistik operasional P3 dan antrean baca-saja untuk refund yang gagal atau membutuhkan penanganan manual.
+- `018_notification_lifecycle_and_catalog_price_alerts.sql` — dispatch notifikasi promosi active/completed yang idempotent dan proyeksi event stale/recovered dari P2.
 
 Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
@@ -48,7 +49,7 @@ Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migr
 Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaksi penuh:
 
 - Fondasi checkout Midtrans Snap, webhook, verifikasi/reconciliation, invoice expiry, dan Cancel/Refund late payment tersedia pada implementasi Sprint 4. Pengujian transaksi Sandbox end-to-end tetap perlu dilakukan.
-- Jadwal promosi dibuat dari pembayaran terverifikasi; status scheduled/active/completed dihitung dari record dan waktu, sedangkan worker notifikasi lifecycle tetap perlu diselesaikan pada Checkpoint 7.
+- Jadwal promosi dibuat dari pembayaran terverifikasi; status scheduled/active/completed dihitung dari record dan waktu, dan worker notifikasi lifecycle tersedia pada Checkpoint 7; aktivasi jadwal memerlukan workflow GitHub Actions pada default branch.
 - Checkpoint 6 menyediakan endpoint statistik operasional P3 dan antrean refund review Admin yang hanya membaca kasus gagal/manual; endpoint review tidak menjalankan refund atau mengubah status provider.
 - Pengiriman email otomatis membutuhkan konfigurasi GitHub Actions repository variable/secret, URL deployment HTTPS, serta kredensial dan sender Resend yang valid.
 - Domain pengirim Resend harus diverifikasi untuk mengirim ke seluruh alamat Admin sesuai kebijakan Resend.
@@ -68,7 +69,8 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 1. Terapkan migration `001`–`017` pada project Supabase target sesuai status implementasi; pastikan migration history local/remote sinkron. Migration 017 belum boleh ditandai applied sebelum SQL dijalankan dan object-nya diverifikasi.
 2. Jalankan `npm ci` lalu `npm test`.
 3. Jalankan `npm run lint` dan `npm run build`.
-4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email.
-5. Verifikasi event, `notification_deliveries`, email provider, dan response katalog pada Supabase/deployment yang benar-benar digunakan.
+4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email dan promotion lifecycle.
+5. Konfigurasikan `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada deployment P3 dan samakan dengan secret yang digunakan producer P2.
+6. Verifikasi event, `notification_deliveries`, email provider, catalog-price alert projection, dan response endpoint pada Supabase/deployment yang benar-benar digunakan.
 
 Status test dari suatu environment harus dicatat bersama tanggal dan konteks environment; jangan menyalin angka test lama sebagai hasil verifikasi terbaru.

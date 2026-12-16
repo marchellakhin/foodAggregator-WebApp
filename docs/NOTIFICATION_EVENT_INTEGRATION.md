@@ -11,6 +11,8 @@ Last updated: 15 December 2026
 | `submission.created` | `AFTER INSERT` pada `public.umkm_submissions` | Semua user dengan role `admin` | In-app dan email |
 | `submission.resubmitted` | `AFTER UPDATE` pada `public.umkm_submissions` untuk transisi resubmit yang valid | Semua user dengan role `admin` | In-app dan email |
 | `submission.status_changed` | `AFTER INSERT` pada `public.submission_reviews` | `applicant_id` dari submission | In-app |
+| `promotion.status_changed` | RPC lifecycle worker untuk waktu mulai/akhir promosi | `applicant_id` dari submission | In-app |
+| `catalog.price_update_stale` | Internal event dari P2 setelah >24 jam | Semua Admin | In-app + active-alert projection |
 
 Ketiga RPC pembuatan pengajuan (`claim`, `correction`, dan `promotion`) memasukkan row ke `umkm_submissions`. Satu trigger pada parent table tersebut menangani ketiganya.
 
@@ -33,7 +35,7 @@ Peristiwa berikut tidak menghasilkan notifikasi review:
 
 Status `expired` yang diperbarui melalui proses operasional tidak menghasilkan notifikasi review karena trigger hanya dipasang pada `submission_reviews`. Trigger resubmit terpisah hanya berjalan ketika status berubah dari `revision_requested`/`rejected` menjadi `pending_approval` dan revision number bertambah satu.
 
-Automatic expiry scheduler untuk menandai invoice dan submission yang melewati batas pembayaran sebagai `expired` belum diimplementasikan dalam repository saat ini.
+Invoice expiry dan payment reconciliation tersedia melalui worker Checkpoint 4 (`/api/internal/payments/reconcile`) dan workflow `.github/workflows/reconcile-promotion-payments.yml`; pengujian Midtrans Sandbox end-to-end tetap memerlukan transaksi sandbox.
 
 ## 3. Notification Payload
 
@@ -869,8 +871,10 @@ Pengujian ini membuktikan alur end-to-end dari Supabase outbox hingga email dite
 | Hidden review note (`visible_to_applicant = FALSE`) | Not yet functionally tested |
 | Event idempotency under concurrent database requests | Not yet functionally tested against PostgreSQL |
 | Resubmission trigger, cancellation, and expiry without review notification | Migration 012 menambahkan trigger resubmit; functional test PostgreSQL/Supabase untuk event ini masih perlu dilakukan |
-| Automatic payment expiry scheduler | Not implemented |
+| Automatic payment expiry scheduler | Implemented in Checkpoint 4; deployment scheduler and Midtrans Sandbox end-to-end must be verified |
 | In-app notification UI | Depends on frontend integration |
+| Promotion active/completed notification worker | Implemented in Checkpoint 7; workflow activation on default branch must be verified |
+| P2 catalog stale/recovered event producer | Owned by P2; P3 consumer endpoint and alert projection implemented in Checkpoint 7 |
 | Automated email scheduler | Workflow tersedia; perlu Repository Variable `APP_BASE_URL`, Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, aktivasi pada default branch, dan konfigurasi deployment. Jadwal dapat tertunda dan bukan SLA. |
 | Production sender domain | Not configured; using Resend testing sender |
 
@@ -884,4 +888,32 @@ Pengujian end-to-end di Development berhasil memproses satu email `submission.cr
 
 Email worker dapat dijalankan manual melalui internal dispatch endpoint dan otomatis melalui GitHub Actions setelah repository variable/secret dan deployment dikonfigurasi. Workflow scheduler di repository tidak berarti pengiriman sudah aktif sampai pengaturan tersebut dibuat.
 
-Pekerjaan lanjutan yang belum diselesaikan adalah implementasi automatic payment expiry scheduler, verifikasi domain pengirim untuk pengiriman ke seluruh Admin, serta pengujian skenario event dan konkurensi database terhadap Supabase/PostgreSQL aktual.
+Pekerjaan lanjutan yang belum diselesaikan adalah aktivasi workflow scheduler pada default branch, integrasi producer stale/recovered dari P2, verifikasi domain pengirim untuk seluruh Admin, serta pengujian skenario lifecycle/event dan konkurensi terhadap Supabase/PostgreSQL aktual.
+
+## 16. Sprint 4 — Promotion Lifecycle and Catalog Price Alerts
+
+### 16.1 Promotion lifecycle notifications
+
+Migration `018_notification_lifecycle_and_catalog_price_alerts.sql` menambahkan RPC `dispatch_due_promotion_status_notifications(p_batch_size)`. Worker memeriksa promosi yang sudah mencapai `starts_at` atau `ends_at`, lalu membuat `promotion.status_changed` untuk applicant dengan status turunan `active` atau `completed`.
+
+Eligibility mengikuti aturan feed: invoice harus berstatus `paid`, memiliki `paid_at` tidak melewati `due_at` maupun `starts_at`, `refund_status = not_requested`, `late_payment_action_status = not_required`, submission tidak dibatalkan/kedaluwarsa, dan restoran aktif. Event key memuat promotion ID, status lifecycle, dan applicant ID sehingga retry dan worker paralel tidak menggandakan notifikasi.
+
+Endpoint internal: `POST /api/internal/notifications/promotion-lifecycle/dispatch`. Endpoint memakai `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, service-role client, dan RPC migration 018. Workflow `.github/workflows/dispatch-promotion-lifecycle-notifications.yml` memanggil endpoint setiap lima menit UTC. Notification delivery untuk lifecycle promosi hanya `in_app`; email worker yang ada tetap dibatasi pada `submission.created` dan `submission.resubmitted`.
+
+### 16.2 P2 -> P3 catalog price alert contract
+
+P2 tetap memiliki tanggung jawab mendeteksi data harga yang tidak berhasil diperbarui selama lebih dari 24 jam dan mengirim event. P3 menerima event melalui `POST /api/internal/notifications/catalog-price-alert` dengan `INTERNAL_CATALOG_ALERT_EVENT_SECRET`. Endpoint ini tidak melakukan query atau mutasi langsung ke tabel katalog P2.
+
+Event stale memakai `event = catalog.price_update_stale` beserta `alertId` UUID stabil, `platformId`, `platformName`, dan `staleSince`. Retry untuk episode yang sama harus memakai `alertId` yang sama. Saat pembaruan berhasil, P2 mengirim `event = catalog.price_update_recovered` dengan `alertId` dan `staleSince` yang sama serta `successfulUpdateAt`.
+
+P3 menyimpan proyeksi status episode pada `public.catalog_price_alerts`, membuat satu notifikasi in-app per Admin untuk episode stale, dan mengubah status menjadi `resolved` saat event recovery diterima. Event recovery memperbarui `data.alertStatus`, tetapi tidak mengubah `notifications.is_read`; status alert dan status baca notifikasi adalah dua konsep berbeda.
+
+Admin dapat membaca daftar alert aktif melalui `GET /api/admin/operational/catalog-price-alerts?limit=50`. Akses memerlukan session role Admin. Tabel alert hanya dapat dibaca/ditulis melalui service-role backend.
+
+### 16.3 Channel and delivery behavior
+
+`notification_deliveries` hanya mendukung `in_app` dan `email`. Karena alert dashboard diambil dari endpoint daftar alert, `dashboard` bukan channel delivery terpisah. Stale-price notifications menggunakan delivery `in_app`; tidak ada email untuk event harga atau lifecycle promosi.
+
+### 16.4 Remaining integration responsibility
+
+P3 menyediakan consumer dan kontrak endpoint. Producer event stale dan recovered tetap harus diintegrasikan oleh P2 ke scheduler/update harga. Pengujian route P3 dengan fixture tidak membuktikan producer P2 telah memanggil endpoint pada deployment. Pengujian integrasi lintas P2/P3 diperlukan setelah producer P2 tersedia dan secret disamakan.
