@@ -343,6 +343,166 @@ test("appendOfferPrice and appendOfferAvailability append history rows", async (
   assert.equal(history.pagination.total, 1);
 });
 
+test("successful manual availability append refreshes sync state and closes an alert", async () => {
+  const now = new Date();
+  const old = new Date(now.getTime() - 30 * 60 * 60 * 1000).toISOString();
+  const supabaseClient = createFakeSupabase({
+    tables: {
+      platform_offers: [
+        { id: offerId, product_id: productId, platform_id: 1, is_active: true },
+      ],
+      platform_offer_availability: [],
+      catalog_offer_sync_state: [
+        {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccc01",
+          offer_id: offerId,
+          platform_id: 1,
+          last_attempt_at: old,
+          last_success_at: old,
+          last_price_updated_at: now.toISOString(),
+          last_availability_updated_at: old,
+          consecutive_failures: 0,
+          last_error: null,
+        },
+      ],
+      catalog_stale_alerts: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
+          offer_id: offerId,
+          platform_id: 1,
+          event_key: "catalog.price_update_stale:test",
+          stale_basis: "availability",
+          last_price_updated_at: now.toISOString(),
+          last_availability_updated_at: old,
+          hours_stale: 30,
+          severity: "warning",
+          opened_at: old,
+          closed_at: null,
+          closed_reason: null,
+        },
+      ],
+    },
+  });
+
+  await appendOfferAvailability({
+    supabaseClient,
+    offerId,
+    body: { status: "available", sourceType: "manual" },
+  });
+
+  assert.equal(
+    supabaseClient.records.catalog_offer_sync_state[0].consecutive_failures,
+    0
+  );
+  assert.ok(supabaseClient.records.catalog_stale_alerts[0].closed_at);
+  assert.equal(
+    supabaseClient.records.catalog_stale_alerts[0].closed_reason,
+    "fresh_after_manual_update"
+  );
+});
+
+test("a failed manual sync side effect is reported without duplicating history", async () => {
+  const supabaseClient = createFakeSupabase({
+    tables: {
+      platform_offers: [
+        { id: offerId, product_id: productId, platform_id: 1, is_active: true },
+      ],
+      platform_offer_availability: [],
+    },
+    onInsert(table) {
+      if (table === "catalog_offer_sync_state") {
+        return { code: "XX000", message: "sync state write failed" };
+      }
+
+      return null;
+    },
+  });
+
+  const result = await appendOfferAvailability({
+    supabaseClient,
+    offerId,
+    body: { status: "available", sourceType: "manual" },
+  });
+
+  assert.equal(result.status, "available");
+  assert.equal(result.syncSideEffect.applied, false);
+  assert.equal(result.syncSideEffect.reason, "side_effect_failed");
+  assert.equal(typeof result.syncSideEffect.error, "string");
+  assert.ok(result.syncSideEffect.error.length > 0);
+  assert.equal(supabaseClient.records.platform_offer_availability.length, 1);
+});
+
+test("an unavailable schema reports a skipped side effect instead of success", async () => {
+  const supabaseClient = createFakeSupabase({
+    tables: {
+      platform_offers: [
+        { id: offerId, product_id: productId, platform_id: 1, is_active: true },
+      ],
+      platform_offer_prices: [],
+    },
+    onInsert(table) {
+      if (table === "catalog_offer_sync_state") {
+        return { code: "42P01", message: "relation does not exist" };
+      }
+
+      return null;
+    },
+  });
+
+  const result = await appendOfferPrice({
+    supabaseClient,
+    offerId,
+    body: { price: 25000, sourceType: "manual" },
+  });
+
+  assert.equal(result.price, 25000);
+  assert.equal(result.syncSideEffect.applied, false);
+  assert.equal(result.syncSideEffect.reason, "schema_outdated");
+  assert.equal(supabaseClient.records.platform_offer_prices.length, 1);
+});
+
+test("manual endpoints only accept known source types", async () => {
+  const supabaseClient = createFakeSupabase({
+    tables: {
+      platform_offers: [
+        { id: offerId, product_id: productId, platform_id: 1, is_active: true },
+      ],
+      platform_offer_prices: [],
+      platform_offer_availability: [],
+    },
+  });
+
+  const demo = await appendOfferPrice({
+    supabaseClient,
+    offerId,
+    body: { price: 21000, sourceType: "DEMO" },
+  });
+  assert.equal(demo.sourceType, "demo");
+
+  await assert.rejects(
+    () =>
+      appendOfferPrice({
+        supabaseClient,
+        offerId,
+        body: { price: 22000, sourceType: "provider" },
+      }),
+    (error) => error.code === "INVALID_INPUT"
+  );
+
+  await assert.rejects(
+    () =>
+      appendOfferAvailability({
+        supabaseClient,
+        offerId,
+        body: { status: "available", sourceType: "gofood" },
+      }),
+    (error) => error.code === "INVALID_INPUT"
+  );
+
+  assert.equal(supabaseClient.records.platform_offer_prices.length, 1);
+  assert.equal(supabaseClient.records.platform_offer_availability.length, 0);
+});
+
 test("appendOfferAvailability rejects an unknown status", async () => {
   const supabaseClient = createFakeSupabase({
     tables: {

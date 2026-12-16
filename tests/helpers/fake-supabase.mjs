@@ -31,7 +31,7 @@ function compareValues(left, right) {
   return String(left).localeCompare(String(right));
 }
 
-export function createFakeSupabase({ tables = {}, rpc } = {}) {
+export function createFakeSupabase({ tables = {}, rpc, onInsert } = {}) {
   const data = {};
   const calls = [];
 
@@ -118,6 +118,16 @@ export function createFakeSupabase({ tables = {}, rpc } = {}) {
         const values = Array.isArray(mutation.values)
           ? mutation.values
           : [mutation.values];
+        const tableRows = rowsFor(table);
+
+        if (typeof onInsert === "function") {
+          const error = onInsert(table, values, tableRows);
+
+          if (error) {
+            return { data: null, error, count: 0 };
+          }
+        }
+
         const now = new Date().toISOString();
         const inserted = values.map((value) => {
           const row = {
@@ -127,7 +137,7 @@ export function createFakeSupabase({ tables = {}, rpc } = {}) {
             ...value,
           };
 
-          rowsFor(table).push(row);
+          tableRows.push(row);
           return cloneRow(row);
         });
 
@@ -244,6 +254,11 @@ export function createFakeSupabase({ tables = {}, rpc } = {}) {
 
       async single() {
         const result = execute();
+
+        if (result.error) {
+          return { ...result, data: null };
+        }
+
         const row = Array.isArray(result.data)
           ? result.data[0] ?? null
           : result.data;
