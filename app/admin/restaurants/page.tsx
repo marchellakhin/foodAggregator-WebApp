@@ -1,5 +1,2 @@
-import AdminPlaceholder from "@/features/admin-dashboard/components/admin-placeholder";
-
-export default function RestaurantsPage() {
-  return <AdminPlaceholder title="Restoran" description="Pengelolaan data restoran." />;
-}
+import CatalogManager from "@/features/admin-catalog/components/catalog-manager";
+export default function RestaurantsPage(){return <CatalogManager kind="restaurants"/>;}

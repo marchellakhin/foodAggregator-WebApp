@@ -1,5 +1,5 @@
-import AdminPlaceholder from "@/features/admin-dashboard/components/admin-placeholder";
+import CatalogManager from "@/features/admin-catalog/components/catalog-manager";
 
 export default function MenusPage() {
-  return <AdminPlaceholder title="Menu" description="Pengelolaan menu dan informasi harga." />;
+  return <CatalogManager kind="menus" />;
 }
