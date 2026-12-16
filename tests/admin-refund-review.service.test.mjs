@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 
 import {
   listAdminRefundReviews,
+  retryAdminRefundReview,
   AdminRefundReviewServiceError,
 } from "../lib/server/payment/admin-refund-review.service.js";
+import {
+  LatePromotionPaymentServiceError,
+} from "../lib/server/payment/late-promotion-payment.service.js";
 
 const sampleRow = {
   invoiceId: "11111111-1111-4111-8111-111111111111",
@@ -58,12 +62,31 @@ test("mengambil daftar refund review dan memetakan data aman ke camelCase", asyn
   assert.equal(result.items[0].invoiceId, sampleRow.invoiceId);
   assert.equal(result.items[0].actionStatus, "failed");
   assert.equal(result.items[0].amount, 150000);
+  assert.equal(result.items[0].canRetry, true);
   assert.deepEqual(result.pagination, {
     page: 1,
     pageSize: 20,
     total: 1,
     totalPages: 1,
   });
+});
+
+test("canRetry hanya true untuk refund Midtrans yang sudah dibayar dan failed", async () => {
+  for (const overrides of [
+    { provider: "other" },
+    { paymentStatus: "pending" },
+    { action: "manual_refund" },
+    { refundStatus: "pending" },
+  ]) {
+    const client = createClient({
+      items: [{ ...sampleRow, ...overrides }],
+      count: 1,
+      limit: 20,
+      offset: 0,
+    });
+    const result = await listAdminRefundReviews(client);
+    assert.equal(result.items[0].canRetry, false, JSON.stringify(overrides));
+  }
 });
 
 test("mendukung pagination dan page terakhir yang kosong", async () => {
@@ -131,5 +154,55 @@ test("menolak payload yang menyertakan metadata pagination tidak konsisten", asy
     listAdminRefundReviews(client),
     (error) => error instanceof AdminRefundReviewServiceError
       && error.code === "INVALID_REFUND_REVIEW_RESPONSE"
+  );
+});
+
+
+test("meneruskan permintaan retry Admin ke payment service dengan actor yang terverifikasi", async () => {
+  const client = createClient(null);
+  let received;
+  const result = await retryAdminRefundReview(
+    client,
+    {
+      invoiceId: "11111111-1111-4111-8111-111111111111",
+      adminUserId: "22222222-2222-4222-8222-222222222222",
+    },
+    {
+      retryLatePromotionRefundForAdminImpl: async (identity, options) => {
+        received = { identity, options };
+        return { action: "refund", actionStatus: "submitted" };
+      },
+    }
+  );
+
+  assert.deepEqual(received.identity, {
+    invoiceId: "11111111-1111-4111-8111-111111111111",
+    adminUserId: "22222222-2222-4222-8222-222222222222",
+  });
+  assert.equal(received.options.serviceClient, client);
+  assert.deepEqual(result, { action: "refund", actionStatus: "submitted" });
+});
+
+test("memetakan service payment retry error menjadi error refund review", async () => {
+  const client = createClient(null);
+  await assert.rejects(
+    retryAdminRefundReview(
+      client,
+      {
+        invoiceId: "11111111-1111-4111-8111-111111111111",
+        adminUserId: "22222222-2222-4222-8222-222222222222",
+      },
+      {
+        retryLatePromotionRefundForAdminImpl: async () => {
+          throw new LatePromotionPaymentServiceError("retry not eligible", {
+            code: "REFUND_RETRY_NOT_ELIGIBLE",
+            status: 409,
+          });
+        },
+      }
+    ),
+    (error) => error instanceof AdminRefundReviewServiceError
+      && error.code === "REFUND_RETRY_NOT_ELIGIBLE"
+      && error.status === 409
   );
 });

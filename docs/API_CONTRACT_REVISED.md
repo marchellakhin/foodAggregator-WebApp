@@ -1,8 +1,8 @@
 # Bite N Byte — P3 API Contract
 
-**Status:** Implemented endpoints + planned endpoints for coordination  
-**Owner:** Programmer 3 — UMKM & Business Operations  
-**Last updated:** 15 December 2026
+**Status:** Implemented endpoints + planned endpoints for coordination
+**Owner:** Programmer 3 — UMKM & Business Operations
+**Last updated:** 16 December 2026
 
 Dokumen ini memisahkan endpoint yang sudah tersedia di backend P3 dari endpoint yang masih direncanakan untuk sprint berikutnya. P1 dapat mengintegrasikan endpoint berstatus **Implemented**. Endpoint berstatus **Planned** belum boleh dianggap tersedia sampai implementasi dan pengujian selesai.
 
@@ -1252,7 +1252,7 @@ Tanpa konfigurasi provider dan secret yang valid, endpoint mengembalikan error d
 
 ### 5.6 Invoice, payment, refund, dan statistik — Sprint 4
 
-Implementasi backend pembayaran promosi menggunakan Midtrans Snap mencakup penerbitan invoice, webhook, verifikasi signature, pemeriksaan status transaksi melalui Get Status API, rekonsiliasi dan expiry terjadwal, penanganan late payment, serta pembuatan jadwal promosi setelah pembayaran terverifikasi. P3 juga menyediakan statistik operasional dan antrean baca-saja untuk refund yang gagal atau membutuhkan penanganan manual. Integrasi checkout frontend dan pengujian transaksi Midtrans Sandbox end-to-end tetap harus diverifikasi.
+Implementasi backend pembayaran promosi menggunakan Midtrans Snap mencakup penerbitan invoice, webhook, verifikasi signature, pemeriksaan status transaksi melalui Get Status API, rekonsiliasi dan expiry terjadwal, penanganan late payment, serta pembuatan jadwal promosi setelah pembayaran terverifikasi. P3 juga menyediakan statistik operasional, antrean refund review, dan aksi retry otomatis oleh Admin untuk refund Midtrans yang gagal. Integrasi checkout frontend dan pengujian transaksi Midtrans Sandbox end-to-end tetap harus diverifikasi.
 
 | Method | Endpoint | Akses | Status | Fungsi |
 |---|---|---|---|---|
@@ -1260,7 +1260,8 @@ Implementasi backend pembayaran promosi menggunakan Midtrans Snap mencakup pener
 | GET | `/api/umkm/submissions/[id]/invoice` | Pemilik | Implemented | Membaca invoice milik submission sendiri |
 | POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Implemented | Menerima, memverifikasi, dan memproses notifikasi pembayaran |
 | GET | `/api/admin/operational/stats` | Admin | Implemented | Statistik jumlah promosi aktif dan jumlah pengajuan menurut status |
-| GET | `/api/admin/payments/refund-reviews` | Admin | Implemented | Antrean baca-saja untuk refund late payment yang gagal atau membutuhkan penanganan manual |
+| GET | `/api/admin/payments/refund-reviews` | Admin | Implemented | Antrean refund late payment yang gagal atau membutuhkan penanganan manual |
+| POST | `/api/admin/payments/refund-reviews/[invoiceId]/retry` | Admin | Implemented | Memverifikasi status Midtrans lalu retry refund gagal dengan refund key yang sama dan claim idempotent |
 
 **Provider:** Midtrans dengan pendekatan Snap.
 
@@ -1291,13 +1292,17 @@ Contoh response sukses:
 
 `activePromotions` menggunakan kriteria kelayakan yang sama dengan Explore feed: periode sedang berjalan, restoran aktif, invoice paid tepat waktu, tidak direfund, dan tidak memiliki late-payment action. `submissionsByStatus` mengembalikan seluruh status database termasuk nilai nol agar dashboard dapat menampilkan kategori secara konsisten.
 
-#### 5.6.2 Antrean refund review Admin
+#### 5.6.2 Antrean refund review dan retry oleh Admin
 
-`GET /api/admin/payments/refund-reviews?page=1&pageSize=20` hanya dapat diakses Admin. Endpoint ini bersifat baca-saja dan menampilkan late-payment refund action dengan status `failed` atau `manual_required`, termasuk action `manual_refund` yang perlu ditindaklanjuti di luar alur otomatis.
+`GET /api/admin/payments/refund-reviews?page=1&pageSize=20` hanya dapat diakses Admin. Endpoint ini menampilkan late-payment refund action dengan status `failed` atau `manual_required`, termasuk action `manual_refund` yang tidak dapat dijalankan otomatis. Setiap item memiliki `canRetry`; nilainya hanya `true` untuk action `refund` dengan `late_payment_action_status = failed` dan `refund_status = failed`.
 
-Response berisi ringkasan invoice, submission, restoran, nominal, metode pembayaran, status refund/action, alasan kegagalan yang telah disanitasi, waktu permintaan, dan jumlah percobaan. Data rahasia provider seperti raw payload, transaction ID, refund key, dan credential tidak dikembalikan. Endpoint ini **tidak** menjalankan refund, mengubah status, atau menandai refund berhasil. Konfirmasi refund tetap hanya boleh dicatat melalui proses backend setelah provider mengonfirmasi hasilnya.
+Response berisi ringkasan invoice, submission, restoran, nominal, metode pembayaran, status refund/action, alasan kegagalan yang telah disanitasi, waktu permintaan, jumlah percobaan, dan `canRetry`. Data rahasia provider seperti raw payload, transaction ID, refund key, dan credential tidak dikembalikan. Pagination dibatasi pada `pageSize` 1–50. Response memakai `data.items` dan `data.pagination` (`page`, `pageSize`, `total`, `totalPages`).
 
-Pagination dibatasi pada `pageSize` 1–50. Response memakai `data.items` dan `data.pagination` (`page`, `pageSize`, `total`, `totalPages`).
+`POST /api/admin/payments/refund-reviews/[invoiceId]/retry` hanya dapat diakses Admin dan tidak menerima nominal, transaction ID, atau refund key dari browser. Backend mengambil invoice berdasarkan `invoiceId`, mengambil status terbaru melalui Midtrans Get Status API, lalu memverifikasi merchant, order ID, transaction ID, gross amount, currency, dan payment type terhadap invoice. Hanya action refund Midtrans berstatus `failed` yang dapat dicoba ulang. Status `manual_required`, `manual_refund`, `processing`, `submitted`, dan `unknown` tidak dapat dipaksa retry melalui endpoint ini.
+
+Sebelum meminta refund, backend menjalankan RPC `claim_admin_late_promotion_refund_retry(UUID, UUID)`. RPC memeriksa role Admin lagi pada database, mengunci invoice, memeriksa konsistensi referensi, mencatat Admin dan waktu retry terakhir, menaikkan attempt count, serta memberikan lease 60 detik. Jika request bersamaan datang, hanya satu request yang mendapat lease. Retry selalu memakai `refund_reference` yang sama sebagai Midtrans `refund_key`; backend tidak membuat key baru. Retry baru untuk transaksi yang masih `settlement` tetap dibatasi oleh jendela tujuh hari sejak percobaan refund pertama.
+
+Respons `submitted` hanya berarti permintaan refund diterima untuk diproses oleh provider, bukan bukti dana sudah dikembalikan. Status `refunded` hanya disimpan setelah Get Status API mengembalikan refund dengan refund key dan nominal penuh yang cocok serta `bank_confirmed_at` valid. Jika status provider sudah menunjukkan refund yang sama, endpoint hanya merekonsiliasi hasil tersebut tanpa mengirim refund baru. Jika status belum dapat diverifikasi, backend tidak mengirim permintaan refund. Kasus `manual_required` tetap membutuhkan pemeriksaan operasional di luar retry otomatis.
 
 #### 5.6.3 Penerbitan invoice oleh Admin
 
@@ -1565,8 +1570,9 @@ Pekerjaan integrasi dan operasional yang masih perlu diverifikasi:
 - Konfigurasi URL webhook publik untuk Midtrans Sandbox.
 - Aktivasi workflow rekonsiliasi terjadwal melalui repository variable `APP_BASE_URL` dan secret `INTERNAL_PAYMENT_RECONCILIATION_SECRET`.
 - Penanganan operasional untuk invoice BI-SNAP/DANA yang tidak dapat diverifikasi karena transaction ID belum tersedia.
-- Tindak lanjut refund manual oleh merchant/Admin di luar alur otomatis; endpoint refund review hanya menyediakan daftar kasus baca-saja.
+- Tindak lanjut operasional untuk kasus `manual_required`/`manual_refund` yang memang tidak memenuhi syarat retry otomatis.
 - Penerapan dan verifikasi migration 017 untuk statistik operasional dan refund review pada Supabase target.
+- Penerapan dan verifikasi migration 021 untuk Admin refund retry pada Supabase target.
 - Integrasi event stale-price P2 serta producer notifikasi lifecycle pada Checkpoint 7.
 
 #### 5.6.12 Pengujian otomatis yang sudah tersedia
@@ -1620,7 +1626,7 @@ Hasil pemeriksaan terakhir pada 15 Desember 2026 (sebelum Checkpoint 4) tidak me
 ## 7. Catatan integrasi frontend
 
 - Gunakan endpoint berstatus **Implemented** pada bagian terkait. Pada Bagian 5.6, penerbitan/pembacaan invoice, webhook, statistik operasional, dan antrean refund review sudah memiliki endpoint backend.
-- Statistik operasional dan refund review memerlukan session Admin yang valid. Antrean refund review bersifat baca-saja; tindakan refund manual tetap mengikuti proses operasional merchant dan konfirmasi provider.
+- Statistik operasional dan refund review memerlukan session Admin yang valid. Antrean refund review (`GET`) bersifat baca-saja; Admin dapat menjalankan retry untuk refund Midtrans berstatus `failed` melalui endpoint `POST` pada Bagian 5.6.2. Status `manual_required` tetap tidak dapat dipaksa retry dan memerlukan penanganan khusus.
 - Untuk submission create, response sukses adalah `201` dan data submission berada di `response.data`.
 - Untuk Correction create, response juga mengembalikan `correctionItemCount`.
 - Untuk resubmit, gunakan field `details` sesuai tipe submission dan baca `revisionNumber` dari response.
@@ -1654,7 +1660,7 @@ Hasil pemeriksaan terakhir pada 15 Desember 2026 (sebelum Checkpoint 4) tidak me
 | Attachment | `lib/server/storage/attachment.service.js` |
 | Payment policy | `lib/server/payment/payment-policy.js` |
 | Operational stats | `lib/server/operational/operational-stats.service.js` dan `lib/server/operational/admin-operational-route-handler.js` |
-| Admin refund review | `lib/server/payment/admin-refund-review.service.js` dan `lib/server/operational/admin-operational-route-handler.js` |
+| Admin refund review dan retry | `lib/server/payment/admin-refund-review.service.js`, `lib/server/payment/late-promotion-payment.service.js`, dan `lib/server/operational/admin-operational-route-handler.js` |
 | Submission RPC | `supabase/migrations/003_create_umkm_submission_rpcs.sql` |
 | Notification trigger | `supabase/migrations/007_submission_notification_triggers.sql` |
 | Review and resubmission | `supabase/migrations/009_review_resubmission.sql` |

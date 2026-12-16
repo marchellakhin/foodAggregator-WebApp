@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   handleGetP3OperationalStats,
   handleListAdminRefundReviews,
+  handleRetryAdminRefundReview,
 } from "../lib/server/operational/admin-operational-route-handler.js";
 import {
   OperationalStatsServiceError,
@@ -175,4 +176,68 @@ test("memetakan kegagalan refund review menjadi response aman", async () => {
   const body = await response.json();
   assert.equal(body.error.code, "REFUND_REVIEW_QUERY_FAILED");
   assert.equal(JSON.stringify(body).includes("private refund reference"), false);
+});
+
+
+test("retry refund hanya dijalankan setelah role Admin diverifikasi dan meneruskan Admin ID", async () => {
+  const calls = [];
+  const invoiceId = "33333333-3333-4333-8333-333333333333";
+  const response = await handleRetryAdminRefundReview(invoiceId, adminDependencies({
+    getCurrentUserImpl: async () => {
+      calls.push("user");
+      return ADMIN_USER;
+    },
+    getUserRoleImpl: async () => {
+      calls.push("role");
+      return "admin";
+    },
+    createServiceClientImpl: async () => {
+      calls.push("service");
+      return SERVICE_CLIENT;
+    },
+    retryAdminRefundReviewImpl: async (client, input) => {
+      calls.push("retry");
+      assert.equal(client, SERVICE_CLIENT);
+      assert.deepEqual(input, { invoiceId, adminUserId: ADMIN_USER.id });
+      return { action: "refund", actionStatus: "submitted" };
+    },
+  }));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, ["user", "role", "service", "retry"]);
+  assert.deepEqual(await response.json(), {
+    data: { action: "refund", actionStatus: "submitted" },
+  });
+});
+
+test("menolak retry refund untuk User biasa sebelum membuat service client", async () => {
+  let retryCalled = false;
+  const response = await handleRetryAdminRefundReview(
+    "33333333-3333-4333-8333-333333333333",
+    adminDependencies({
+      getUserRoleImpl: async () => "user",
+      retryAdminRefundReviewImpl: async () => { retryCalled = true; },
+    })
+  );
+
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error.code, "FORBIDDEN");
+  assert.equal(retryCalled, false);
+});
+
+test("memetakan konflik eligibility retry ke HTTP 409", async () => {
+  const response = await handleRetryAdminRefundReview(
+    "33333333-3333-4333-8333-333333333333",
+    adminDependencies({
+      retryAdminRefundReviewImpl: async () => {
+        throw new AdminRefundReviewServiceError("Refund tidak dapat dicoba ulang", {
+          code: "REFUND_RETRY_NOT_ELIGIBLE",
+          status: 409,
+        });
+      },
+    })
+  );
+
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error.code, "REFUND_RETRY_NOT_ELIGIBLE");
 });

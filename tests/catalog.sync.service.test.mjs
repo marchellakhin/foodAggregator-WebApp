@@ -5,6 +5,7 @@ import {
   recordManualOfferUpdate,
   runCatalogSync,
 } from "../lib/server/catalog/sync/sync.service.js";
+import { validateCatalogPriceAlertEvent } from "../lib/server/notification/catalog-price-alert-event.service.js";
 import { createFakeSupabase } from "./helpers/fake-supabase.mjs";
 
 const offerId = "66666666-6666-4666-8666-666666666601";
@@ -280,6 +281,8 @@ test("an open alert reuses its event key when severity escalates", async () => {
   assert.equal(result.events[0].eventKey, "catalog.price_update_stale:existing");
   assert.equal(result.events[0].severity, "critical");
   assert.equal(events.length, 1);
+  assert.equal(validateCatalogPriceAlertEvent(result.events[0]).eventKey, "catalog.price_update_stale:existing");
+  assert.equal(supabaseClient.records.catalog_stale_alerts.length, 1);
   assert.equal(
     supabaseClient.records.catalog_stale_alerts[0].severity,
     "critical"
@@ -356,6 +359,110 @@ test("provider failure keeps the last valid data and records the failure", async
     supabaseClient.records.catalog_offer_sync_state[0].consecutive_failures,
     1
   );
+
+  const second = await runCatalogSync({
+    supabaseClient,
+    provider,
+    jobType: "manual",
+    now,
+  });
+
+  assert.equal(second.job.status, "failed");
+  assert.equal(supabaseClient.records.platform_offer_prices.length, 1);
+  assert.equal(
+    supabaseClient.records.catalog_offer_sync_state[0].consecutive_failures,
+    2
+  );
+});
+
+test("failed sync leaves an active manual override untouched", async () => {
+  const tables = buildTables();
+  tables.catalog_offer_overrides = [
+    {
+      id: "99999999-9999-4999-8999-999999999904",
+      offer_id: offerId,
+      platform_id: 1,
+      price_override_active: true,
+      override_price: 28000,
+      price_override_set_at: hoursAgo(1),
+      availability_override_active: false,
+    },
+  ];
+  const supabaseClient = createFakeSupabase({ tables });
+  const result = await runCatalogSync({
+    supabaseClient,
+    provider: {
+      code: "provider",
+      async fetchOfferSnapshot() {
+        throw new Error("provider unavailable");
+      },
+    },
+    jobType: "manual",
+    now,
+  });
+
+  assert.equal(result.job.status, "failed");
+  assert.equal(supabaseClient.records.platform_offer_prices.length, 1);
+  assert.equal(
+    supabaseClient.records.platform_offer_prices[0].price,
+    25000
+  );
+  assert.equal(supabaseClient.records.catalog_offer_overrides.length, 1);
+  assert.equal(
+    supabaseClient.records.catalog_offer_overrides[0].price_override_active,
+    true
+  );
+  assert.equal(
+    supabaseClient.records.catalog_offer_overrides[0].override_price,
+    28000
+  );
+  assert.equal(
+    supabaseClient.records.catalog_offer_sync_state[0].consecutive_failures,
+    1
+  );
+});
+
+test("successful sync closes the open stale alert after fresh data arrives", async () => {
+  const tables = buildTables();
+  tables.catalog_stale_alerts = [
+    {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03",
+      offer_id: offerId,
+      platform_id: 1,
+      event_key: `catalog.price_update_stale:${offerId}:gofood:${hoursAgo(30)}`,
+      stale_basis: "price",
+      last_price_updated_at: hoursAgo(30),
+      last_availability_updated_at: hoursAgo(1),
+      hours_stale: 30,
+      severity: "warning",
+      opened_at: hoursAgo(5),
+      closed_at: null,
+      closed_reason: null,
+    },
+  ];
+  tables.platform_offer_availability[0].recorded_at = hoursAgo(1);
+  const supabaseClient = createFakeSupabase({ tables });
+  const events = [];
+  const result = await runCatalogSync({
+    supabaseClient,
+    provider: fixedProvider({
+      price: { price: 27000, currency: "IDR", sourceType: "provider" },
+      availability: { status: "available", sourceType: "provider" },
+    }),
+    jobType: "manual",
+    now,
+    eventSink: (event) => events.push(event),
+  });
+
+  assert.equal(result.job.status, "succeeded");
+  assert.equal(result.events.length, 0);
+  assert.equal(events.length, 0);
+  assert.equal(supabaseClient.records.catalog_stale_alerts.length, 1);
+  assert.equal(
+    supabaseClient.records.catalog_stale_alerts[0].closed_reason,
+    "fresh_after_sync"
+  );
+  assert.ok(supabaseClient.records.catalog_stale_alerts[0].closed_at);
 });
 
 test("manual availability update closes a stale alert when data is fresh again", async () => {

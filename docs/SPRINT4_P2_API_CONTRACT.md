@@ -123,6 +123,10 @@ Constraints:
   a sync job.
 - `resolveEffectiveOffer()` returns the effective price/availability and marks
   whether each field is overridden.
+- Effective price and availability fields include `dataStatus` (`demo`,
+  `actual`, or `unknown`), `verificationStatus` (`simulated`, `unverified`, or
+  `unknown`), `isDemo`, `sourceType`, and `recordedAt`. Demo and unverified data
+  are never presented as verified market pricing.
 - `guardAutomaticUpdate()` returns `{ allowed: false, reason:
   "manual_override_active" }` when the target field is overridden.
 
@@ -154,6 +158,9 @@ Constraints:
   `catalog.price_update_stale:<offerId>:<platformCode>:<staleAnchorISO>`
 - The anchor is the oldest stale timestamp for the alert.
 - While the same alert remains open, P2 reuses the open alert's `event_key`.
+- P3 treats `event_key` as the immutable alert-episode identifier while an
+  alert is open; escalation may update metadata and stale basis without
+  changing that key.
 - A new stale episode after a successful update produces a new anchor and key.
 
 ## 4. Event contract

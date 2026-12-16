@@ -1,10 +1,10 @@
 # P3 – Keputusan dan Analisis Kelayakan Payment Gateway Midtrans (Sprint 1)
 
-**Project:** Bite N Byte Food Aggregator  
-**Payment Gateway Terpilih:** Midtrans  
-**Pendekatan Integrasi:** Midtrans Snap  
-**Tanggal Penelitian:** 12 Desember 2026  
-**Tanggal Penyesuaian Teknis:** 15 Desember 2026  
+**Project:** Bite N Byte Food Aggregator
+**Payment Gateway Terpilih:** Midtrans
+**Pendekatan Integrasi:** Midtrans Snap
+**Tanggal Penelitian:** 12 Desember 2026
+**Tanggal Penyesuaian Teknis:** 16 Desember 2026
 **Status:** Midtrans Snap Client, Checkout Service, invoice API, webhook, signature verification, Get Status API client, RPC pemrosesan notifikasi, serta kode reconciliation/expiry worker telah disiapkan pada backend P3. Migration 013–015 dan konfigurasi scheduler harus diverifikasi/diterapkan pada Supabase dan GitHub Actions. Merchant onboarding, transaksi Sandbox end-to-end, integrasi checkout frontend, promosi pascapembayaran, dan penyelesaian kebijakan refund masih menjadi pekerjaan Sprint 4.
 
 ---
@@ -667,7 +667,7 @@ Oleh karena itu:
 
 **Kesimpulan:** refund otomatis memungkinkan untuk metode pembayaran Midtrans tertentu. Namun, fitur tersebut belum dapat dijanjikan untuk seluruh channel sebelum kelayakan merchant, saldo yang tersedia, batasan metode pembayaran, dan prosedur penanganan manual dikonfirmasi.
 
-Implementasi backend juga menyediakan `GET /api/admin/payments/refund-reviews` sebagai antrean baca-saja untuk kasus late-payment refund dengan status `failed` atau `manual_required`. Endpoint ini membantu Admin menemukan kasus yang perlu ditindaklanjuti, tetapi tidak menjalankan refund manual, tidak mengubah status invoice, dan tidak menggantikan konfirmasi hasil refund dari provider.
+Implementasi backend menyediakan `GET /api/admin/payments/refund-reviews` untuk antrean kasus late-payment refund `failed` atau `manual_required`, serta `POST /api/admin/payments/refund-reviews/[invoiceId]/retry` untuk retry otomatis oleh Admin pada refund Midtrans berstatus `failed`. Retry memverifikasi status provider terlebih dahulu dan memakai kembali refund key yang sama melalui claim database atomik. Kasus `manual_required` tetap tidak dapat di-retry otomatis. Status `refunded` hanya disimpan setelah provider mengonfirmasi refund yang sama dan mengembalikan `bank_confirmed_at` yang valid.
 
 ## 8. Contoh Biaya Transaksi yang Dipublikasikan
 
