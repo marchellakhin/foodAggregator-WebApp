@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { io } from "next/cache";
-import AdminHeader from "@/components/layout/admin-header";
 import AdminSidebar from "@/components/layout/admin-sidebar";
 import { getCurrentUser, getUserRole } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -27,7 +26,6 @@ async function AuthorizedAdminLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background md:flex">
       <AdminSidebar />
       <div className="min-w-0 flex-1">
-        <AdminHeader />
         <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
           {children}
         </main>
