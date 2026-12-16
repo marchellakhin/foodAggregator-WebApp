@@ -667,6 +667,8 @@ Oleh karena itu:
 
 **Kesimpulan:** refund otomatis memungkinkan untuk metode pembayaran Midtrans tertentu. Namun, fitur tersebut belum dapat dijanjikan untuk seluruh channel sebelum kelayakan merchant, saldo yang tersedia, batasan metode pembayaran, dan prosedur penanganan manual dikonfirmasi.
 
+Implementasi backend juga menyediakan `GET /api/admin/payments/refund-reviews` sebagai antrean baca-saja untuk kasus late-payment refund dengan status `failed` atau `manual_required`. Endpoint ini membantu Admin menemukan kasus yang perlu ditindaklanjuti, tetapi tidak menjalankan refund manual, tidak mengubah status invoice, dan tidak menggantikan konfirmasi hasil refund dari provider.
+
 ## 8. Contoh Biaya Transaksi yang Dipublikasikan
 
 Halaman harga Midtrans Indonesia mempublikasikan contoh biaya penerimaan pembayaran berikut.
@@ -785,8 +787,8 @@ Implementasi backend pembayaran Midtrans Snap pada P3 telah mencakup:
 - Internal reconciliation endpoint dan GitHub Actions workflow.
 - Automated tests untuk komponen Checkpoint 4 yang terpisah dari hasil regression repository sebelumnya.
 
-Pada 15 Desember 2026, sebelum penambahan Checkpoint 4, 441 automated test repository tercatat berhasil, ESLint berhasil, dan production build berhasil. Untuk perubahan Checkpoint 4, test terarah yang dijalankan pada environment pemeriksaan berjumlah 34 dan seluruhnya lulus; test tersebut menggunakan stub dependency Supabase untuk unit test dan bukan pengujian integrasi database.
+Pada 15 Desember 2026, sebelum penambahan Checkpoint 4, 441 automated test repository tercatat berhasil, ESLint berhasil, dan production build berhasil. Untuk Checkpoint 4, pengguna menjalankan 36 test terarah dengan seluruhnya lulus, serta ESLint dan production build berhasil. Untuk Checkpoint 5, pengguna menjalankan 55 test terarah dengan seluruhnya lulus, serta ESLint dan production build berhasil. Hasil tersebut merupakan unit/automated tests dan smoke test API lokal; bukan pengujian transaksi Midtrans Sandbox end-to-end.
 
-Migration 013–015 harus diverifikasi/diterapkan pada Supabase dan transaksi Midtrans Sandbox end-to-end belum diuji. Environment variable `INTERNAL_PAYMENT_RECONCILIATION_SECRET` pada hosting, repository variable `APP_BASE_URL`, dan repository secret `INTERNAL_PAYMENT_RECONCILIATION_SECRET` juga harus cocok. Karena itu, implementasi belum dapat dinyatakan siap digunakan untuk transaksi aktual.
+Pada project Supabase target yang digunakan selama pengerjaan, migration 013–016 telah diterapkan dan riwayat Local/Remote telah diverifikasi sinkron pada 16 Desember 2026. Migration 017 untuk statistik operasional dan refund review disiapkan sebagai Checkpoint 6 dan masih perlu diterapkan setelah diverifikasi. Environment variable `INTERNAL_PAYMENT_RECONCILIATION_SECRET` pada hosting, repository variable `APP_BASE_URL`, dan repository secret `INTERNAL_PAYMENT_RECONCILIATION_SECRET` harus cocok sebelum scheduler berjalan. Karena itu, implementasi belum dapat dinyatakan siap digunakan untuk transaksi aktual.
 
-Pekerjaan berikutnya meliputi penerapan migration, konfigurasi webhook publik dan GitHub Actions, pengujian transaksi Sandbox, penanganan invoice yang tidak dapat diverifikasi tanpa transaction ID, aktivasi promosi, serta penyelesaian kebijakan refund.
+Pekerjaan berikutnya meliputi penerapan dan verifikasi migration 017, konfigurasi webhook publik dan GitHub Actions, pengujian transaksi Sandbox, penanganan invoice yang tidak dapat diverifikasi tanpa transaction ID, tindak lanjut refund manual, integrasi checkout frontend, serta notifikasi lifecycle dan stale-price pada Checkpoint 7.
