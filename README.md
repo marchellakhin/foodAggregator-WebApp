@@ -501,9 +501,9 @@ Fondasi pembayaran pada backend sudah tersedia, meliputi:
 - Helper `calculatePaymentDueAt()` dan `isPaymentDeadlinePassed()` untuk pengelolaan batas pembayaran.
 - Helper `shouldCancelAndRefundLatePayment()` untuk memeriksa pembayaran yang berhasil setelah tanggal mulai promosi.
 
-Namun, integrasi transaksi Midtrans belum selesai. Pembuatan transaksi Snap, webhook pembayaran, verifikasi status transaksi, scheduler kedaluwarsa invoice, dan pemrosesan refund masih menjadi pekerjaan sprint berikutnya.
+Fondasi backend integrasi transaksi Midtrans sudah tersedia, meliputi pembuatan transaksi Snap, webhook dengan verifikasi signature dan Get Status API, invoice deadline tujuh hari, rekonsiliasi dan expiry invoice, serta Cancel/Refund untuk pembayaran setelah tanggal mulai promosi. Jadwal promosi dibuat otomatis dari snapshot paket setelah pembayaran terverifikasi dan tepat waktu.
 
-Pendaftaran merchant, aktivasi metode pembayaran, serta pengujian transaksi melalui Sandbox juga masih diperlukan.
+Pendaftaran merchant, aktivasi metode pembayaran, pengujian transaksi melalui Sandbox end-to-end, serta verifikasi scheduler pada deployment tetap diperlukan sebelum integrasi dinyatakan siap produksi.
 
 ### 14.8 Siklus status promosi
 
@@ -520,7 +520,7 @@ Status yang telah disebutkan dalam diskusi:
 | Aktif | Promosi sedang berjalan dan ditampilkan di Explore. |
 | Selesai | Periode promosi telah berakhir. |
 
-**Catatan:** Nama status untuk periode setelah pembayaran berhasil tetapi tanggal mulai promosi belum tiba belum dipastikan. Sistem tetap perlu menangani keadaan tersebut agar promosi baru aktif pada tanggal mulai yang dipilih.
+**Catatan:** Backend mengirim `details.promotion.lifecycle.status` sebagai status turunan `scheduled`, `active`, atau `completed` berdasarkan waktu dan record jadwal. Nilai tersebut tidak menambah status baru pada kolom `umkm_submissions.status`; label final yang ditampilkan UI tetap mengikuti kesepakatan P1. Pembayaran yang terkonfirmasi setelah deadline invoice tetapi sebelum tanggal mulai ditandai `payment_review_required` dan tidak membuat jadwal otomatis karena aturan refund untuk kondisi tersebut belum ditetapkan.
 
 ---
 

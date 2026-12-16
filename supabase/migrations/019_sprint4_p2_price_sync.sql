@@ -6,7 +6,7 @@
 -- - Do not run automatically. Apply manually in the Supabase SQL Editor.
 -- - Safe to re-run where possible.
 -- - Depends on migrations 001-012.
--- - P2 owns this migration. P3 must use migration 014 or later.
+-- - P2 owns this migration. P3 migrations 013-018 precede this P2 migration 019.
 -- - Does not modify P3 notification tables or Sprint 1-3 catalog data.
 -- - Does not implement a scheduler, provider, or scraping logic.
 

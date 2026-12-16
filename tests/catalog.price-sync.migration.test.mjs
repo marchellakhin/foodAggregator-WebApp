@@ -4,7 +4,7 @@ import test from "node:test";
 
 const migration = readFileSync(
   new URL(
-    "../supabase/migrations/013_sprint4_p2_price_sync.sql",
+    "../supabase/migrations/019_sprint4_p2_price_sync.sql",
     import.meta.url
   ),
   "utf8"
@@ -171,7 +171,7 @@ test("P2 tables keep browser roles out and grant service_role access", () => {
 });
 
 test("migration respects P2/P3 ownership and does not implement automation", () => {
-  assert.match(migration, /P3 must use migration 014 or later/i);
+  assert.match(migration, /P3 migrations 013-018 precede this P2 migration 019/i);
   assert.doesNotMatch(migration, /ALTER TABLE public\.notifications/i);
   assert.doesNotMatch(migration, /CREATE TABLE[^;]*public\.notifications/i);
   assert.doesNotMatch(migration, /pg_cron|cron\.schedule|net\.http/i);

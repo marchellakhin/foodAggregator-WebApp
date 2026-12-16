@@ -1,0 +1,59 @@
+name: Reconcile P2 catalog price alerts
+
+on:
+  schedule:
+    # Keep P3 alert projections close to P2 source state, including recoveries.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reconcile-catalog-price-alerts
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate reconciliation configuration
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          INTERNAL_CATALOG_ALERT_EVENT_SECRET: ${{ secrets.INTERNAL_CATALOG_ALERT_EVENT_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${APP_BASE_URL}" ]]; then
+            echo "::error::Repository variable APP_BASE_URL belum diatur."
+            exit 1
+          fi
+          if [[ -z "${INTERNAL_CATALOG_ALERT_EVENT_SECRET}" ]]; then
+            echo "::error::Repository secret INTERNAL_CATALOG_ALERT_EVENT_SECRET belum diatur."
+            exit 1
+          fi
+          if [[ "${APP_BASE_URL}" != https://* ]]; then
+            echo "::error::APP_BASE_URL harus menggunakan HTTPS."
+            exit 1
+          fi
+
+      - name: Reconcile P2 alerts into P3
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          INTERNAL_CATALOG_ALERT_EVENT_SECRET: ${{ secrets.INTERNAL_CATALOG_ALERT_EVENT_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="${APP_BASE_URL%/}"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --retry-delay 5 \
+            --max-time 60 \
+            --request POST \
+            "${base_url}/api/internal/notifications/catalog-price-alert/reconcile" \
+            --header "Authorization: Bearer ${INTERNAL_CATALOG_ALERT_EVENT_SECRET}" \
+            --header "Content-Type: application/json"

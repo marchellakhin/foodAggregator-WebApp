@@ -337,6 +337,7 @@ Bentuk `details` mengikuti tipe pengajuan:
 - `details.claim`: `applicantFullName`, `applicantPhone`, `businessRelationship`, `socialMediaUrl`, `officialContact`, dan `additionalInformation`.
 - `details.correction`: `additionalInformation` dan array `items` berisi `id`, `fieldKey`, `fieldLabel`, `currentValue`, `proposedValue`, `reason`, serta `sortOrder`.
 - `details.promotion`: `package` berisi snapshot `id`, `name`, `priceAmount`, `currency`, `durationDays`, dan `terms`, serta `promotionTitle`, `promotionDescription`, dan `startsAt`.
+- `details.promotion.lifecycle`: status lifecycle turunan, ID jadwal promosi, tanggal mulai/akhir, status pembayaran, waktu pembayaran, deadline invoice, dan status refund.
 
 `reviews` berisi `id`, `action`, `note`, dan `reviewedAt`, diurutkan terbaru lebih dahulu.
 
@@ -365,6 +366,15 @@ Kemungkinan status:
 Jika belum ada resolution, `correctionApplication` bernilai `null`.
 
 Detail paket promosi berasal dari snapshot ketika submission dibuat, bukan dari nilai paket terbaru.
+
+`details.promotion.lifecycle` dihitung dari invoice terverifikasi dan record `promotions`; nilainya tidak disimpan sebagai status baru pada `umkm_submissions.status`. Field yang dikirim:
+
+- `status`: `pending_payment`, `expired`, `payment_failed`, `payment_review_required`, `schedule_missing`, `scheduled`, `active`, `completed`, `cancelled`, `refund_pending`, `refunded`, atau `refund_review_required`.
+- `promotionId`: UUID jadwal promosi, atau `null` jika jadwal belum dibuat.
+- `startsAt` dan `endsAt`: periode jadwal; `endsAt` bernilai `null` jika jadwal belum tersedia.
+- `paymentStatus`, `paidAt`, `dueAt`, dan `refundStatus`: ringkasan status pembayaran tanpa transaction ID maupun payload provider.
+
+`scheduled`, `active`, dan `completed` merupakan status turunan berdasarkan waktu dan record jadwal. Status tersebut tidak mengubah constraint atau nilai `umkm_submissions.status` yang sudah ada. `payment_review_required` digunakan ketika provider terverifikasi menyatakan pembayaran selesai setelah `dueAt`; kondisi ini tidak membuat jadwal promosi otomatis karena aturan refund untuk pembayaran setelah deadline tetapi sebelum tanggal mulai belum ditetapkan.
 
 Contoh response detail Claim:
 
@@ -554,8 +564,8 @@ Konfigurasi event yang didefinisikan pada backend:
 | `submission.created` | Admin | In-app dan email | Implemented - database trigger |
 | `submission.resubmitted` | Admin | In-app dan email | Implemented - database trigger setelah migration `012` |
 | `submission.status_changed` | Pemohon | In-app | Implemented - database trigger |
-| `promotion.status_changed` | Pemohon | In-app | Event contract tersedia, producer belum diimplementasikan |
-| `catalog.price_update_stale` | Admin | Dashboard dan in-app | Implemented - producer sync harga P2; consumer notifikasi P3 belum diimplementasikan |
+| `promotion.status_changed` | Pemohon | In-app | Producer lifecycle terjadwal melalui migration `018` |
+| `catalog.price_update_stale` | Admin | In-app dan indikator dashboard | Consumer P3 tersedia; producer event tetap milik P2 |
 
 Catatan implementasi:
 
@@ -570,9 +580,9 @@ Catatan implementasi:
 - Event `submission.status_changed` hanya menghasilkan notifikasi in-app kepada applicant.
 - Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Trigger `submission.resubmitted` yang baru dipasang pada update status/revision yang valid (dari `revision_requested` atau `rejected` menjadi `pending_approval` dengan revision number bertambah satu), lalu membuat notifikasi in-app dan email outbox untuk Admin.
 - Pembatalan pengajuan dan perubahan status operasional di luar Admin review juga tidak menghasilkan event `submission.status_changed`.
-- Event `promotion.status_changed` sudah didefinisikan pada event constants, tetapi belum memiliki producer otomatis dalam implementasi saat ini.
-- Event `catalog.price_update_stale` sudah diproduksi oleh job sync harga P2 melalui `eventSink` dan hasil job. Penyimpanan serta pengiriman notifikasinya tetap menjadi tanggung jawab consumer P3 yang belum diimplementasikan.
-- Kanal `dashboard` pada `catalog.price_update_stale` merupakan konfigurasi event; tabel `notification_deliveries` saat ini hanya mendukung kanal `in_app` dan `email`.
+- Event `promotion.status_changed` diproduksi oleh RPC scheduler P3 untuk status `active` dan `completed`, dengan `event_key` deterministik agar polling tidak membuat notifikasi ganda.
+- Event `catalog.price_update_stale` diterima dari P2 berdasarkan `eventKey` dan dicatat sebagai projection alert serta notifikasi in-app Admin. Status pemulihan disinkronkan dari `catalog_stale_alerts.closed_at`; P2 tidak mengirim recovery event.
+- Tabel `notification_deliveries` hanya menggunakan kanal `in_app` untuk stale-price. Dashboard membaca daftar alert aktif dari endpoint Admin; tidak ada channel delivery database bernama `dashboard`.
 
 ### 3.4 Error notifications
 
@@ -1239,50 +1249,209 @@ Repository menyediakan scheduler GitHub Actions pada `.github/workflows/dispatch
 
 Tanpa konfigurasi provider dan secret yang valid, endpoint mengembalikan error dan tidak mengklaim email telah terkirim.
 
-### 5.6 Invoice, payment, refund, dan statistik — target Sprint 4
 
-Endpoint berikut masih menjadi target implementasi Sprint 4 dan belum tersedia sebagai API route.
+### 5.6 Invoice, payment, refund, dan statistik — Sprint 4
 
-| Method | Endpoint usulan | Akses | Fungsi |
-|---|---|---|---|
-| POST | `/api/admin/submissions/[id]/invoice` | Admin | Membuat transaksi Snap dan menerbitkan invoice setelah promosi disetujui |
-| GET | `/api/umkm/submissions/[id]/invoice` | Pemilik | Membaca informasi invoice milik submission |
-| POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Menerima dan memverifikasi notifikasi pembayaran |
-| GET | `/api/admin/operational/stats` | Admin | Statistik operasional pengajuan dan promosi |
+Implementasi backend pembayaran promosi menggunakan Midtrans Snap mencakup penerbitan invoice, webhook, verifikasi signature, pemeriksaan status transaksi melalui Get Status API, rekonsiliasi dan expiry terjadwal, penanganan late payment, serta pembuatan jadwal promosi setelah pembayaran terverifikasi. P3 juga menyediakan statistik operasional dan antrean baca-saja untuk refund yang gagal atau membutuhkan penanganan manual. Integrasi checkout frontend dan pengujian transaksi Midtrans Sandbox end-to-end tetap harus diverifikasi.
 
-**Provider yang dipilih:** Midtrans dengan pendekatan Snap sebagai checkout awal.
+| Method | Endpoint | Akses | Status | Fungsi |
+|---|---|---|---|---|
+| POST | `/api/admin/submissions/[id]/invoice` | Admin | Implemented | Membuat transaksi Snap dan menerbitkan invoice |
+| GET | `/api/umkm/submissions/[id]/invoice` | Pemilik | Implemented | Membaca invoice milik submission sendiri |
+| POST | `/api/payments/midtrans/webhook` | Provider Midtrans | Implemented | Menerima, memverifikasi, dan memproses notifikasi pembayaran |
+| GET | `/api/admin/operational/stats` | Admin | Implemented | Statistik jumlah promosi aktif dan jumlah pengajuan menurut status |
+| GET | `/api/admin/payments/refund-reviews` | Admin | Implemented | Antrean baca-saja untuk refund late payment yang gagal atau membutuhkan penanganan manual |
 
-#### Fondasi database yang sudah tersedia
+**Provider:** Midtrans dengan pendekatan Snap.
 
-Walaupun endpoint pembayaran belum diimplementasikan, migration `002_operational_schema.sql` sudah menyediakan tabel dan RPC untuk mendukung penerbitan invoice.
+#### 5.6.1 Statistik operasional P3
 
-**1. Tabel `public.payment_invoices`**
+`GET /api/admin/operational/stats` hanya dapat diakses Admin dengan session terverifikasi. Endpoint memakai service-role RPC di server untuk menghitung agregat tanpa mengirim seluruh baris submission ke aplikasi. Statistik P3 hanya mencakup domain operasional; jumlah pengguna, restoran, dan menu tetap disediakan P2.
 
-Field yang tersedia:
+Contoh response sukses:
 
-- `id`
-- `submission_id`
+```json
+{
+  "data": {
+    "activePromotions": 2,
+    "totalSubmissions": 5,
+    "submissionsByStatus": [
+      { "status": "pending_approval", "count": 1 },
+      { "status": "revision_requested", "count": 0 },
+      { "status": "approved", "count": 2 },
+      { "status": "rejected", "count": 0 },
+      { "status": "pending_payment", "count": 1 },
+      { "status": "expired", "count": 1 },
+      { "status": "cancelled", "count": 0 }
+    ],
+    "generatedAt": "2026-12-16T07:00:00.000Z"
+  }
+}
+```
+
+`activePromotions` menggunakan kriteria kelayakan yang sama dengan Explore feed: periode sedang berjalan, restoran aktif, invoice paid tepat waktu, tidak direfund, dan tidak memiliki late-payment action. `submissionsByStatus` mengembalikan seluruh status database termasuk nilai nol agar dashboard dapat menampilkan kategori secara konsisten.
+
+#### 5.6.2 Antrean refund review Admin
+
+`GET /api/admin/payments/refund-reviews?page=1&pageSize=20` hanya dapat diakses Admin. Endpoint ini bersifat baca-saja dan menampilkan late-payment refund action dengan status `failed` atau `manual_required`, termasuk action `manual_refund` yang perlu ditindaklanjuti di luar alur otomatis.
+
+Response berisi ringkasan invoice, submission, restoran, nominal, metode pembayaran, status refund/action, alasan kegagalan yang telah disanitasi, waktu permintaan, dan jumlah percobaan. Data rahasia provider seperti raw payload, transaction ID, refund key, dan credential tidak dikembalikan. Endpoint ini **tidak** menjalankan refund, mengubah status, atau menandai refund berhasil. Konfirmasi refund tetap hanya boleh dicatat melalui proses backend setelah provider mengonfirmasi hasilnya.
+
+Pagination dibatasi pada `pageSize` 1–50. Response memakai `data.items` dan `data.pagination` (`page`, `pageSize`, `total`, `totalPages`).
+
+#### 5.6.3 Penerbitan invoice oleh Admin
+
+`POST /api/admin/submissions/[id]/invoice`
+
+Akses:
+- Hanya Admin yang sudah login.
+- Role diperiksa menggunakan `getAdminContext()`.
+- Submission harus bertipe `promotion` dan berstatus `approved`.
+- Harga dan mata uang berasal dari snapshot paket promosi database.
+- Mata uang yang didukung implementasi checkout saat ini adalah `IDR`.
+
+Request menggunakan submission UUID pada path dan tidak memerlukan nominal pembayaran dari client.
+
+Backend menjalankan proses berikut:
+
+1. Memverifikasi session dan role Admin.
+2. Mengambil detail submission dan snapshot paket promosi.
+3. Memeriksa apakah invoice sebelumnya sudah tersedia.
+4. Membuat order reference yang deterministik berdasarkan submission ID.
+5. Meminta transaksi Midtrans Snap menggunakan Server Key.
+6. Mengirim Snap token, URL checkout, dan external reference ke RPC database.
+7. RPC menerbitkan invoice dan mengubah status submission menjadi `pending_payment`.
+8. Mengembalikan informasi invoice kepada Admin.
+
+Format external reference:
+
+`BNB-PROMO-{submissionUUID}`
+
+Nilai yang sama digunakan sebagai Midtrans order ID dan Idempotency-Key.
+
+Response `200`:
+
+```json
+{
+  "data": {
+    "invoiceId": "33333333-3333-4333-8333-333333333333",
+    "submissionId": "22222222-2222-4222-8222-222222222222",
+    "provider": "midtrans",
+    "amount": 125000,
+    "currency": "IDR",
+    "paymentUrl": "https://app.sandbox.midtrans.com/snap/v2/vtweb/example",
+    "paymentStatus": "pending",
+    "issuedAt": "2026-12-15T10:00:00.000Z",
+    "dueAt": "2026-12-22T10:00:00.000Z"
+  }
+}
+```
+
+#### 5.6.4 Membaca invoice oleh pemilik
+
+`GET /api/umkm/submissions/[id]/invoice`
+
+Akses:
+- User harus sudah login.
+- Submission harus merupakan milik User yang sedang login.
+- Submission harus bertipe `promotion`.
+
+Endpoint menggunakan session User dan membatasi pembacaan melalui applicant ID serta RLS database.
+
+Informasi yang diberikan:
+
+- `invoiceId`
+- `submissionId`
 - `provider`
-- `provider_invoice_id`
-- `external_reference`
 - `amount`
 - `currency`
-- `payment_url`
-- `payment_status`
-- `issued_at`
-- `due_at`
-- `paid_at`
-- `expired_at`
-- `refund_status`
-- `refund_reference`
-- `refund_requested_at`
-- `refunded_at`
-- `refund_failure_reason`
-- `provider_payload`
-- `created_at`
-- `updated_at`
+- `paymentUrl`
+- `paymentStatus`
+- `issuedAt`
+- `dueAt`
+- `paidAt`
+- `expiredAt`
+- `refundStatus`
+- `refundedAt`
 
-Status pembayaran yang diizinkan:
+Payment URL hanya diberikan ketika status pembayaran `pending` dan deadline lokal belum terlewati.
+
+Endpoint tidak mengirim Snap token, external reference, transaction ID, atau provider payload kepada browser.
+
+Response sukses menggunakan format umum `{"data": {...}}`.
+
+#### 5.6.5 Implementasi Midtrans Client
+
+File utama:
+
+`lib/server/payment/midtrans-client.js`
+
+Fungsi utama:
+
+`createSnapTransaction()`
+
+Implementasi mencakup:
+
+- Pemilihan Sandbox atau Production berdasarkan environment.
+- Basic Authentication menggunakan Server Key.
+- Validasi order ID.
+- Validasi Idempotency-Key.
+- Validasi gross amount dan item details.
+- Normalisasi customer details.
+- Pengaturan expiry transaksi tujuh hari.
+- Pengaturan page expiry tujuh hari.
+- Timeout request.
+- Validasi Snap token.
+- Validasi redirect URL berdasarkan host environment.
+- Penanganan network error, provider error, dan hasil transaksi yang belum dapat dipastikan.
+
+#### 5.6.6 Implementasi Checkout Service
+
+File utama:
+
+`lib/server/payment/checkout.service.js`
+
+Fungsi utama:
+
+`createPromotionCheckout()`
+
+Tanggung jawab service:
+
+- Memastikan submission siap diterbitkan invoice.
+- Menggunakan harga snapshot, bukan nominal dari client.
+- Mencegah penerbitan checkout berulang untuk invoice yang sudah lengkap.
+- Menggunakan external reference yang konsisten.
+- Menggunakan session client untuk RPC yang membutuhkan identitas Admin.
+- Menggunakan service-role client hanya pada operasi database internal setelah pemeriksaan akses submission.
+- Memeriksa invoice yang sudah tersedia.
+- Menangani hasil RPC yang ambigu.
+- Menandai kondisi yang membutuhkan rekonsiliasi tanpa membuat transaksi baru secara sembarangan.
+
+#### 5.6.7 Pemetaan field invoice dan Midtrans
+
+Migration `002_operational_schema.sql` belum memiliki kolom khusus `snap_token` dan `transaction_id`.
+
+Pemetaan yang digunakan oleh implementasi awal:
+
+| Field database | Nilai |
+|---|---|
+| `provider` | `midtrans` |
+| `provider_invoice_id` | Snap token |
+| `external_reference` | Midtrans order ID |
+| `payment_url` | Snap redirect URL |
+| `amount` | Harga snapshot paket |
+| `currency` | `IDR` |
+| `payment_status` | `pending` setelah invoice diterbitkan |
+
+`transaction_id` belum disimpan karena pembuatan transaksi Snap belum menghasilkan informasi transaction ID untuk dipersistenkan melalui implementasi client saat ini.
+
+Pemetaan Snap token pada `provider_invoice_id` merupakan pemanfaatan kolom yang sudah ada. Kebutuhan penyimpanan transaction ID dan metadata rekonsiliasi perlu dilengkapi pada tahap webhook dan integrasi status transaksi.
+
+#### 5.6.8 Fondasi database invoice
+
+Tabel `public.payment_invoices` sudah tersedia melalui migration `002_operational_schema.sql`.
+
+Status pembayaran:
 
 - `pending`
 - `paid`
@@ -1290,78 +1459,143 @@ Status pembayaran yang diizinkan:
 - `failed`
 - `cancelled`
 
-Status refund yang diizinkan:
+Status refund:
 
 - `not_requested`
 - `pending`
 - `refunded`
 - `failed`
 
-**2. RPC penerbitan invoice**
-
-Database menyediakan RPC:
+RPC penerbitan invoice:
 
 `issue_umkm_promotion_invoice(p_submission_id, p_provider, p_provider_invoice_id, p_external_reference, p_payment_url)`
 
-RPC ini:
-
+RPC:
 - Memastikan pemanggil memiliki role Admin.
 - Memastikan submission bertipe `promotion`.
-- Memastikan status submission sudah `approved`.
-- Mengambil nominal dan mata uang dari snapshot paket promosi.
-- Menyimpan informasi invoice pada `public.payment_invoices`.
+- Memastikan status submission `approved`.
+- Mengambil nominal dan mata uang dari snapshot paket.
+- Menyimpan invoice.
 - Mengubah status submission menjadi `pending_payment`.
-- Mengembalikan informasi invoice, termasuk `invoiceId`, `submissionId`, `provider`, `amount`, `currency`, `paymentUrl`, `paymentStatus`, `issuedAt`, dan `dueAt`.
+- Mengembalikan data invoice.
 
-RPC tersebut mengharuskan server membuat invoice pada payment gateway terlebih dahulu, kemudian menyimpan informasi hasilnya melalui RPC.
+Urutan provider-first pada RPC tetap digunakan oleh implementasi saat ini.
 
-RPC database yang sudah tersedia tidak berarti API route penerbitan invoice sudah tersedia.
-
-**3. Batas waktu invoice**
+#### 5.6.9 Batas waktu pembayaran dan rekonsiliasi otomatis
 
 Trigger `set_p3_payment_due_at()` menetapkan:
 
 `due_at = issued_at + 168 hours`
 
-Artinya, batas pembayaran adalah 7 × 24 jam sejak invoice diterbitkan.
+Implementasi Midtrans Client juga mengirim expiry transaksi dan page expiry selama tujuh hari. Batas waktu invoice lokal tetap menjadi acuan aplikasi.
 
-Kolom `due_at` merupakan batas waktu pembayaran lokal, sedangkan `expired_at` mencatat waktu invoice ditandai kedaluwarsa.
+Migration `015_payment_invoice_expiry.sql` menambahkan:
 
-Scheduler untuk memperbarui status invoice dan submission menjadi `expired` belum tersedia.
+- Trigger `sync_p3_promotion_submission_payment_status()` untuk menyinkronkan status invoice dan submission promosi.
+- Kolom `provider_last_checked_at` untuk mencatat pemeriksaan status provider terakhir dan mengatur rotasi pemeriksaan ulang (maksimal satu lookup setiap 15 menit per invoice).
+- RPC `expire_due_promotion_invoices(UUID[])` yang hanya dapat dipanggil service role dan hanya meng-expire invoice pending yang sudah melewati `due_at`.
 
-**4. Helper kebijakan pembayaran**
+Sebelum invoice di-expire, worker wajib memeriksa status transaksi terbaru menggunakan Midtrans Get Status API. Hanya transaksi yang terverifikasi masih pending atau yang tidak ditemukan ketika lookup menggunakan transaction ID tersimpan yang dapat diteruskan ke RPC expiry. Kegagalan jaringan/provider tidak dianggap sebagai bukti bahwa transaksi belum dibayar.
 
-File `lib/server/payment/payment-policy.js` telah menyediakan:
+Invoice lokal yang sudah `expired`, tetapi status provider terakhir masih `pending`, `authorize`, atau `capture`, tetap diperiksa ulang. Hal ini memungkinkan pembayaran yang sebenarnya terjadi sebelum `due_at` dipulihkan menjadi `paid` ketika webhook terlambat atau tidak diterima. Jika `paid_at <= due_at`, trigger mengembalikan submission promosi ke `pending_payment`; jika pembayaran terjadi setelah deadline, submission tetap `expired`.
 
-- `calculatePaymentDueAt()`
-- `isPaymentDeadlinePassed()`
-- `shouldCancelAndRefundLatePayment()`
+**Batasan lookup Midtrans:** ketika `transaction_id` belum tersimpan, worker mencoba lookup berdasarkan `external_reference`/order ID. Namun, Midtrans menyatakan lookup order ID tidak berlaku untuk BI-SNAP dan DANA. Karena itu, respons 404 pada kondisi tanpa transaction ID tidak cukup untuk menandai invoice expired. Kasus tersebut dilaporkan sebagai `unresolvedWithoutTransactionId` dan memerlukan pemeriksaan lanjutan; status transaksi tidak boleh ditebak.
 
-Helper tersebut mendukung perhitungan deadline tujuh hari dan pemeriksaan kondisi pembayaran yang berhasil setelah tanggal mulai promosi.
+Endpoint internal:
 
-Helper belum melakukan pemrosesan transaksi, perubahan status invoice, pembatalan promosi, atau refund melalui Midtrans.
+`POST /api/internal/payments/reconcile` (GET tetap didukung untuk kompatibilitas)
 
-#### Batas implementasi payment gateway
+Endpoint memerlukan header `Authorization: Bearer INTERNAL_PAYMENT_RECONCILIATION_SECRET`. Handler menjalankan rekonsiliasi invoice overdue dalam batch empat invoice dan late-payment recovery dalam batch dua invoice agar pemrosesan tetap berada dalam batas durasi route. Workflow `.github/workflows/reconcile-promotion-payments.yml` memanggil endpoint setiap lima menit (UTC) dan dapat dijalankan manual melalui GitHub Actions.
 
-Hal-hal berikut masih menjadi pekerjaan Sprint 4:
+Scheduler tidak membuat notifikasi khusus kepada User saat invoice kedaluwarsa, sesuai ketentuan Sprint Plan. Kode dan migration sudah disiapkan; deployment migration, environment variable `INTERNAL_PAYMENT_RECONCILIATION_SECRET` pada hosting aplikasi, repository variable `APP_BASE_URL`, dan repository secret bernama sama tetap perlu disiapkan sebelum scheduler aktif di lingkungan aplikasi.
 
-- Pembuatan transaksi Midtrans Snap.
-- Penyimpanan Snap token dan transaction ID.
-- Integrasi checkout frontend.
-- Webhook Midtrans dan verifikasi `signature_key`.
-- Pemeriksaan `order_id`, nominal, mata uang, dan status transaksi.
-- Perubahan status invoice secara idempotent.
-- Rekonsiliasi status melalui Get Status API.
-- Scheduler kedaluwarsa invoice.
-- Aktivasi, penjadwalan, dan pembatalan promosi berdasarkan hasil pembayaran.
-- Pengajuan refund dan pemrosesan hasil refund.
-- Penanganan refund manual untuk metode pembayaran yang tidak didukung.
+#### 5.6.10 Implementasi Webhook Midtrans
 
-Database belum memiliki kolom khusus `snap_token` dan `transaction_id`. Pemetaan penyimpanannya, termasuk kemungkinan penggunaan `provider_payload`, perlu ditentukan sebelum integrasi.
+Endpoint:
 
-**Catatan desain:** RPC yang tersedia menggunakan pendekatan provider invoice dibuat terlebih dahulu, kemudian disimpan ke database. Apabila tim memilih pendekatan local-invoice-first, diperlukan penyesuaian RPC atau schema database.
+`POST /api/payments/midtrans/webhook`
 
-Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund akan ditetapkan sebelum implementasi API pembayaran Sprint 4.
+Komponen implementasi:
+
+- `app/api/payments/midtrans/webhook/route.js`
+- `lib/server/payment/midtrans-webhook-route-handler.js`
+- `lib/server/payment/midtrans-webhook.service.js`
+- `lib/server/payment/midtrans-signature.js`
+- `lib/server/payment/midtrans-status-client.js`
+- `supabase/migrations/013_midtrans_webhook.sql`
+
+Alur pemrosesan:
+
+1. Menerima notifikasi HTTP POST dari Midtrans.
+2. Memvalidasi struktur payload dan signature menggunakan Signature Secret Key.
+3. Memeriksa Merchant ID sesuai environment.
+4. Meminta status transaksi terbaru melalui Midtrans Get Status API.
+5. Mencocokkan order ID, transaction ID, nominal, currency, dan Merchant ID.
+6. Memproses status transaksi berdasarkan hasil verifikasi provider.
+7. Memanggil RPC `process_midtrans_payment_notification()` menggunakan Service Role.
+8. Memperbarui status invoice secara atomik dengan penguncian baris dan perlindungan idempotensi.
+
+Migration `013_midtrans_webhook.sql` menambahkan metadata transaction ID dan status provider serta RPC untuk pemrosesan notifikasi. Pada project Supabase target yang digunakan selama pengerjaan Sprint 4, migration 013–016 telah diterapkan dan riwayat migration Local/Remote telah diverifikasi sinkron sampai versi 016 pada 16 Desember 2026. Migration 017 menambahkan agregat statistik operasional dan antrean refund review, dan masih perlu diterapkan pada Supabase.
+
+Environment variable yang digunakan:
+
+- `MIDTRANS_MERCHANT_ID`
+- `MIDTRANS_SIGNATURE_SECRET_KEY`
+- `MIDTRANS_PREVIOUS_SIGNATURE_SECRET_KEY` (opsional untuk rotasi key)
+- `MIDTRANS_SERVER_KEY`
+- `MIDTRANS_ENVIRONMENT`
+
+Respons endpoint:
+
+| Kondisi | HTTP |
+|---|---:|
+| Berhasil diproses, duplikat, atau stale | 200 |
+| Payload tidak valid | 400 |
+| Kesalahan konfigurasi server | 500 |
+| Gangguan provider atau database yang dapat dicoba ulang | 503 |
+
+Setelah status transaksi terverifikasi dan invoice diperbarui, webhook juga memanggil `processLatePromotionPaymentAction()` untuk menyiapkan tindakan Cancel/Refund jika pembayaran terkonfirmasi setelah tanggal mulai promosi. Migration 016 membuat satu record jadwal promosi dari snapshot submission saat invoice memenuhi syarat; Explore membaca promosi aktif melalui RPC `get_active_promotion_feed()`. Status scheduled/active/completed diturunkan dari jadwal dan waktu, bukan ditambahkan sebagai nilai baru pada `umkm_submissions.status`.
+
+#### 5.6.11 Batas pekerjaan Sprint 4 yang tersisa
+
+Pekerjaan integrasi dan operasional yang masih perlu diverifikasi:
+
+- Integrasi checkout pada frontend.
+- Pengujian transaksi Midtrans Sandbox end-to-end, termasuk callback, retry, Cancel, Refund, dan konfirmasi `bank_confirmed_at`.
+- Konfigurasi URL webhook publik untuk Midtrans Sandbox.
+- Aktivasi workflow rekonsiliasi terjadwal melalui repository variable `APP_BASE_URL` dan secret `INTERNAL_PAYMENT_RECONCILIATION_SECRET`.
+- Penanganan operasional untuk invoice BI-SNAP/DANA yang tidak dapat diverifikasi karena transaction ID belum tersedia.
+- Tindak lanjut refund manual oleh merchant/Admin di luar alur otomatis; endpoint refund review hanya menyediakan daftar kasus baca-saja.
+- Penerapan dan verifikasi migration 017 untuk statistik operasional dan refund review pada Supabase target.
+- Integrasi event stale-price P2 serta producer notifikasi lifecycle pada Checkpoint 7.
+
+#### 5.6.12 Pengujian otomatis yang sudah tersedia
+
+File pengujian pembayaran:
+
+- `tests/midtrans-client.test.mjs`
+- `tests/payment-checkout.service.test.mjs`
+- `tests/payment-invoice-routes.test.mjs`
+- `tests/midtrans-signature.test.mjs`
+- `tests/midtrans-status-client.test.mjs`
+- `tests/midtrans-webhook.service.test.mjs`
+- `tests/midtrans-webhook-route.test.mjs`
+- `tests/midtrans-webhook.migration.test.mjs`
+- `tests/payment-expiry.migration.test.mjs`
+- `tests/payment-reconciliation-worker.test.mjs`
+- `tests/payment-reconciliation-route-handler.test.mjs`
+
+Hasil pemeriksaan terakhir pada 15 Desember 2026 (sebelum Checkpoint 4) tidak mencakup test baru pada daftar di atas:
+
+| Komponen | Hasil |
+|---|---:|
+| Total automated test repository | 441 passed |
+| Failed test | 0 |
+| ESLint | Passed |
+| Production build | Passed |
+| Git diff check | Passed |
+| Midtrans Sandbox end-to-end | Belum diuji |
+| Migration 013–016 pada Supabase | Applied dan Local/Remote tersinkron pada project target per 16 Desember 2026; migration 017 merupakan Checkpoint 6 dan belum diterapkan |
 
 ---
 
@@ -1373,20 +1607,20 @@ Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund a
 4. Batas attachment 5 MiB dan PDF/JPEG/PNG merupakan default keamanan implementasi Sprint 3; tim dapat mengubahnya jika ada keputusan produk baru, dengan memperbarui API dan bucket bersama-sama.
 5. Email Admin sudah masuk ke `notification_deliveries` dengan status `pending` melalui trigger database. Worker Resend dan mekanisme retry telah diimplementasikan. Repository juga menyediakan GitHub Actions workflow `.github/workflows/dispatch-umkm-notifications.yml` yang memanggil endpoint dispatch setiap lima menit (UTC) setelah workflow aktif di default branch. Pengiriman nyata tetap memerlukan repository variable `APP_BASE_URL`, repository secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, dan pengujian live. Jadwal GitHub Actions dapat tertunda dan tidak menjamin SLA pengiriman.
 6. Resubmit dari status `revision_requested` atau `rejected` ke `pending_approval` dengan `revision_number` bertambah satu menghasilkan event `submission.resubmitted` melalui trigger migration `012_p3_sprint3_integration_completion.sql`. Event ini membuat notifikasi in-app dan email outbox untuk Admin. Email aktual tetap bergantung pada konfigurasi provider dan aktivasi workflow scheduler.
-7. Event `promotion.status_changed` sudah didefinisikan pada event constants, tetapi producer otomatis belum tersedia. Event `catalog.price_update_stale` sudah diproduksi oleh job sync harga P2; consumer notifikasi P3 masih menjadi pekerjaan lanjutan.
+7. Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi producer otomatis belum tersedia.
 8. Trigger notifikasi memakai trusted database trigger dengan akses terbatas. Jangan mengekspos service-role key atau memperlonggar RLS untuk frontend.
 9. Koreksi otomatis saat ini hanya mendukung field profil restoran `name`, `description`, `address`, dan `image_url`/`imageUrl`. Field lain harus diproses secara manual.
-10. Database sudah memiliki fondasi invoice dan deadline pembayaran tujuh hari, tetapi automatic expiry scheduler belum tersedia.
-11. Midtrans merupakan provider yang sudah dipilih untuk arah implementasi berikutnya. Merchant onboarding, Sandbox transaction, webhook, dan refund masih menjadi pekerjaan lanjutan.
+10. Kode invoice reconciliation, expiry worker, internal endpoint, dan GitHub Actions scheduler telah disiapkan melalui Checkpoint 4. Migration 015 serta konfigurasi scheduler harus diterapkan sebelum aktif di Supabase/production.
+11. Midtrans merupakan provider yang sudah dipilih. Merchant onboarding, transaksi Sandbox end-to-end, dan verifikasi penerapan migration tetap menjadi pekerjaan lanjutan.
 12. Kemampuan refund harus dikonfirmasi kembali berdasarkan payment channel yang diaktifkan pada merchant account Midtrans.
-13. Detail callback/webhook, verifikasi, expiry invoice, serta kemampuan refund per channel Midtrans tetap menjadi scope Sprint 4.
+13. Detail callback/webhook, verifikasi, expiry invoice, serta kemampuan refund per channel Midtrans tetap menjadi scope Sprint 4. Pembayaran setelah `due_at` tetapi sebelum tanggal mulai promosi masih memerlukan keputusan kebijakan refund/manual review yang eksplisit.
 
 ---
 
 ## 7. Catatan integrasi frontend
 
-- Gunakan endpoint berstatus **Implemented** pada Bagian 2–5.1–5.5.
-- Endpoint invoice/payment/refund/statistik pada Bagian 5.6 masih **Planned** untuk Sprint 4. RPC invoice database yang sudah tersedia tidak berarti endpoint HTTP payment telah selesai.
+- Gunakan endpoint berstatus **Implemented** pada bagian terkait. Pada Bagian 5.6, penerbitan/pembacaan invoice, webhook, statistik operasional, dan antrean refund review sudah memiliki endpoint backend.
+- Statistik operasional dan refund review memerlukan session Admin yang valid. Antrean refund review bersifat baca-saja; tindakan refund manual tetap mengikuti proses operasional merchant dan konfirmasi provider.
 - Untuk submission create, response sukses adalah `201` dan data submission berada di `response.data`.
 - Untuk Correction create, response juga mengembalikan `correctionItemCount`.
 - Untuk resubmit, gunakan field `details` sesuai tipe submission dan baca `revisionNumber` dari response.
@@ -1419,10 +1653,103 @@ Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund a
 | Resend adapter | `lib/server/notification/email.adapter.js` |
 | Attachment | `lib/server/storage/attachment.service.js` |
 | Payment policy | `lib/server/payment/payment-policy.js` |
+| Operational stats | `lib/server/operational/operational-stats.service.js` dan `lib/server/operational/admin-operational-route-handler.js` |
+| Admin refund review | `lib/server/payment/admin-refund-review.service.js` dan `lib/server/operational/admin-operational-route-handler.js` |
 | Submission RPC | `supabase/migrations/003_create_umkm_submission_rpcs.sql` |
 | Notification trigger | `supabase/migrations/007_submission_notification_triggers.sql` |
 | Review and resubmission | `supabase/migrations/009_review_resubmission.sql` |
 | Attachment policy | `supabase/migrations/010_attachment_policy_cleanup.sql` |
 | Email worker | `supabase/migrations/011_notification_email_worker.sql` |
-| Price sync schema | `supabase/migrations/013_sprint4_p2_price_sync.sql` |
 | Payment invoice schema/RPC | `supabase/migrations/002_operational_schema.sql` |
+
+### 5.7 Jadwal promosi berbayar dan Explore feed — Sprint 4
+
+Jadwal promosi dibuat di database setelah invoice berubah menjadi `paid` melalui proses pembayaran server-side yang sudah diverifikasi. Trigger `create_p3_paid_promotion_schedule()` membuat paling banyak satu record pada `public.promotions` untuk setiap submission, berdasarkan `starts_at` dan `package_duration_days_snapshot` dari detail pengajuan. Perubahan harga atau durasi paket setelah submission dibuat tidak mengubah jadwal yang sudah dibayar.
+
+Jadwal hanya dibuat jika `paid_at` tidak melewati `due_at` invoice maupun `starts_at` promosi, dan belum ada permintaan refund. Pembayaran setelah `starts_at` tetap mengikuti alur Cancel/Refund yang sudah tersedia. Pembayaran setelah `due_at` tetapi sebelum `starts_at` tidak menghasilkan jadwal dan lifecycle API menandainya `payment_review_required`; keputusan refund otomatis untuk kasus ini belum ditetapkan dalam kebutuhan produk.
+
+**GET `/api/promotions?limit=20`**
+
+Akses: publik (Guest, User, dan Admin). Endpoint ini digunakan P1 untuk bagian khusus Promosi, banner, dan label promosi di Explore. Parameter `limit` opsional, integer 1–50, default 20.
+
+Endpoint hanya mengembalikan promosi yang saat ini berada dalam periode aktif, memiliki invoice dengan pembayaran terverifikasi tepat waktu, belum direfund, tidak dibatalkan, serta terhubung ke restoran aktif. Data yang dikembalikan dibatasi pada field publik promosi dan restoran.
+
+Response `200`:
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "77777777-7777-4777-8777-777777777777",
+        "title": "Promo Akhir Tahun",
+        "description": "Diskon menu pilihan.",
+        "startsAt": "2026-12-15T00:00:00.000Z",
+        "endsAt": "2026-12-22T00:00:00.000Z",
+        "restaurant": {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "slug": "warung-soto-bening",
+          "name": "Warung Soto Bening",
+          "description": "Soto ayam rumahan.",
+          "address": "Tembalang, Semarang",
+          "imageUrl": "https://example.test/restaurant.jpg"
+        }
+      }
+    ],
+    "count": 1,
+    "limit": 20
+  }
+}
+```
+
+Jika tidak ada promosi aktif, `items` berupa array kosong dan `count` bernilai `0`. Endpoint tidak mengirim data pemohon, invoice, transaction ID, refund reference, maupun payload Midtrans.
+
+Error response:
+
+| HTTP | Code | Kondisi |
+|---|---|---|
+| 400 | `INVALID_PROMOTION_FEED_LIMIT` | Parameter `limit` bukan integer 1–50 |
+| 503 | `PROMOTION_FEED_QUERY_FAILED` | Database gagal mengambil feed |
+| 500 | `INTERNAL_ERROR` | Kesalahan server yang tidak terduga |
+
+
+### 5.6 Promotion lifecycle notification worker
+
+`POST /api/internal/notifications/promotion-lifecycle/dispatch`
+
+Endpoint internal menggunakan header `Authorization: Bearer <INTERNAL_NOTIFICATION_DISPATCH_SECRET>`. Worker memanggil RPC `dispatch_due_promotion_status_notifications(p_batch_size)` untuk menghasilkan notifikasi in-app kepada applicant ketika promosi mencapai waktu mulai (`active`) atau waktu akhir (`completed`). RPC hanya memproses promosi dengan invoice paid tepat waktu, tanpa refund/late-payment action, dan restoran aktif. `notifications.event_key` membuat proses polling idempotent.
+
+Workflow `.github/workflows/dispatch-promotion-lifecycle-notifications.yml` memanggil endpoint setiap lima menit UTC dan mendukung `workflow_dispatch`. Workflow memakai Repository Variable `APP_BASE_URL` dan Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET` yang sama dengan email dispatch. Jadwal dapat tertunda dan bukan SLA.
+
+### 5.7 P2 catalog price alert event contract
+
+P2 mengirim event stale ke `POST /api/internal/notifications/catalog-price-alert` dengan header `Authorization: Bearer <INTERNAL_CATALOG_ALERT_EVENT_SECRET>`. Event yang diterbitkan P2 adalah `catalog.price_update_stale`; P2 tidak mengirim event recovery terpisah.
+
+Payload mengikuti kontrak producer P2:
+
+```json
+{
+  "event": "catalog.price_update_stale",
+  "eventKey": "catalog.price_update_stale:66666666-6666-4666-8666-666666666601:gofood:2026-12-13T06:00:00.000Z",
+  "offerId": "66666666-6666-4666-8666-666666666601",
+  "platformCode": "gofood",
+  "staleBasis": "price",
+  "hoursStale": 30,
+  "severity": "warning",
+  "lastPriceUpdatedAt": "2026-12-13T06:00:00.000Z",
+  "lastAvailabilityUpdatedAt": "2026-12-14T10:00:00.000Z",
+  "occurredAt": "2026-12-14T12:00:00.000Z"
+}
+```
+
+`eventKey` deterministik untuk satu episode stale. P2 menggunakan kembali key yang sama selama alert tetap terbuka dan membuat key baru untuk episode berikutnya. P3 memvalidasi payload, lalu membaca row P2 berdasarkan `eventKey`; UUID alert, identitas platform numerik, nama platform, dan timestamp sumber diambil dari database P2, bukan ditebak dari payload.
+
+P3 menyimpan projection pada `public.catalog_price_alerts` dan membuat satu notifikasi in-app per Admin dengan idempotency key turunan dari `eventKey`. Eskalasi severity memperbarui metadata notifikasi yang sama, bukan membuat notifikasi duplikat.
+
+Pemulihan dibaca dari `catalog_stale_alerts.closed_at` milik P2. P3 tidak menerima `catalog.price_update_recovered`; reconciliation berkala memperbarui status projection menjadi `resolved` dan metadata notifikasi, tanpa mengubah `notifications.is_read`.
+
+Endpoint Admin: `GET /api/admin/operational/catalog-price-alerts?limit=50`. Endpoint internal reconciliation: `POST /api/internal/notifications/catalog-price-alert/reconcile`. Kedua endpoint internal memakai `INTERNAL_CATALOG_ALERT_EVENT_SECRET`; akses daftar alert memerlukan session role Admin.
+
+P2 mengirim event melalui HTTP event sink pada jalur sync manual dan scheduled. Jika pengiriman gagal, event tetap ada pada sumber P2 dan dapat dipulihkan oleh reconciliation worker. Workflow `.github/workflows/reconcile-catalog-price-alerts.yml` menjalankan reconciliation setiap 15 menit setelah `APP_BASE_URL` dan repository secret `INTERNAL_CATALOG_ALERT_EVENT_SECRET` dikonfigurasi.
+
+Migration `019_sprint4_p2_price_sync.sql` menyediakan tabel sumber P2. Migration `020_p2_catalog_price_alert_compatibility.sql` menyelaraskan projection serta RPC P3. Migration 020 harus diterapkan setelah schema 019 tersedia.

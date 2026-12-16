@@ -5,7 +5,7 @@
 **Pendekatan Integrasi:** Midtrans Snap  
 **Tanggal Penelitian:** 12 Desember 2026  
 **Tanggal Penyesuaian Teknis:** 15 Desember 2026  
-**Status:** Pemilihan provider telah ditetapkan; fondasi database invoice telah tersedia; pendaftaran merchant, pengujian Sandbox, dan integrasi pembayaran masih dalam proses perencanaan.
+**Status:** Midtrans Snap Client, Checkout Service, invoice API, webhook, signature verification, Get Status API client, RPC pemrosesan notifikasi, serta kode reconciliation/expiry worker telah disiapkan pada backend P3. Migration 013–015 dan konfigurasi scheduler harus diverifikasi/diterapkan pada Supabase dan GitHub Actions. Merchant onboarding, transaksi Sandbox end-to-end, integrasi checkout frontend, promosi pascapembayaran, dan penyelesaian kebijakan refund masih menjadi pekerjaan Sprint 4.
 
 ---
 
@@ -176,14 +176,27 @@ Namun, helper tersebut belum melakukan pemanggilan API provider, memperbarui inv
 | Trigger `set_p3_payment_due_at()` | Sudah diimplementasikan |
 | Helper batas pembayaran tujuh hari | Sudah diimplementasikan |
 | Helper aturan pembayaran terlambat | Sudah diimplementasikan |
-| Pembuatan transaksi Midtrans Snap | Belum diimplementasikan |
-| API route penerbitan invoice | Belum diimplementasikan |
-| Penyimpanan Snap token dan proses checkout | Belum diimplementasikan |
-| Endpoint webhook Midtrans | Belum diimplementasikan |
-| Verifikasi dan rekonsiliasi status pembayaran | Belum diimplementasikan |
-| Scheduler otomatis invoice kedaluwarsa | Belum diimplementasikan |
-| Integrasi API refund | Belum diimplementasikan |
-| Pengujian pembayaran end-to-end otomatis | Belum dilakukan |
+| Midtrans Snap Client | Sudah diimplementasikan |
+| Validasi konfigurasi dan request Snap | Sudah diimplementasikan |
+| Checkout Service | Sudah diimplementasikan |
+| API penerbitan invoice Admin | Sudah diimplementasikan |
+| API pembacaan invoice User | Sudah diimplementasikan |
+| Automated test pembayaran | Sudah diimplementasikan |
+| Midtrans Sandbox transaction end-to-end | Belum diuji |
+| Integrasi checkout frontend | Belum diimplementasikan |
+| Endpoint webhook Midtrans | Sudah diimplementasikan |
+| Signature verification | Sudah diimplementasikan |
+| Midtrans Get Status API client | Sudah diimplementasikan |
+| Verifikasi status transaksi melalui webhook | Sudah diimplementasikan |
+| Rekonsiliasi terjadwal dan pemulihan transaksi | Kode worker dan endpoint tersedia; aktivasi workflow dan pengujian Sandbox masih diperlukan |
+| Penyimpanan transaction ID | Sudah diimplementasikan pada migration 013 |
+| Atomic payment notification RPC | Sudah disiapkan pada migration 013, belum diterapkan |
+| Scheduler otomatis invoice kedaluwarsa | Kode worker, RPC expiry, dan workflow tersedia melalui migration 015; penerapan migration dan konfigurasi GitHub Actions masih diperlukan |
+| Integrasi refund | Belum diimplementasikan |
+
+Implementasi checkout saat ini menggunakan pendekatan provider-first mengikuti RPC database yang sudah tersedia. Backend meminta pembuatan transaksi Midtrans Snap terlebih dahulu, kemudian menerbitkan invoice melalui RPC database.
+
+Apabila transaksi berhasil dibuat oleh provider tetapi penyimpanan invoice lokal gagal atau hasil RPC tidak dapat dipastikan, Checkout Service akan menandai kondisi tersebut sebagai membutuhkan rekonsiliasi. Service tidak otomatis membuat transaksi baru secara sembarangan untuk menghindari duplikasi transaksi pembayaran.
 
 **Pertimbangan desain lanjutan:**
 
@@ -395,7 +408,7 @@ Oleh karena itu, Bite N Byte perlu menerapkan ketentuan berikut:
 
 Schema database saat ini memiliki unique constraint pada `external_reference` dan unique partial index pada `(provider, provider_invoice_id)`.
 
-Constraint tersebut dapat mendukung keunikan referensi pembayaran. Namun, idempotency webhook secara menyeluruh tetap memerlukan implementasi handler webhook dan aturan transisi status.
+Idempotensi pemrosesan notifikasi telah diimplementasikan melalui webhook handler dan RPC database. Pengujian integrasi pada database Supabase masih diperlukan setelah migration diterapkan.
 
 Referensi resmi:
 
@@ -434,7 +447,7 @@ Schema invoice juga memiliki index untuk pencarian invoice pending berdasarkan `
 
 Trigger hanya menetapkan batas waktu pembayaran. Scheduled backend job tetap diperlukan untuk menandai invoice dan submission promosi yang melewati tenggat sebagai `expired`.
 
-Scheduler kedaluwarsa otomatis belum diimplementasikan pada repository saat ini.
+Kode scheduler invoice kedaluwarsa tersedia melalui `lib/server/payment/payment-reconciliation-worker.js`, endpoint internal `/api/internal/payments/reconcile`, migration `015_payment_invoice_expiry.sql`, dan workflow `.github/workflows/reconcile-promotion-payments.yml`. Migration dan konfigurasi workflow harus diterapkan sebelum proses berjalan di lingkungan Supabase/production.
 
 ### 6.2 Kedaluwarsa Midtrans Snap
 
@@ -474,9 +487,9 @@ Dokumentasi Midtrans juga membedakan masa berlaku halaman Snap dengan masa berla
 
 Backend tetap harus menegakkan `payment_invoices.due_at`, terlepas dari pengaturan masa berlaku halaman Snap maupun instruksi pembayaran.
 
-Sebelum menandai invoice sebagai `expired`, backend perlu memeriksa status transaksi terbaru dari Midtrans untuk mengurangi risiko perubahan status yang saling bertabrakan dengan notifikasi pembayaran berhasil.
+Sebelum menandai invoice sebagai `expired`, backend memeriksa status transaksi terbaru dari Midtrans. Worker hanya meneruskan invoice pending terverifikasi atau invoice dengan lookup 404 ketika transaction ID tersimpan ke RPC expiry. Kegagalan provider/jaringan tidak dianggap sebagai bukti transaksi tidak dibayar. Invoice expired yang provider status terakhirnya masih pending/authorize/capture juga diperiksa ulang (dengan interval minimum 15 menit per invoice) untuk memulihkan pembayaran tepat waktu ketika webhook tertunda.
 
-Tim juga perlu menentukan kebijakan pemeriksaan manual dan refund untuk pembayaran yang masuk setelah batas waktu lokal.
+Tim juga perlu menentukan kebijakan pemeriksaan manual dan refund untuk pembayaran yang masuk setelah batas waktu lokal. Apabila `transaction_id` belum tersimpan, Midtrans Get Status API dengan order ID tidak dapat digunakan untuk BI-SNAP dan DANA; respons 404 pada kondisi tersebut tidak boleh langsung meng-expire invoice dan memerlukan pemeriksaan lanjutan.
 
 Referensi resmi:
 
@@ -654,6 +667,8 @@ Oleh karena itu:
 
 **Kesimpulan:** refund otomatis memungkinkan untuk metode pembayaran Midtrans tertentu. Namun, fitur tersebut belum dapat dijanjikan untuk seluruh channel sebelum kelayakan merchant, saldo yang tersedia, batasan metode pembayaran, dan prosedur penanganan manual dikonfirmasi.
 
+Implementasi backend juga menyediakan `GET /api/admin/payments/refund-reviews` sebagai antrean baca-saja untuk kasus late-payment refund dengan status `failed` atau `manual_required`. Endpoint ini membantu Admin menemukan kasus yang perlu ditindaklanjuti, tetapi tidak menjalankan refund manual, tidak mengubah status invoice, dan tidak menggantikan konfirmasi hasil refund dari provider.
+
 ## 8. Contoh Biaya Transaksi yang Dipublikasikan
 
 Halaman harga Midtrans Indonesia mempublikasikan contoh biaya penerimaan pembayaran berikut.
@@ -738,6 +753,8 @@ Referensi resmi:
 - [ ] Menguji signature notifikasi yang valid menggunakan Signature Secret Key.
 - [ ] Menolak notifikasi dengan signature tidak valid.
 - [ ] Menguji rekonsiliasi melalui Get Status API.
+- [ ] Menguji invoice expired yang kemudian dikonfirmasi paid sebelum `due_at`.
+- [ ] Menguji kasus BI-SNAP/DANA ketika transaction ID belum tersimpan dan lookup by order ID menghasilkan 404.
 - [ ] Menguji penanganan notifikasi duplikat.
 - [ ] Memastikan notifikasi berulang tidak mengaktifkan promosi lebih dari satu kali.
 - [ ] Menguji penanganan ketidaksesuaian nominal, mata uang, dan order reference.
@@ -754,4 +771,24 @@ Referensi resmi:
 
 ---
 
-**Status Akhir:** Midtrans telah dipilih sebagai payment gateway Bite N Byte dengan Snap sebagai pendekatan checkout awal yang diprioritaskan. Repository sudah menyediakan schema invoice pembayaran, RPC penerbitan invoice, trigger batas pembayaran tujuh hari, serta helper kebijakan pembayaran. Namun, pendaftaran merchant, pengujian transaksi Sandbox, penyimpanan Snap token, verifikasi webhook, pemrosesan status pembayaran, scheduler kedaluwarsa otomatis, dan integrasi refund masih menjadi pekerjaan pada sprint berikutnya.
+**Status Akhir:**
+Implementasi backend pembayaran Midtrans Snap pada P3 telah mencakup:
+
+- Midtrans Snap Client dan Checkout Service.
+- API penerbitan dan pembacaan invoice.
+- Signature verification.
+- Midtrans Get Status API client.
+- Webhook handler dan endpoint notifikasi.
+- Penyimpanan transaction ID dan metadata status provider melalui migration 013.
+- RPC untuk pemrosesan notifikasi secara atomik dan idempotent.
+- Payment reconciliation worker yang memeriksa status Midtrans sebelum invoice expired.
+- RPC expiry yang mengubah invoice dan submission secara atomik.
+- Recovery check untuk invoice expired yang provider status terakhirnya masih berpotensi menjadi paid.
+- Internal reconciliation endpoint dan GitHub Actions workflow.
+- Automated tests untuk komponen Checkpoint 4 yang terpisah dari hasil regression repository sebelumnya.
+
+Pada 15 Desember 2026, sebelum penambahan Checkpoint 4, 441 automated test repository tercatat berhasil, ESLint berhasil, dan production build berhasil. Untuk Checkpoint 4, pengguna menjalankan 36 test terarah dengan seluruhnya lulus, serta ESLint dan production build berhasil. Untuk Checkpoint 5, pengguna menjalankan 55 test terarah dengan seluruhnya lulus, serta ESLint dan production build berhasil. Hasil tersebut merupakan unit/automated tests dan smoke test API lokal; bukan pengujian transaksi Midtrans Sandbox end-to-end.
+
+Pada project Supabase target yang digunakan selama pengerjaan, migration 013–016 telah diterapkan dan riwayat Local/Remote telah diverifikasi sinkron pada 16 Desember 2026. Migration 017 untuk statistik operasional dan refund review disiapkan sebagai Checkpoint 6 dan masih perlu diterapkan setelah diverifikasi. Environment variable `INTERNAL_PAYMENT_RECONCILIATION_SECRET` pada hosting, repository variable `APP_BASE_URL`, dan repository secret `INTERNAL_PAYMENT_RECONCILIATION_SECRET` harus cocok sebelum scheduler berjalan. Karena itu, implementasi belum dapat dinyatakan siap digunakan untuk transaksi aktual.
+
+Pekerjaan berikutnya meliputi penerapan dan verifikasi migration 017, konfigurasi webhook publik dan GitHub Actions, pengujian transaksi Sandbox, penanganan invoice yang tidak dapat diverifikasi tanpa transaction ID, tindak lanjut refund manual, integrasi checkout frontend, serta notifikasi lifecycle dan stale-price pada Checkpoint 7.

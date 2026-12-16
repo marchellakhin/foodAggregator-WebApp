@@ -11,7 +11,8 @@ Last updated: 15 December 2026
 | `submission.created` | `AFTER INSERT` pada `public.umkm_submissions` | Semua user dengan role `admin` | In-app dan email |
 | `submission.resubmitted` | `AFTER UPDATE` pada `public.umkm_submissions` untuk transisi resubmit yang valid | Semua user dengan role `admin` | In-app dan email |
 | `submission.status_changed` | `AFTER INSERT` pada `public.submission_reviews` | `applicant_id` dari submission | In-app |
-| `catalog.price_update_stale` | Event domain P2 dari sync harga/ketersediaan (`013_sprint4_p2_price_sync.sql`) | Semua user dengan role `admin` | Dashboard dan in-app (rencana) |
+| `promotion.status_changed` | RPC lifecycle worker untuk waktu mulai/akhir promosi | `applicant_id` dari submission | In-app |
+| `catalog.price_update_stale` | Internal event dari P2 setelah >24 jam | Semua Admin | In-app + active-alert projection |
 
 Ketiga RPC pembuatan pengajuan (`claim`, `correction`, dan `promotion`) memasukkan row ke `umkm_submissions`. Satu trigger pada parent table tersebut menangani ketiganya.
 
@@ -34,7 +35,7 @@ Peristiwa berikut tidak menghasilkan notifikasi review:
 
 Status `expired` yang diperbarui melalui proses operasional tidak menghasilkan notifikasi review karena trigger hanya dipasang pada `submission_reviews`. Trigger resubmit terpisah hanya berjalan ketika status berubah dari `revision_requested`/`rejected` menjadi `pending_approval` dan revision number bertambah satu.
 
-Automatic expiry scheduler untuk menandai invoice dan submission yang melewati batas pembayaran sebagai `expired` belum diimplementasikan dalam repository saat ini.
+Invoice expiry dan payment reconciliation tersedia melalui worker Checkpoint 4 (`/api/internal/payments/reconcile`) dan workflow `.github/workflows/reconcile-promotion-payments.yml`; pengujian Midtrans Sandbox end-to-end tetap memerlukan transaksi sandbox.
 
 ## 3. Notification Payload
 
@@ -870,8 +871,10 @@ Pengujian ini membuktikan alur end-to-end dari Supabase outbox hingga email dite
 | Hidden review note (`visible_to_applicant = FALSE`) | Not yet functionally tested |
 | Event idempotency under concurrent database requests | Not yet functionally tested against PostgreSQL |
 | Resubmission trigger, cancellation, and expiry without review notification | Migration 012 menambahkan trigger resubmit; functional test PostgreSQL/Supabase untuk event ini masih perlu dilakukan |
-| Automatic payment expiry scheduler | Not implemented |
+| Automatic payment expiry scheduler | Implemented in Checkpoint 4; deployment scheduler and Midtrans Sandbox end-to-end must be verified |
 | In-app notification UI | Depends on frontend integration |
+| Promotion active/completed notification worker | Implemented in Checkpoint 7; workflow activation on default branch must be verified |
+| P2 catalog stale event producer and closure state | P2 emits stale events and owns `closed_at`; P3 event consumer and reconciliation worker mirror the source state |
 | Automated email scheduler | Workflow tersedia; perlu Repository Variable `APP_BASE_URL`, Repository Secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, aktivasi pada default branch, dan konfigurasi deployment. Jadwal dapat tertunda dan bukan SLA. |
 | Production sender domain | Not configured; using Resend testing sender |
 
@@ -885,27 +888,23 @@ Pengujian end-to-end di Development berhasil memproses satu email `submission.cr
 
 Email worker dapat dijalankan manual melalui internal dispatch endpoint dan otomatis melalui GitHub Actions setelah repository variable/secret dan deployment dikonfigurasi. Workflow scheduler di repository tidak berarti pengiriman sudah aktif sampai pengaturan tersebut dibuat.
 
-Pekerjaan lanjutan yang belum diselesaikan adalah implementasi automatic payment expiry scheduler, verifikasi domain pengirim untuk pengiriman ke seluruh Admin, serta pengujian skenario event dan konkurensi database terhadap Supabase/PostgreSQL aktual.
+Pekerjaan lanjutan yang belum diselesaikan adalah aktivasi workflow scheduler pada default branch, integrasi producer stale/recovered dari P2, verifikasi domain pengirim untuk seluruh Admin, serta pengujian skenario lifecycle/event dan konkurensi terhadap Supabase/PostgreSQL aktual.
 
-## 16. Integrasi Alert Harga Sprint 4 - P2 Producer, P3 Consumer
+## 16. Sprint 4 — Promotion Lifecycle and Catalog Price Alerts
 
-Bagian ini mencatat kontrak yang dipakai oleh producer sync harga P2
-(`supabase/migrations/013_sprint4_p2_price_sync.sql`,
-`lib/server/catalog/price-sync.service.js`, dan
-`lib/server/catalog/sync/sync.service.js`) untuk dihubungkan ke service
-notifikasi P3.
+### 16.1 Promotion lifecycle notifications
 
-### 16.1 Pembagian tanggung jawab
+Migration `018_notification_lifecycle_and_catalog_price_alerts.sql` menambahkan RPC `dispatch_due_promotion_status_notifications(p_batch_size)`. Worker memeriksa promosi yang sudah mencapai `starts_at` atau `ends_at`, lalu membuat `promotion.status_changed` untuk applicant dengan status turunan `active` atau `completed`.
 
-- P2 mendeteksi data yang belum diperbarui lebih dari 24 jam, mengelola
-  `catalog_offer_sync_state` dan `catalog_stale_alerts`, lalu menghasilkan event
-  domain `catalog.price_update_stale`.
-- P3 menyimpan notifikasi pada tabel miliknya, menentukan delivery, dan
-  menampilkan alert pada dashboard/in-app Admin.
-- P2 tidak menulis ke `public.notifications`. P3 tidak menulis ke tabel
-  `catalog_*` milik P2.
+Eligibility mengikuti aturan feed: invoice harus berstatus `paid`, memiliki `paid_at` tidak melewati `due_at` maupun `starts_at`, `refund_status = not_requested`, `late_payment_action_status = not_required`, submission tidak dibatalkan/kedaluwarsa, dan restoran aktif. Event key memuat promotion ID, status lifecycle, dan applicant ID sehingga retry dan worker paralel tidak menggandakan notifikasi.
 
-### 16.2 Payload event
+Endpoint internal: `POST /api/internal/notifications/promotion-lifecycle/dispatch`. Endpoint memakai `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, service-role client, dan RPC migration 018. Workflow `.github/workflows/dispatch-promotion-lifecycle-notifications.yml` memanggil endpoint setiap lima menit UTC. Notification delivery untuk lifecycle promosi hanya `in_app`; email worker yang ada tetap dibatasi pada `submission.created` dan `submission.resubmitted`.
+
+### 16.2 P2 -> P3 catalog price alert contract
+
+P2 mendeteksi freshness harga/ketersediaan per offer-platform, mengelola lifecycle pada `public.catalog_stale_alerts`, dan mengirim event stale ke `POST /api/internal/notifications/catalog-price-alert`. Header autentikasi menggunakan `Authorization: Bearer <INTERNAL_CATALOG_ALERT_EVENT_SECRET>`.
+
+Payload menggunakan kontrak resmi P2:
 
 ```json
 {
@@ -922,28 +921,23 @@ notifikasi P3.
 }
 ```
 
-### 16.3 Idempotency dan aturan konsumsi
+`eventKey` deterministik dan menjadi idempotency key utama. P2 memakai key yang sama saat alert terbuka dan membuat key baru untuk episode stale selanjutnya. Event dikirim saat alert baru dibuat atau severity meningkat. P3 memverifikasi payload dan mencari row sumber P2 berdasarkan `eventKey`; alert ID UUID, platform ID BIGINT, dan nama platform diambil dari database P2.
 
-- `eventKey` bersifat deterministik dan wajib dipakai P3 untuk mencegah
-  notifikasi ganda.
-- Selama alert yang sama masih terbuka, P2 memakai ulang `eventKey` tersebut.
-- Jika terjadi eskalasi `warning` menjadi `critical` tanpa episode baru, P3
-  dapat memperbarui notifikasi yang sudah ada alih-alih membuat duplikat.
-- Sumber `source_type = 'demo'` tidak pernah menghasilkan event stale.
-- Alert hanya ditutup setelah pembaruan manual/otomatis berhasil dan data
-  kembali fresh.
+P3 mempertahankan ownership notifikasi dan projection. Setiap Admin menerima paling banyak satu notifikasi in-app per event key. Eskalasi severity memperbarui notifikasi yang sama. Dashboard membaca projection dari `public.catalog_price_alerts`; `dashboard` bukan channel delivery.
 
-### 16.4 Status implementasi
+### 16.3 Recovery and reconciliation
 
-Producer P2 sudah diimplementasikan pada `lib/server/catalog/sync/sync.service.js`:
+P2 tidak mengirim event `catalog.price_update_recovered`. Saat data kembali fresh, P2 mengisi `closed_at` pada row `catalog_stale_alerts`. P3 membaca status tersebut melalui RPC reconciliation migration 020, memperbarui projection menjadi `resolved`, dan memperbarui metadata notifikasi yang sama tanpa mengubah `notifications.is_read`.
 
-- Job scheduled/manual membuat, memakai ulang, atau menutup
-  `catalog_stale_alerts`.
-- Event baru dikirim melalui `eventSink` yang dapat diinjeksi dan juga
-  dikembalikan pada hasil job (`events`).
-- Default sink tidak menulis ke tabel P3; integrasi penyimpanan notifikasi tetap
-  milik P3.
-- Sumber `demo` tidak menghasilkan event.
-- Migration `013` belum diterapkan pada Supabase Development.
-- Consumer notifikasi P3 dan pengujian lintas P2/P3 masih menjadi pekerjaan
-  lanjutan.
+P2 mengirim stale event melalui HTTP event sink pada jalur sync manual dan scheduled. Jika pengiriman gagal, P2 tetap menyimpan event pada tabel sumber. Workflow `.github/workflows/reconcile-catalog-price-alerts.yml` memanggil `POST /api/internal/notifications/catalog-price-alert/reconcile` setiap 15 menit untuk memperbaiki event yang terlewat dan memproyeksikan perubahan `closed_at`.
+
+Reconciliation menggunakan `source_updated_at` pada projection agar hanya membaca ulang alert P2 yang belum pernah diproyeksikan atau berubah sejak rekonsiliasi terakhir. P3 hanya membaca tabel P2; tidak ada mutasi ke tabel katalog milik P2.
+
+### 16.4 Migration and deployment requirements
+
+- Migration `019_sprint4_p2_price_sync.sql` adalah schema sumber P2. Pada Supabase Development, migration ini dijalankan manual melalui SQL Editor dan kemudian dicatat sebagai applied pada migration history.
+- Migration `020_p2_catalog_price_alert_compatibility.sql` memperluas projection P3 dan menambahkan RPC event/reconciliation. Migration ini diterapkan setelah migration 019 tersedia.
+- `INTERNAL_CATALOG_ALERT_EVENT_SECRET` harus sama pada runtime aplikasi dan GitHub Repository Secret.
+- Production juga memerlukan `INTERNAL_CATALOG_ALERT_BASE_URL` (atau `APP_BASE_URL` / `NEXT_PUBLIC_SITE_URL`) berupa origin HTTPS.
+- Repository Variable `APP_BASE_URL` harus menunjuk ke deployment HTTPS yang sama.
+- Aktivasi workflow pada repository tidak membuktikan deployment telah berjalan; verifikasi response endpoint dan hasil reconciliation tetap diperlukan.

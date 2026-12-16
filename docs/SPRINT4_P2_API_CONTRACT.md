@@ -18,11 +18,11 @@ Scope:
 
 ## 1. Migration ownership
 
-Required migration (apply manually in the Supabase SQL Editor, after `001`-`012`):
+Required migration (apply manually in the Supabase SQL Editor, after P3 migrations `001`-`018`):
 
-1. `supabase/migrations/013_sprint4_p2_price_sync.sql`
+1. `supabase/migrations/019_sprint4_p2_price_sync.sql`
 
-Do not add another `013`. P3 Sprint 4 migrations must use `014` or later.
+Migrations 013-018 are reserved for P3. This P2 migration is numbered `019` in the integrated repository.
 
 The migration is file-only in this change. It has **not** been applied to any
 Supabase project from this repository.
@@ -262,7 +262,7 @@ migration and testing against a real Supabase project.
 | Scheduler | External cron calls the secret-protected internal endpoint every 3 hours. `CATALOG_SYNC_SECRET` must be configured before it can run. |
 | Event delivery | P2 emits the domain event through an injectable sink and returns emitted events in the job result. P3 owns notification storage/delivery. |
 | Alert close rule | Close after a successful manual or automatic refresh makes the non-demo data fresh. |
-| Migration application | `013` is not applied in this change. Apply manually after review. |
+| Migration application | `019` is not applied in this change. Apply manually after review. |
 
 ## 10. Provider architecture
 
@@ -339,7 +339,7 @@ Manual side effect:
   reporting success.
 - Clients must not retry the history append only because the side effect failed;
   retrying would duplicate append-only history rows.
-- The side effect is best-effort for schema availability. If migration 013 is not
+- The side effect is best-effort for schema availability. If migration 019 is not
   applied, the manual append still succeeds and reports
   `syncSideEffect.reason = "schema_outdated"`.
 - Admin manual `sourceType` input is limited to `manual` and `demo`. Other values
@@ -541,5 +541,5 @@ npm run build
 
 Tests cover provider determinism, job idempotency, failure preservation, stale
 alert creation/closing, overrides, scheduler secrets, dashboard classification,
-and availability visibility. Migration 013 must still be applied manually and
+and availability visibility. Migration 019 must still be applied manually and
 tested against a real Supabase project.

@@ -1,6 +1,6 @@
 # P3 Operational Backend — Implementation Status
 
-**Status:** Implementasi Sprint 1–3 sudah berjalan. Dokumen desain awal yang tersimpan sebelumnya telah dipindahkan ke `docs/archive/OPERATIONAL_DESIGN_DRAFT.md` dan tidak lagi menjadi acuan implementasi aktif.
+**Status:** Implementasi Sprint 1–3 sudah berjalan; Sprint 4 P3 sedang diselesaikan bertahap. Dokumen desain awal yang tersimpan sebelumnya telah dipindahkan ke `docs/archive/OPERATIONAL_DESIGN_DRAFT.md` dan tidak lagi menjadi acuan implementasi aktif.
 
 Dokumen ini hanya merupakan indeks status dan batas scope. Kontrak endpoint dan aturan teknis yang lebih rinci berada pada dokumen khusus berikut.
 
@@ -24,7 +24,7 @@ P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi
 
 ## 2. Implementasi database
 
-Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `013_sprint4_p2_price_sync.sql`.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `020_p2_catalog_price_alert_compatibility.sql`. Migration 019 adalah schema sumber P2 yang telah dibuat melalui SQL Editor dan dicatat sebagai applied; migration 020 menambahkan kompatibilitas event/projection P2-P3.
 
 Migration operasional P3 utama:
 
@@ -35,7 +35,14 @@ Migration operasional P3 utama:
 - `009_review_resubmission.sql` — review atomik, resubmit, cancellation, dan metadata revision.
 - `011_notification_email_worker.sql` — outbox worker, lease, retry, dan provider tracking.
 - `012_p3_sprint3_integration_completion.sql` — status verifikasi publik batch, validasi tanggal mulai promosi di masa depan, perluasan event CHECK constraint, notifikasi resubmit untuk Admin, dan dukungan email event resubmit.
-- `013_sprint4_p2_price_sync.sql` — tabel job sync, state per offer/platform, stale alert, dan override harga/ketersediaan P2 beserta RLS dan trigger `updated_at`.
+- `013_midtrans_webhook.sql` — identitas transaksi Midtrans dan RPC pemrosesan webhook idempotent.
+- `014_late_promotion_payment_actions.sql` — Cancel/Refund pembayaran setelah tanggal mulai, reference stabil, lease, dan recovery.
+- `015_payment_invoice_expiry.sql` — rekonsiliasi invoice lewat deadline, expiry targeted, dan sinkronisasi status submission.
+- `016_paid_promotion_schedule_and_feed.sql` — pembuatan jadwal dari snapshot setelah pembayaran terverifikasi dan RPC publik untuk Explore promotion feed.
+- `017_operational_stats_refund_review.sql` — RPC statistik operasional P3 dan antrean baca-saja untuk refund yang gagal atau membutuhkan penanganan manual.
+- `018_notification_lifecycle_and_catalog_price_alerts.sql` — dispatch notifikasi promosi active/completed dan projection awal alert katalog P3.
+- `019_sprint4_p2_price_sync.sql` — tabel job sync, freshness per offer-platform, stale alert, serta manual override milik P2.
+- `020_p2_catalog_price_alert_compatibility.sql` — projection alert P3 berdasarkan eventKey P2, notifikasi Admin idempotent, dan reconciliation dari closed_at.
 
 Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
@@ -43,8 +50,9 @@ Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migr
 
 Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaksi penuh:
 
-- Pembuatan transaksi Midtrans Snap, webhook, verifikasi/reconciliation status pembayaran, dan refund tetap scope Sprint 4.
-- Scheduler expiry invoice/payment dan activation/expiry promosi tetap perlu implementasi sesuai Sprint 4.
+- Fondasi checkout Midtrans Snap, webhook, verifikasi/reconciliation, invoice expiry, dan Cancel/Refund late payment tersedia pada implementasi Sprint 4. Pengujian transaksi Sandbox end-to-end tetap perlu dilakukan.
+- Jadwal promosi dibuat dari pembayaran terverifikasi; status scheduled/active/completed dihitung dari record dan waktu, dan worker notifikasi lifecycle tersedia pada Checkpoint 7; aktivasi jadwal memerlukan workflow GitHub Actions pada default branch.
+- Checkpoint 6 menyediakan endpoint statistik operasional P3 dan antrean refund review Admin yang hanya membaca kasus gagal/manual; endpoint review tidak menjalankan refund atau mengubah status provider.
 - Pengiriman email otomatis membutuhkan konfigurasi GitHub Actions repository variable/secret, URL deployment HTTPS, serta kredensial dan sender Resend yang valid.
 - Domain pengirim Resend harus diverifikasi untuk mengirim ke seluruh alamat Admin sesuai kebijakan Resend.
 - In-app notification UI merupakan integrasi frontend dan bukan bagian dari worker email.
@@ -60,10 +68,11 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 
 ## 5. Cara memverifikasi kondisi aktual
 
-1. Terapkan seluruh migration `001`–`013` pada project Supabase target.
+1. Pastikan migration `001`–`020` tercatat pada migration history Supabase. Migration 019 telah dijalankan manual melalui SQL Editor dan dicatat applied setelah struktur tabel, constraint, index, trigger, RLS, dan grant diverifikasi. Migration 020 juga telah dijalankan manual dan dicatat applied; projection, RPC, serta reconciliation telah diverifikasi melalui pengujian integrasi P2–P3.
 2. Jalankan `npm ci` lalu `npm test`.
 3. Jalankan `npm run lint` dan `npm run build`.
-4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email.
-5. Verifikasi event, `notification_deliveries`, email provider, dan response katalog pada Supabase/deployment yang benar-benar digunakan.
+4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email dan promotion lifecycle.
+5. Konfigurasikan `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada deployment dan GitHub Actions, serta `INTERNAL_CATALOG_ALERT_BASE_URL` (atau `APP_BASE_URL`) untuk HTTP event sink P2.
+6. Verifikasi event, `notification_deliveries`, email provider, catalog-price alert projection, dan response endpoint pada Supabase/deployment yang benar-benar digunakan.
 
 Status test dari suatu environment harus dicatat bersama tanggal dan konteks environment; jangan menyalin angka test lama sebagai hasil verifikasi terbaru.
