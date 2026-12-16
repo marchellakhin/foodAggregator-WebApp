@@ -24,7 +24,7 @@ P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi
 
 ## 2. Implementasi database
 
-Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `020_p2_catalog_price_alert_compatibility.sql`. Migration 019 adalah schema sumber P2 yang telah dibuat melalui SQL Editor dan dicatat sebagai applied; migration 020 menambahkan kompatibilitas event/projection P2-P3.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `021_admin_refund_retry.sql`. Migration 019 adalah schema sumber P2 yang telah dibuat melalui SQL Editor dan dicatat sebagai applied; migration 020 menambahkan kompatibilitas event/projection P2-P3.
 
 Migration operasional P3 utama:
 
@@ -43,6 +43,7 @@ Migration operasional P3 utama:
 - `018_notification_lifecycle_and_catalog_price_alerts.sql` — dispatch notifikasi promosi active/completed dan projection awal alert katalog P3.
 - `019_sprint4_p2_price_sync.sql` — tabel job sync, freshness per offer-platform, stale alert, serta manual override milik P2.
 - `020_p2_catalog_price_alert_compatibility.sql` — projection alert P3 berdasarkan eventKey P2, notifikasi Admin idempotent, dan reconciliation dari closed_at.
+- `021_admin_refund_retry.sql` — claim atomik untuk retry refund Midtrans gagal oleh Admin, pencatatan Admin terakhir, serta lease dan penggunaan refund key yang sudah tersimpan.
 
 Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
@@ -52,7 +53,7 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 
 - Fondasi checkout Midtrans Snap, webhook, verifikasi/reconciliation, invoice expiry, dan Cancel/Refund late payment tersedia pada implementasi Sprint 4. Pengujian transaksi Sandbox end-to-end tetap perlu dilakukan.
 - Jadwal promosi dibuat dari pembayaran terverifikasi; status scheduled/active/completed dihitung dari record dan waktu, dan worker notifikasi lifecycle tersedia pada Checkpoint 7; aktivasi jadwal memerlukan workflow GitHub Actions pada default branch.
-- Checkpoint 6 menyediakan endpoint statistik operasional P3 dan antrean refund review Admin yang hanya membaca kasus gagal/manual; endpoint review tidak menjalankan refund atau mengubah status provider.
+- Checkpoint 6 menyediakan endpoint statistik operasional P3 dan antrean refund review Admin. Migration 021 menambahkan retry otomatis untuk refund Midtrans berstatus failed; kasus manual_required tetap dibatasi dari retry otomatis.
 - Pengiriman email otomatis membutuhkan konfigurasi GitHub Actions repository variable/secret, URL deployment HTTPS, serta kredensial dan sender Resend yang valid.
 - Domain pengirim Resend harus diverifikasi untuk mengirim ke seluruh alamat Admin sesuai kebijakan Resend.
 - In-app notification UI merupakan integrasi frontend dan bukan bagian dari worker email.
@@ -68,7 +69,7 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 
 ## 5. Cara memverifikasi kondisi aktual
 
-1. Pastikan migration `001`–`020` tercatat pada migration history Supabase. Migration 019 telah dijalankan manual melalui SQL Editor dan dicatat applied setelah struktur tabel, constraint, index, trigger, RLS, dan grant diverifikasi. Migration 020 juga telah dijalankan manual dan dicatat applied; projection, RPC, serta reconciliation telah diverifikasi melalui pengujian integrasi P2–P3.
+1. Pastikan migration `001`–`021` tercatat pada migration history Supabase. Migration 019 telah dijalankan manual melalui SQL Editor dan dicatat applied setelah struktur tabel, constraint, index, trigger, RLS, dan grant diverifikasi. Migration 020 juga telah dijalankan manual dan dicatat applied; projection, RPC, serta reconciliation telah diverifikasi melalui pengujian integrasi P2–P3.
 2. Jalankan `npm ci` lalu `npm test`.
 3. Jalankan `npm run lint` dan `npm run build`.
 4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email dan promotion lifecycle.

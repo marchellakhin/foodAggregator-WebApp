@@ -1,6 +1,6 @@
 # Rencana Sprint Bite N Byte — Sprint 1 sampai 4
 
-> **Versi revisi pembagian tim:** 1 Frontend Developer + 2 Backend Developers.  
+> **Versi revisi pembagian tim:** 1 Frontend Developer + 2 Backend Developers.
 > **Acuan produk:** `README.md`.
 > **Tujuan:** membagi pekerjaan secara jelas, menjaga ketiga programmer tetap produktif secara paralel, dan mengurangi ketergantungan yang membuat satu orang harus menunggu pekerjaan orang lain.
 
@@ -768,6 +768,8 @@ detail integrasi ada di `docs/NOTIFICATION_EVENT_INTEGRATION.md` bagian 16.
 - Jika provider eksternal tidak tersedia/layak, fitur manual tetap berfungsi dan data development tidak disebut harga aktual.
 
 ## P3 — Backend: Payment Gateway, Refund, Promosi, Dashboard, dan Notifikasi Final
+
+**Status implementasi P3 dari checkpoint source 16 Desember 2026:** CRUD paket, invoice, Midtrans webhook, expiry, payment reconciliation, promotion lifecycle, promotion feed, statistik operasional P3, dan antrean refund review sudah tersedia pada source. Retry refund otomatis oleh Admin untuk kasus Midtrans `refund` berstatus `failed` telah ditambahkan melalui `POST /api/admin/payments/refund-reviews/[invoiceId]/retry` dan migration `021_admin_refund_retry.sql`. Endpoint ini melakukan Get Status API + validasi invoice, memakai refund key yang sama, claim row-lock/lease 60 detik, serta menyimpan Admin peminta retry terakhir. `manual_required`/`manual_refund` tetap tidak dapat di-retry otomatis. Penerapan migration 021 di Supabase, integrasi deployment, dan pengujian Midtrans Sandbox end-to-end masih harus diverifikasi.
 
 ### A. CRUD paket promosi
 1. Menambah, mengedit, dan menonaktifkan paket promosi. Paket yang sudah digunakan pengajuan tidak dihapus permanen; gunakan soft delete.
