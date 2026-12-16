@@ -122,10 +122,18 @@ test("sync offers dashboard classifies stale and demo offers", async () => {
   assert.equal(stale.platform.code, "gofood");
   assert.equal(stale.override.priceOverrideActive, true);
   assert.equal(stale.effective.price.price, 27000);
+  assert.equal(stale.effective.price.dataStatus, "actual");
+  assert.equal(stale.effective.price.verificationStatus, "unverified");
+  assert.equal(stale.effective.availability.dataStatus, "actual");
   assert.equal(stale.openAlert.severity, "warning");
 
   const demo = result.items.find((item) => item.offerId === demoOfferId);
   assert.equal(demo.status, "demo");
+  assert.equal(demo.effective.price.dataStatus, "demo");
+  assert.equal(demo.effective.price.verificationStatus, "simulated");
+  assert.equal(demo.effective.price.isDemo, true);
+  assert.equal(demo.effective.availability.dataStatus, "demo");
+  assert.equal(demo.effective.availability.verificationStatus, "simulated");
 });
 
 test("mixed demo and fresh manual data is classified as fresh", async () => {

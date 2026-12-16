@@ -17,6 +17,7 @@ import {
   canCloseStaleAlert,
   computeHoursSince,
   decideStaleAlertAction,
+  describeOfferSource,
   evaluateOfferFreshness,
   guardAutomaticUpdate,
   isDemoSource,
@@ -235,9 +236,13 @@ test("resolveEffectiveOffer lets an override win per field", () => {
   assert.equal(result.price.sourceType, "override");
   assert.equal(result.price.overridden, true);
   assert.equal(result.price.recordedAt, "2026-12-14T10:00:00.000Z");
+  assert.equal(result.price.dataStatus, "actual");
+  assert.equal(result.price.verificationStatus, "unverified");
   assert.equal(result.availability.status, "available");
   assert.equal(result.availability.sourceType, "provider");
   assert.equal(result.availability.overridden, false);
+  assert.equal(result.availability.dataStatus, "actual");
+  assert.equal(result.availability.verificationStatus, "unverified");
   assert.equal(result.hasActiveOverride, true);
 });
 
@@ -259,8 +264,43 @@ test("resolveEffectiveOffer falls back to latest catalog values", () => {
 
   assert.equal(result.price.price, 18000);
   assert.equal(result.price.overridden, false);
+  assert.equal(result.price.dataStatus, "actual");
   assert.equal(result.availability.status, "unavailable");
   assert.equal(result.hasActiveOverride, false);
+});
+
+test("source provenance separates demo, actual, and missing data", () => {
+  assert.deepEqual(describeOfferSource(" DEMO "), {
+    dataStatus: "demo",
+    verificationStatus: "simulated",
+    isDemo: true,
+  });
+  assert.deepEqual(describeOfferSource("manual"), {
+    dataStatus: "actual",
+    verificationStatus: "unverified",
+    isDemo: false,
+  });
+  assert.deepEqual(describeOfferSource(null), {
+    dataStatus: "unknown",
+    verificationStatus: "unknown",
+    isDemo: false,
+  });
+
+  const result = resolveEffectiveOffer({
+    latestPrice: {
+      price: 26000,
+      currency: "IDR",
+      source_type: "demo",
+      recorded_at: hoursAgo(1),
+    },
+  });
+
+  assert.equal(result.price.dataStatus, "demo");
+  assert.equal(result.price.verificationStatus, "simulated");
+  assert.equal(result.price.isDemo, true);
+  assert.equal(result.price.sourceType, "demo");
+  assert.equal(result.availability.dataStatus, "unknown");
+  assert.equal(result.availability.verificationStatus, "unknown");
 });
 
 test("guardAutomaticUpdate blocks only the overridden field", () => {

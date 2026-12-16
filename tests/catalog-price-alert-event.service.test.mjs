@@ -83,13 +83,28 @@ test("menolak platformCode invalid", () => {
   );
 });
 
-test("menolak eventKey yang tidak cocok dengan anchor dan identitas P2", () => {
+test("menolak eventKey yang tidak diawali nama event katalog", () => {
   assert.throws(() =>
     validateCatalogPriceAlertEvent({
       ...EVENT,
-      eventKey: "catalog.price_update_stale:wrong",
+      eventKey: "wrong",
     })
   );
+});
+
+test("menerima eventKey open alert yang dipakai ulang saat alert berekskalasi", () => {
+  const event = validateCatalogPriceAlertEvent({
+    ...EVENT,
+    staleBasis: "both",
+    hoursStale: 80,
+    severity: "critical",
+    lastAvailabilityUpdatedAt: "2026-12-11T04:00:00.000Z",
+  });
+
+  assert.equal(event.eventKey, EVENT.eventKey);
+  assert.equal(event.staleBasis, "both");
+  assert.equal(event.staleSince, "2026-12-11T04:00:00.000Z");
+  assert.equal(event.severity, "critical");
 });
 
 test("menolak staleBasis both tanpa kedua timestamp", () => {
