@@ -37,13 +37,13 @@ export default function UserBottomNavigation() {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 aria-label={item.label}
-                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                   isActive
                     ? "bg-bite-tomato pl-1 pr-4"
                     : "px-1 hover:bg-white/10"
                 }`}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-bite-ink">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-bite-ink">
                   <Icon aria-hidden="true" size={18} strokeWidth={1.9} />
                 </span>
                 {isActive ? <span>{item.label}</span> : null}

@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { House, UserRound } from "lucide-react";
 import Brand from "@/components/ui/brand";
-import LogoutButton from "@/components/layout/logout-button";
 
 interface SessionState {
   user: { email?: string | null; fullName?: string | null };
@@ -19,7 +18,7 @@ const navLinks = [
 
 export default function UserHeader() {
   const pathname = usePathname();
-  const [session, setSession] = useState<SessionState | null>(null);
+  const [session, setSession] = useState<SessionState | null | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,12 +33,8 @@ export default function UserHeader() {
         const payload = await response.json();
         return payload.data as SessionState;
       })
-      .then((data) => {
-        if (data) {
-          setSession(data);
-        }
-      })
-      .catch(() => undefined);
+      .then((data) => setSession(data))
+      .catch(() => { if (!controller.signal.aborted) setSession(null); });
     return () => controller.abort();
   }, [pathname]);
 
@@ -48,16 +43,7 @@ export default function UserHeader() {
       <header className="relative z-10 border-b border-bite-border/80 bg-background/95">
         <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Brand href="/" size="large" />
-          {session ? (
-            <LogoutButton />
-          ) : (
-            <Link
-              className="inline-flex min-h-11 items-center rounded-xl border border-bite-border bg-white px-4 text-sm font-semibold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
-              href="/auth/login"
-            >
-              Masuk
-            </Link>
-          )}
+          {session === undefined ? <span aria-hidden="true" className="h-8 w-24 rounded-full bg-bite-surface"/> : session ? null : <div className="flex items-center gap-1.5"><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-border bg-white px-3 text-xs font-semibold text-bite-ink transition-colors hover:bg-bite-surface" href="/auth/register">Daftar</Link><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-tomato bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover" href="/auth/login">Masuk</Link></div>}
         </div>
       </header>
 
@@ -74,13 +60,13 @@ export default function UserHeader() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   aria-label={label}
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                  className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                     active
                       ? "bg-bite-tomato pl-1 pr-4"
                       : "px-1 hover:bg-white/10"
                   }`}
                 >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-bite-ink">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-bite-ink">
                     <Icon aria-hidden="true" size={18} strokeWidth={1.9} />
                   </span>
                   {active ? <span>{label}</span> : null}
