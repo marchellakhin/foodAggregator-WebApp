@@ -1,5 +1,2 @@
-import AdminPlaceholder from "@/features/admin-dashboard/components/admin-placeholder";
-
-export default function NotificationsPage() {
-  return <AdminPlaceholder title="Notifikasi" description="Pusat pemberitahuan operasional." />;
-}
+import LocalWorkspace from "@/features/local-ui/local-workspace";
+export default function NotificationsPage() { return <LocalWorkspace area="admin-notifications" />; }
