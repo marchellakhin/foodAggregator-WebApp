@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -30,11 +31,11 @@ const categoryIcons = {
   western: Pizza,
 } satisfies Record<ExploreCategoryIcon, typeof Coffee>;
 
-function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
+function RestaurantCard({ restaurant, query, category, fullWidth = false }: { restaurant: RestaurantItem; query: string; category: string; fullWidth?: boolean }) {
   return (
     <Link
-      href={`/explore/${restaurant.slug}`}
-      className="group flex w-[min(76vw,260px)] shrink-0 flex-col overflow-hidden rounded-2xl border border-bite-border bg-white transition-colors hover:border-bite-tomato/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato sm:w-[280px]"
+      href={`/explore/${restaurant.slug}?${new URLSearchParams({source:"explore",q:query,category}).toString()}`}
+      className={`group flex min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-bite-border bg-white transition-colors hover:border-bite-tomato/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${fullWidth ? "w-full" : "w-[min(76vw,260px)] sm:w-[280px]"}`}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-bite-surface">
         <FoodPhoto
@@ -76,9 +77,10 @@ function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
   );
 }
 
-export default function ExploreExperience({ content }: { content: ExploreContent }) {
-  const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
+export default function ExploreExperience({ content, initialQuery = "", initialCategory = "all" }: { content: ExploreContent; initialQuery?: string; initialCategory?: string }) {
+  const router = useRouter();
+  const [query, setQuery] = useState(initialQuery);
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [showAll, setShowAll] = useState(false);
 
   const filteredRestaurants = useMemo(() => {
@@ -135,7 +137,7 @@ export default function ExploreExperience({ content }: { content: ExploreContent
               Bandingkan harga menu dan ongkir sebelum memilih tempat makan favoritmu.
             </p>
             <a
-              className="mt-6 inline-flex min-h-12 items-center gap-3 rounded-xl bg-white px-5 text-sm font-bold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-bite-ink"
+              className="mt-6 inline-flex min-h-9 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-bite-ink"
               href="#restaurants-heading"
             >
               Temukan menu favorit <ArrowRight aria-hidden="true" size={17} />
@@ -152,10 +154,18 @@ export default function ExploreExperience({ content }: { content: ExploreContent
           <input
             className="min-w-0 flex-1 bg-transparent text-sm text-bite-ink outline-none placeholder:text-bite-muted sm:text-base"
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter") router.push(`/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(selectedCategory)}`); }}
             placeholder="Cari restoran atau menu..."
             type="search"
             value={query}
           />
+          <button
+            type="button"
+            onClick={() => router.push(`/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(selectedCategory)}`)}
+            className="min-h-10 shrink-0 rounded-full bg-bite-tomato px-4 text-xs font-bold text-white hover:bg-bite-tomato-hover sm:text-sm"
+          >
+            Cari
+          </button>
         </label>
       </section>
 
@@ -170,7 +180,7 @@ export default function ExploreExperience({ content }: { content: ExploreContent
               <button
                 key={category.id}
                 aria-pressed={active}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${active ? "bg-bite-ink text-white" : "border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"}`}
+                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${active ? "bg-bite-ink text-white" : "border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"}`}
                 onClick={() => setSelectedCategory(category.id === "all" ? "all" : category.label)}
                 type="button"
               >
@@ -192,7 +202,7 @@ export default function ExploreExperience({ content }: { content: ExploreContent
           </div>
           {filteredRestaurants.length > 7 ? (
             <button
-              className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-semibold text-bite-tomato hover:bg-bite-orange-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
+              className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-bite-tomato hover:bg-bite-orange-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
               onClick={() => setShowAll((value) => !value)}
               type="button"
             >
@@ -203,14 +213,14 @@ export default function ExploreExperience({ content }: { content: ExploreContent
 
         {filteredRestaurants.length ? (
           showAll ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleRestaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} />)}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+              {visibleRestaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} query={query} category={selectedCategory} fullWidth />)}
             </div>
           ) : (
             <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
               {visibleRestaurants.map((restaurant) => (
                 <div className="snap-start" key={restaurant.id}>
-                  <RestaurantCard restaurant={restaurant} />
+                  <RestaurantCard restaurant={restaurant} query={query} category={selectedCategory} />
                 </div>
               ))}
             </div>

@@ -13,6 +13,8 @@ export interface ExploreCategory {
 
 export interface PlatformPriceQuote {
   price: string;
+  available?: boolean;
+  additionalFeeEstimate?: string;
   isCheapest?: boolean;
   strikethrough?: boolean;
   note: string;
@@ -29,6 +31,8 @@ export interface MenuItem {
   id: string;
   name: string;
   description: string;
+  category?: string;
+  available?: boolean;
   imageUrl: string;
   imagePosition?: string;
   prices: PlatformPrices;

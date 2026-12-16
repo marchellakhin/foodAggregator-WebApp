@@ -12,25 +12,35 @@ type PlatformFilter = "all" | "gofood" | "grabfood";
 
 export default function RestaurantMenuExperience({
   restaurant,
+  navigationState,
 }: {
   restaurant: RestaurantItem;
+  navigationState: Record<string, string>;
 }) {
-  const [query, setQuery] = useState("");
-  const [platform, setPlatform] = useState<PlatformFilter>("all");
+  const searchParams = new URLSearchParams(navigationState);
+  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  const [platform, setPlatform] = useState<PlatformFilter>((searchParams.get("platform") as PlatformFilter) ?? "all");
+  const [category, setCategory] = useState(searchParams.get("menuCategory") ?? "Semua kategori");
   const menus = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
     return restaurant.menus.filter((menu) =>
-      !normalizedQuery || `${menu.name} ${menu.description}`.toLocaleLowerCase("id-ID").includes(normalizedQuery),
+      (category === "Semua kategori" || (menu.category ?? "Menu utama") === category) && (!normalizedQuery || `${menu.name} ${menu.description}`.toLocaleLowerCase("id-ID").includes(normalizedQuery)),
     );
-  }, [query, restaurant.menus]);
+  }, [query, category, restaurant.menus]);
   const platforms: Array<"gofood" | "grabfood"> =
     platform === "all" ? ["gofood", "grabfood"] : [platform];
+  const returnParams = new URLSearchParams({ ...navigationState, q: query });
+  if (platform !== "all") returnParams.set("platform", platform);
+  else returnParams.delete("platform");
+  const backHref = searchParams.get("source") === "search"
+    ? `/search?${returnParams.toString()}`
+    : `/explore?${new URLSearchParams({ q: query, category: searchParams.get("category") ?? "all" }).toString()}`;
 
   return (
     <div className="space-y-8">
       <Link
-        href="/explore"
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-bite-ink hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
+        href={backHref}
+        className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-bite-ink hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
       >
         <ArrowLeft aria-hidden="true" size={16} /> Kembali ke Explore
       </Link>
@@ -95,7 +105,7 @@ export default function RestaurantMenuExperience({
           </label>
         </div>
 
-        <div className="mb-5 flex flex-wrap gap-2" aria-label="Filter platform">
+        <div className="mb-4 flex gap-2 overflow-x-auto whitespace-nowrap pb-1" aria-label="Filter platform">
           {([
             ["all", "Semua platform"],
             ["gofood", "GoFood"],
@@ -104,7 +114,7 @@ export default function RestaurantMenuExperience({
             <button
               key={value}
               aria-pressed={platform === value}
-              className={`min-h-11 rounded-xl px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${platform === value ? "bg-bite-ink text-white" : "border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"}`}
+              className={`min-h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${platform === value ? "bg-bite-ink text-white" : "border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"}`}
               onClick={() => setPlatform(value)}
               type="button"
             >
@@ -113,13 +123,18 @@ export default function RestaurantMenuExperience({
           ))}
         </div>
 
+        <div className="mb-5 flex gap-2 overflow-x-auto whitespace-nowrap pb-1" aria-label="Filter kategori menu">
+          {["Semua kategori", ...new Set(restaurant.menus.map(menu => menu.category ?? "Menu utama"))].map(item => <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold ${category === item ? "border-bite-orange-soft bg-bite-orange-soft text-bite-tomato" : "border-bite-border bg-white text-bite-muted hover:bg-bite-surface"}`}>{item}</button>)}
+        </div>
+
         {menus.length ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {menus.map((menu) => (
+          <div className="space-y-7">
+            {[...new Set(menus.map(menu => menu.category ?? "Menu utama"))].map(group => <section key={group} aria-label={`Kategori ${group}`}><h3 className="mb-3 text-lg font-bold text-bite-ink">{group}</h3><div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {menus.filter(menu => (menu.category ?? "Menu utama") === group).map((menu) => (
               <article key={menu.id} className="overflow-hidden rounded-2xl border border-bite-border bg-white">
                 <Link
                   className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-bite-tomato"
-                  href={`/explore/${restaurant.slug}/${menu.id}`}
+              href={`/explore/${restaurant.slug}/${menu.id}?${new URLSearchParams({...Object.fromEntries(searchParams.entries()),q:query,platform,menuCategory:category}).toString()}`}
                 >
                   <div className="relative h-44 overflow-hidden bg-bite-surface sm:h-52">
                     <FoodPhoto
@@ -131,10 +146,11 @@ export default function RestaurantMenuExperience({
                   </div>
                   <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5">
                     <div>
+                      <p className="text-xs font-semibold text-bite-tomato">{menu.category ?? "Menu utama"}</p>
                       <h3 className="text-base font-bold text-bite-ink sm:text-lg">{menu.name}</h3>
                       <p className="mt-1 text-sm leading-6 text-bite-muted">{menu.description}</p>
                     </div>
-                    <span className="shrink-0 rounded-md bg-bite-surface px-2 py-1 text-[10px] font-bold text-bite-muted">DEMO</span>
+                    <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-bold ${menu.available===false?"bg-red-50 text-red-700":"bg-bite-surface text-bite-muted"}`}>{menu.available===false?"Habis sementara":"DEMO"}</span>
                   </div>
                 </Link>
                 <div className="p-4 pt-3 sm:px-5 sm:pb-5">
@@ -142,6 +158,7 @@ export default function RestaurantMenuExperience({
                 </div>
               </article>
             ))}
+            </div></section>)}
           </div>
         ) : (
           <EmptyState title="Menu tidak ditemukan" description="Coba kata pencarian yang berbeda." />
