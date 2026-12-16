@@ -24,7 +24,7 @@ P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi
 
 ## 2. Implementasi database
 
-Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `012_p3_sprint3_integration_completion.sql`.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `013_sprint4_p2_price_sync.sql`.
 
 Migration operasional P3 utama:
 
@@ -35,6 +35,7 @@ Migration operasional P3 utama:
 - `009_review_resubmission.sql` — review atomik, resubmit, cancellation, dan metadata revision.
 - `011_notification_email_worker.sql` — outbox worker, lease, retry, dan provider tracking.
 - `012_p3_sprint3_integration_completion.sql` — status verifikasi publik batch, validasi tanggal mulai promosi di masa depan, perluasan event CHECK constraint, notifikasi resubmit untuk Admin, dan dukungan email event resubmit.
+- `013_sprint4_p2_price_sync.sql` — tabel job sync, state per offer/platform, stale alert, dan override harga/ketersediaan P2 beserta RLS dan trigger `updated_at`.
 
 Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
@@ -59,7 +60,7 @@ Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaks
 
 ## 5. Cara memverifikasi kondisi aktual
 
-1. Terapkan seluruh migration `001`–`012` pada project Supabase target.
+1. Terapkan seluruh migration `001`–`013` pada project Supabase target.
 2. Jalankan `npm ci` lalu `npm test`.
 3. Jalankan `npm run lint` dan `npm run build`.
 4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email.

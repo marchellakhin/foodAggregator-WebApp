@@ -11,6 +11,7 @@ Last updated: 15 December 2026
 | `submission.created` | `AFTER INSERT` pada `public.umkm_submissions` | Semua user dengan role `admin` | In-app dan email |
 | `submission.resubmitted` | `AFTER UPDATE` pada `public.umkm_submissions` untuk transisi resubmit yang valid | Semua user dengan role `admin` | In-app dan email |
 | `submission.status_changed` | `AFTER INSERT` pada `public.submission_reviews` | `applicant_id` dari submission | In-app |
+| `catalog.price_update_stale` | Event domain P2 dari sync harga/ketersediaan (`013_sprint4_p2_price_sync.sql`) | Semua user dengan role `admin` | Dashboard dan in-app (rencana) |
 
 Ketiga RPC pembuatan pengajuan (`claim`, `correction`, dan `promotion`) memasukkan row ke `umkm_submissions`. Satu trigger pada parent table tersebut menangani ketiganya.
 
@@ -885,3 +886,64 @@ Pengujian end-to-end di Development berhasil memproses satu email `submission.cr
 Email worker dapat dijalankan manual melalui internal dispatch endpoint dan otomatis melalui GitHub Actions setelah repository variable/secret dan deployment dikonfigurasi. Workflow scheduler di repository tidak berarti pengiriman sudah aktif sampai pengaturan tersebut dibuat.
 
 Pekerjaan lanjutan yang belum diselesaikan adalah implementasi automatic payment expiry scheduler, verifikasi domain pengirim untuk pengiriman ke seluruh Admin, serta pengujian skenario event dan konkurensi database terhadap Supabase/PostgreSQL aktual.
+
+## 16. Integrasi Alert Harga Sprint 4 - P2 Producer, P3 Consumer
+
+Bagian ini mencatat kontrak yang dipakai oleh producer sync harga P2
+(`supabase/migrations/013_sprint4_p2_price_sync.sql`,
+`lib/server/catalog/price-sync.service.js`, dan
+`lib/server/catalog/sync/sync.service.js`) untuk dihubungkan ke service
+notifikasi P3.
+
+### 16.1 Pembagian tanggung jawab
+
+- P2 mendeteksi data yang belum diperbarui lebih dari 24 jam, mengelola
+  `catalog_offer_sync_state` dan `catalog_stale_alerts`, lalu menghasilkan event
+  domain `catalog.price_update_stale`.
+- P3 menyimpan notifikasi pada tabel miliknya, menentukan delivery, dan
+  menampilkan alert pada dashboard/in-app Admin.
+- P2 tidak menulis ke `public.notifications`. P3 tidak menulis ke tabel
+  `catalog_*` milik P2.
+
+### 16.2 Payload event
+
+```json
+{
+  "event": "catalog.price_update_stale",
+  "eventKey": "catalog.price_update_stale:66666666-6666-4666-8666-666666666601:gofood:2026-12-13T06:00:00.000Z",
+  "offerId": "66666666-6666-4666-8666-666666666601",
+  "platformCode": "gofood",
+  "staleBasis": "price",
+  "hoursStale": 30,
+  "severity": "warning",
+  "lastPriceUpdatedAt": "2026-12-13T06:00:00.000Z",
+  "lastAvailabilityUpdatedAt": "2026-12-14T10:00:00.000Z",
+  "occurredAt": "2026-12-14T12:00:00.000Z"
+}
+```
+
+### 16.3 Idempotency dan aturan konsumsi
+
+- `eventKey` bersifat deterministik dan wajib dipakai P3 untuk mencegah
+  notifikasi ganda.
+- Selama alert yang sama masih terbuka, P2 memakai ulang `eventKey` tersebut.
+- Jika terjadi eskalasi `warning` menjadi `critical` tanpa episode baru, P3
+  dapat memperbarui notifikasi yang sudah ada alih-alih membuat duplikat.
+- Sumber `source_type = 'demo'` tidak pernah menghasilkan event stale.
+- Alert hanya ditutup setelah pembaruan manual/otomatis berhasil dan data
+  kembali fresh.
+
+### 16.4 Status implementasi
+
+Producer P2 sudah diimplementasikan pada `lib/server/catalog/sync/sync.service.js`:
+
+- Job scheduled/manual membuat, memakai ulang, atau menutup
+  `catalog_stale_alerts`.
+- Event baru dikirim melalui `eventSink` yang dapat diinjeksi dan juga
+  dikembalikan pada hasil job (`events`).
+- Default sink tidak menulis ke tabel P3; integrasi penyimpanan notifikasi tetap
+  milik P3.
+- Sumber `demo` tidak menghasilkan event.
+- Migration `013` belum diterapkan pada Supabase Development.
+- Consumer notifikasi P3 dan pengujian lintas P2/P3 masih menjadi pekerjaan
+  lanjutan.

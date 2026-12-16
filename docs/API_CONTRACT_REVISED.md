@@ -555,7 +555,7 @@ Konfigurasi event yang didefinisikan pada backend:
 | `submission.resubmitted` | Admin | In-app dan email | Implemented - database trigger setelah migration `012` |
 | `submission.status_changed` | Pemohon | In-app | Implemented - database trigger |
 | `promotion.status_changed` | Pemohon | In-app | Event contract tersedia, producer belum diimplementasikan |
-| `catalog.price_update_stale` | Admin | Dashboard dan in-app | Event contract tersedia, producer belum diimplementasikan |
+| `catalog.price_update_stale` | Admin | Dashboard dan in-app | Implemented - producer sync harga P2; consumer notifikasi P3 belum diimplementasikan |
 
 Catatan implementasi:
 
@@ -570,7 +570,8 @@ Catatan implementasi:
 - Event `submission.status_changed` hanya menghasilkan notifikasi in-app kepada applicant.
 - Resubmit memperbarui row submission yang sudah ada, bukan membuat row baru pada `umkm_submissions`. Trigger `submission.resubmitted` yang baru dipasang pada update status/revision yang valid (dari `revision_requested` atau `rejected` menjadi `pending_approval` dengan revision number bertambah satu), lalu membuat notifikasi in-app dan email outbox untuk Admin.
 - Pembatalan pengajuan dan perubahan status operasional di luar Admin review juga tidak menghasilkan event `submission.status_changed`.
-- Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi belum memiliki producer otomatis dalam implementasi saat ini.
+- Event `promotion.status_changed` sudah didefinisikan pada event constants, tetapi belum memiliki producer otomatis dalam implementasi saat ini.
+- Event `catalog.price_update_stale` sudah diproduksi oleh job sync harga P2 melalui `eventSink` dan hasil job. Penyimpanan serta pengiriman notifikasinya tetap menjadi tanggung jawab consumer P3 yang belum diimplementasikan.
 - Kanal `dashboard` pada `catalog.price_update_stale` merupakan konfigurasi event; tabel `notification_deliveries` saat ini hanya mendukung kanal `in_app` dan `email`.
 
 ### 3.4 Error notifications
@@ -1372,7 +1373,7 @@ Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund a
 4. Batas attachment 5 MiB dan PDF/JPEG/PNG merupakan default keamanan implementasi Sprint 3; tim dapat mengubahnya jika ada keputusan produk baru, dengan memperbarui API dan bucket bersama-sama.
 5. Email Admin sudah masuk ke `notification_deliveries` dengan status `pending` melalui trigger database. Worker Resend dan mekanisme retry telah diimplementasikan. Repository juga menyediakan GitHub Actions workflow `.github/workflows/dispatch-umkm-notifications.yml` yang memanggil endpoint dispatch setiap lima menit (UTC) setelah workflow aktif di default branch. Pengiriman nyata tetap memerlukan repository variable `APP_BASE_URL`, repository secret `INTERNAL_NOTIFICATION_DISPATCH_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, dan pengujian live. Jadwal GitHub Actions dapat tertunda dan tidak menjamin SLA pengiriman.
 6. Resubmit dari status `revision_requested` atau `rejected` ke `pending_approval` dengan `revision_number` bertambah satu menghasilkan event `submission.resubmitted` melalui trigger migration `012_p3_sprint3_integration_completion.sql`. Event ini membuat notifikasi in-app dan email outbox untuk Admin. Email aktual tetap bergantung pada konfigurasi provider dan aktivasi workflow scheduler.
-7. Event `promotion.status_changed` dan `catalog.price_update_stale` sudah didefinisikan pada event constants, tetapi producer otomatis belum tersedia.
+7. Event `promotion.status_changed` sudah didefinisikan pada event constants, tetapi producer otomatis belum tersedia. Event `catalog.price_update_stale` sudah diproduksi oleh job sync harga P2; consumer notifikasi P3 masih menjadi pekerjaan lanjutan.
 8. Trigger notifikasi memakai trusted database trigger dengan akses terbatas. Jangan mengekspos service-role key atau memperlonggar RLS untuk frontend.
 9. Koreksi otomatis saat ini hanya mendukung field profil restoran `name`, `description`, `address`, dan `image_url`/`imageUrl`. Field lain harus diproses secara manual.
 10. Database sudah memiliki fondasi invoice dan deadline pembayaran tujuh hari, tetapi automatic expiry scheduler belum tersedia.
@@ -1423,4 +1424,5 @@ Detail request, response, webhook, verifikasi, idempotency, expiry, dan refund a
 | Review and resubmission | `supabase/migrations/009_review_resubmission.sql` |
 | Attachment policy | `supabase/migrations/010_attachment_policy_cleanup.sql` |
 | Email worker | `supabase/migrations/011_notification_email_worker.sql` |
+| Price sync schema | `supabase/migrations/013_sprint4_p2_price_sync.sql` |
 | Payment invoice schema/RPC | `supabase/migrations/002_operational_schema.sql` |
