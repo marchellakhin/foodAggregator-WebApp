@@ -11,13 +11,26 @@ type Restaurant = { id: string; name: string; slug: string | null };
 type PackageBrowserData = { packages: Package[]; restaurants: Restaurant[] };
 
 async function fetchPackageBrowserData(packageId?: string): Promise<Package | PackageBrowserData> {
-  if (packageId) return apiRequest<Package>(`/api/umkm/promotion-packages/${packageId}`);
+  if (packageId) {
+    const [selectedPackage, restaurantResponse] = await Promise.all([
+      apiRequest<Package>(`/api/umkm/promotion-packages/${packageId}`),
+      apiRequest<{ items: Restaurant[] }>("/api/restaurants?page=1&pageSize=100"),
+    ]);
+
+    return {
+      ...selectedPackage,
+      restaurants: restaurantResponse.items,
+    } as Package & { restaurants: Restaurant[] };
+  }
+
   const [packages, restaurants] = await Promise.all([
     apiRequest<Package[]>("/api/umkm/promotion-packages"),
     apiRequest<{ items: Restaurant[] }>("/api/restaurants?page=1&pageSize=100"),
   ]);
+
   return { packages, restaurants: restaurants.items };
 }
+
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -63,7 +76,9 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
       .then((data) => {
         if (!active) return;
         if (packageId) {
-          setSelected(data as Package);
+          const detail = data as Package & { restaurants: Restaurant[] };
+          setSelected(detail);
+          setRestaurants(detail.restaurants);
         } else {
           const catalog = data as PackageBrowserData;
           setItems(catalog.packages);
@@ -111,7 +126,7 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
           <Card>
             <h2 className="text-xl font-bold">Ajukan promosi</h2><p className="mt-1 text-sm text-bite-muted">Pengajuan menunggu review. Invoice dan pembayaran hanya tersedia setelah proses Admin menerbitkan invoice.</p>
             <form onSubmit={submit} className="mt-4 grid gap-4">
-              <label className="text-sm font-semibold">Restoran<select required value={restaurantId} onChange={(event) => setRestaurantId(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3"><option value="">Pilih restoran yang Anda kelola</option>{restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}</select></label>
+              <label className="text-sm font-semibold">Restoran<select required value={restaurantId} onChange={(event) => setRestaurantId(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3"><option value="">Pilih restoran</option>{restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}</select></label>
               <label className="text-sm font-semibold">Judul promosi<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3" /></label>
               <label className="text-sm font-semibold">Deskripsi<textarea maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-1 min-h-24 w-full rounded-xl border p-3" /></label>
               <label className="text-sm font-semibold">Mulai promosi<input required type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3" /></label>
