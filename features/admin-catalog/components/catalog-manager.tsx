@@ -1,191 +1,718 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { FormEvent } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  ImagePlus,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import EmptyState from "@/components/ui/empty-state";
+import FoodPhoto from "@/components/ui/food-photo";
+import {
+  catalogService,
+  type CatalogKind,
+  type CategoryRow,
+  type ProductRow,
+  type RestaurantRow,
+  type VariantGroupRow,
+  type VariantOptionRow,
+} from "../services/catalog-service";
 
-type Row = { id: string; [key: string]: string };
-type Kind = "restaurants" | "menus" | "categories" | "variants";
-type Field = {
-  key: string;
-  label: string;
-  required?: boolean;
-  editOnly?: boolean;
-  type?: "select" | "number";
-  options?: string[];
-};
+type Row = RestaurantRow | ProductRow | CategoryRow | VariantGroupRow;
+type FormValues = Record<string, string | boolean>;
 
-const categoryNames = ["Nasi & Lauk", "Mi & Pasta", "Western", "Makanan Manis", "Kopi & Minuman"];
-const restaurantSeed: Row[] = [
-  { id: "r1", name: "Dapur Pagi", slug: "dapur-pagi", category: "Nasi & Lauk", location: "Bandung", status: "Aktif" },
-  { id: "r2", name: "Kopi Ruang Teduh", slug: "kopi-ruang-teduh", category: "Kopi & Minuman", location: "Bandung", status: "Aktif" },
-  { id: "r3", name: "Osteria Sore", slug: "osteria-sore", category: "Mi & Pasta", location: "Jakarta", status: "Aktif" },
-];
-const menuSeed: Row[] = [
-  { id: "m1", name: "Ayam Panggang Sambal Matah", restaurant: "Dapur Pagi", category: "Nasi & Lauk", price: "29500", status: "Aktif" },
-  { id: "m2", name: "Es Kopi Susu Gula Aren", restaurant: "Kopi Ruang Teduh", category: "Kopi & Minuman", price: "22000", status: "Aktif" },
-  { id: "m3", name: "Fettuccine Carbonara", restaurant: "Osteria Sore", category: "Mi & Pasta", price: "48000", status: "Aktif" },
-];
-const categorySeed: Row[] = categoryNames.map((name, index) => ({
-  id: `c${index + 1}`,
-  name,
-  slug: name.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
-  description: "Kategori katalog Bite N Byte",
-  status: "Aktif",
-}));
-const variantSeed: Row[] = [
-  { id: "v1", name: "Ukuran", required: "Wajib", minSelect: "1", maxSelect: "1", options: "Reguler:0, Besar:6000", status: "Aktif" },
-  { id: "v2", name: "Tambahan", required: "Opsional", minSelect: "0", maxSelect: "2", options: "Telur:5000, Keju:7000", status: "Aktif" },
-];
-const statusField: Field = { key: "status", label: "Status", type: "select", options: ["Aktif", "Nonaktif"], editOnly: true };
-const config: Record<Kind, { title: string; description: string; fields: Field[]; seed: Row[] }> = {
+const titles: Record<CatalogKind, { title: string; description: string }> = {
   restaurants: {
-    title: "Restoran", description: "Kelola profil restoran dalam katalog demo.", seed: restaurantSeed,
-    fields: [
-      { key: "name", label: "Nama restoran", required: true },
-      { key: "slug", label: "Slug", required: true },
-      { key: "category", label: "Kategori", required: true, type: "select", options: categoryNames },
-      { key: "location", label: "Lokasi", required: true }, statusField,
-    ],
+    title: "Restaurants",
+    description: "Manage restaurant profiles.",
   },
   menus: {
-    title: "Menu", description: "Kelola menu, restoran, kategori, dan harga dasar demo.", seed: menuSeed,
-    fields: [
-      { key: "name", label: "Nama menu", required: true },
-      { key: "restaurant", label: "Restoran", required: true, type: "select", options: restaurantSeed.map(row => row.name) },
-      { key: "category", label: "Kategori", required: true, type: "select", options: categoryNames },
-      { key: "price", label: "Harga dasar (Rp)", required: true, type: "number" }, statusField,
-    ],
+    title: "Menu items",
+    description: "Manage products, restaurants, categories, and menu status.",
   },
   categories: {
-    title: "Kategori", description: "Kategori restoran untuk pengelompokan katalog.", seed: categorySeed,
-    fields: [
-      { key: "name", label: "Nama kategori", required: true },
-      { key: "slug", label: "Slug", required: true },
-      { key: "description", label: "Deskripsi" }, statusField,
-    ],
+    title: "Categories",
+    description: "Manage catalog categories.",
   },
   variants: {
-    title: "Variant groups", description: "Kelola aturan pilihan varian dan opsi tambahan harga.", seed: variantSeed,
-    fields: [
-      { key: "name", label: "Nama grup", required: true },
-      { key: "required", label: "Pilihan grup", required: true, type: "select", options: ["Wajib", "Opsional"] },
-      { key: "minSelect", label: "Min pilihan", required: true, type: "number" },
-      { key: "maxSelect", label: "Maks pilihan", required: true, type: "number" },
-      { key: "options", label: "Opsi (nama: tambahan harga)", required: true }, statusField,
-    ],
+    title: "Variant groups",
+    description: "Manage product option groups and choices.",
   },
 };
-const labels: Record<string, string> = {
-  name: "Nama", slug: "Slug", category: "Kategori", location: "Lokasi", status: "Status",
-  restaurant: "Restoran", price: "Harga (Rp)", description: "Deskripsi", required: "Pilihan",
-  minSelect: "Min", maxSelect: "Maks", options: "Opsi & tambahan",
-};
-const newId = () => `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-function Dropdown({
-  value, onChange, options, label, className = "", placeholder,
+function message(error: unknown) {
+  return error instanceof Error ? error.message : "Request failed. Please try again.";
+}
+
+function statusLabel(value: boolean) {
+  return value ? "Active" : "Inactive";
+}
+
+function asBoolean(value: string | boolean) {
+  return typeof value === "boolean" ? value : value === "true";
+}
+
+function toForm(row: Row | null, kind: CatalogKind): FormValues {
+  if (!row) {
+    if (kind === "variants") {
+      return { name: "", isRequired: false, minSelect: "0", maxSelect: "1", isActive: true };
+    }
+    return kind === "menus"
+      ? { name: "", restaurantId: "", categoryId: "", description: "", imageUrl: "", isActive: true }
+      : kind === "restaurants"
+        ? { name: "", slug: "", description: "", address: "", imageUrl: "", isActive: true }
+        : { name: "", description: "", isActive: true };
+  }
+
+  if (kind === "restaurants") {
+    const value = row as RestaurantRow;
+    return {
+      name: value.name,
+      slug: value.slug ?? "",
+      description: value.description ?? "",
+      address: value.address ?? "",
+      imageUrl: value.imageUrl ?? "",
+      isActive: value.isActive,
+    };
+  }
+  if (kind === "menus") {
+    const value = row as ProductRow;
+    return {
+      name: value.name,
+      restaurantId: value.restaurantId,
+      categoryId: value.categoryId ?? "",
+      description: value.description ?? "",
+      imageUrl: value.imageUrl ?? "",
+      isActive: value.isActive,
+    };
+  }
+  if (kind === "categories") {
+    const value = row as CategoryRow;
+    return { name: value.name, description: value.description ?? "", isActive: value.isActive };
+  }
+  const value = row as VariantGroupRow;
+  return {
+    name: value.name,
+    isRequired: value.isRequired,
+    minSelect: String(value.minSelect),
+    maxSelect: String(value.maxSelect),
+    isActive: value.isActive,
+  };
+}
+
+function Field({
+  label,
+  children,
+  required,
 }: {
-  value: string; onChange: (value: string) => void; options: string[]; label: string; className?: string; placeholder?: string;
+  label: string;
+  children: ReactNode;
+  required?: boolean;
 }) {
   return (
-    <span className={`relative block ${className}`}>
-      <select aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="custom-select-arrow min-h-11 w-full appearance-none rounded-xl border border-bite-border bg-white py-2 pl-3 pr-10 text-sm font-normal text-bite-ink focus:border-bite-tomato focus:outline-none focus:ring-2 focus:ring-bite-tomato/15">
-        {placeholder ? <option value="" disabled>{placeholder}</option> : null}
-        {options.map(option => <option key={option} value={option}>{option === "all" ? "Semua" : option}</option>)}
+    <label className="block text-sm font-semibold">
+      {label}{required ? " *" : ""}
+      <span className="mt-1 block">{children}</span>
+    </label>
+  );
+}
+
+function Select({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  label: string;
+}) {
+  return (
+    <span className="relative block">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-11 w-full appearance-none rounded-xl border border-bite-border bg-white px-3 pr-10 text-sm focus:border-bite-tomato focus:outline-none"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
       </select>
       <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-bite-muted" />
     </span>
   );
 }
 
-function NumberStepper({ value, onChange, label, min = 0 }: { value: string; onChange: (value: string) => void; label: string; min?: number }) {
-  const number = Number(value) || 0;
-  return (
-    <span className="relative mt-1 block">
-      <input aria-label={label} required type="number" min={min} value={value} onChange={event => onChange(event.target.value)} className="min-h-11 w-full rounded-xl border border-bite-border bg-white py-2 pl-3 pr-12 text-sm font-normal focus:border-bite-tomato focus:outline-none focus:ring-2 focus:ring-bite-tomato/15" />
-      <span className="absolute inset-y-1 right-1 flex flex-col overflow-hidden rounded-lg border border-bite-border">
-        <button type="button" aria-label={`Kurangi ${label}`} onClick={() => onChange(String(Math.max(min, number - 1)))} className="flex flex-1 items-center justify-center px-2 text-bite-muted hover:bg-bite-surface"><Minus size={12} /></button>
-        <button type="button" aria-label={`Tambah ${label}`} onClick={() => onChange(String(number + 1))} className="flex flex-1 items-center justify-center border-t border-bite-border px-2 text-bite-muted hover:bg-bite-surface"><Plus size={12} /></button>
-      </span>
-    </span>
-  );
-}
-
-export default function CatalogManager({ kind }: { kind: Kind }) {
-  const cfg = config[kind];
-  const [rows, setRows] = useState(cfg.seed);
+export default function CatalogManager({ kind }: { kind: CatalogKind }) {
+  const cfg = titles[kind];
+  const [rows, setRows] = useState<Row[]>([]);
+  const [restaurants, setRestaurants] = useState<RestaurantRow[]>([]);
+  const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Row | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [open, setOpen] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [optionName, setOptionName] = useState("");
-  const [optionPrice, setOptionPrice] = useState("0");
+  const [editing, setEditing] = useState<Row | null>(null);
+  const [viewing, setViewing] = useState<Row | null>(null);
+  const [form, setForm] = useState<FormValues>({});
+  const [formOpen, setFormOpen] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [existingImageUrl, setExistingImageUrl] = useState("");
+  const [imagePreview, setImagePreview] = useState("");
+  const [optionEditing, setOptionEditing] = useState<VariantOptionRow | null>(null);
+  const [optionForm, setOptionForm] = useState({ name: "", additionalPrice: "0", isActive: true });
 
-  const filtered = useMemo(() => rows.filter(row =>
-    Object.values(row).join(" ").toLocaleLowerCase("id").includes(search.toLocaleLowerCase("id"))), [rows, search]);
-  const pageRows = filtered.slice((page - 1) * 6, page * 6);
-  const start = (row?: Row) => {
-    setEditing(row ?? null);
-    setForm(row ? Object.fromEntries(cfg.fields.map(field => [field.key, row[field.key] ?? ""])) : {
-      status: "Aktif", required: "Opsional", minSelect: "0", maxSelect: "1", options: "",
-    });
-    setOptionName(""); setError(""); setOpen(true);
+  const load = useCallback(async (nextPage = page) => {
+    await Promise.resolve();
+    setLoading(true);
+    setError("");
+    try {
+      if (kind === "restaurants") {
+        const params = new URLSearchParams({ page: String(nextPage), pageSize: "10", keyword: search });
+        const result = await catalogService.listRestaurants(params);
+        setRows(result.items);
+        setTotal(result.pagination?.total ?? result.items.length);
+      } else if (kind === "menus") {
+        const params = new URLSearchParams({ page: String(nextPage), pageSize: "10", keyword: search });
+        const result = await catalogService.listProducts(params);
+        setRows(result.items);
+        setTotal(result.pagination?.total ?? result.items.length);
+      } else if (kind === "categories") {
+        const result = await catalogService.listCategories();
+        setRows(result.items);
+        setTotal(result.items.length);
+      } else if (selectedProductId) {
+        const result = await catalogService.listVariantGroups(selectedProductId);
+        const groups = await Promise.all(result.items.map(async (group) => {
+          const options = await catalogService.listVariantOptions(group.id);
+          return { ...group, options: options.items };
+        }));
+        setRows(groups);
+        setTotal(groups.length);
+      } else {
+        setRows([]);
+        setTotal(0);
+      }
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [kind, page, search, selectedProductId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadChoices() {
+      try {
+        const [restaurantResult, categoryResult, productResult] = await Promise.all([
+          catalogService.listRestaurants(new URLSearchParams({ page: "1", pageSize: "100" })),
+          catalogService.listCategories(),
+          catalogService.listProducts(new URLSearchParams({ page: "1", pageSize: "100" })),
+        ]);
+        if (!active) return;
+        setRestaurants(restaurantResult.items);
+        setCategories(categoryResult.items);
+        setProducts(productResult.items);
+        if (kind === "variants" && !selectedProductId && productResult.items[0]) {
+          setSelectedProductId(productResult.items[0].id);
+        }
+      } catch (caught) {
+        if (active) setError(message(caught));
+      }
+    }
+    void loadChoices();
+    return () => { active = false; };
+  }, [kind, selectedProductId]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
+  const filtered = useMemo(() => {
+    if (kind === "categories" || kind === "variants") {
+      const term = search.trim().toLocaleLowerCase("id");
+      return rows.filter((row) => JSON.stringify(row).toLocaleLowerCase("id").includes(term));
+    }
+    return rows;
+  }, [kind, rows, search]);
+
+  const openForm = (row: Row | null = null) => {
+    setEditing(row);
+    setForm(toForm(row, kind));
+    const url =
+      kind === "restaurants"
+        ? (row as RestaurantRow | null)?.imageUrl ?? ""
+        : kind === "menus"
+          ? (row as ProductRow | null)?.imageUrl ?? ""
+          : "";
+    setExistingImageUrl(url);
+    setImagePreview(url);
+    setImageFile(null);
+    setError("");
+    setFormOpen(true);
   };
-  const variantOptions = (form.options ?? "").split(",").map(value => value.trim()).filter(Boolean);
-  const updateVariantOptions = (options: string[]) => setForm(current => ({ ...current, options: options.join(", ") }));
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  function selectImage(file?: File) {
+    if (!file) return;
+    const extension = file.name.split(".").pop()?.toLocaleLowerCase();
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (
+      !["jpg", "jpeg", "png", "webp"].includes(extension ?? "") ||
+      (file.type && !allowedTypes.includes(file.type))
+    ) {
+      setError("Format gambar harus JPG/JPEG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Ukuran gambar maksimal 5 MB.");
+      return;
+    }
+    setError("");
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  }
+
+  function cancelImageSelection() {
+    setImageFile(null);
+    setImagePreview(existingImageUrl);
+  }
+
+  async function deleteExistingImage() {
+    if (!editing || !existingImageUrl) return;
+    if (!window.confirm("Hapus gambar katalog ini? Tindakan ini tidak dapat dibatalkan.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const entity = kind === "restaurants" ? "restaurants" : "products";
+      await catalogService.deleteCatalogImage(entity, editing.id);
+      setExistingImageUrl("");
+      setImagePreview("");
+      setImageFile(null);
+      setForm((current) => ({ ...current, imageUrl: "" }));
+      setEditing((current) =>
+        current ? ({ ...current, imageUrl: null } as Row) : null
+      );
+      setNotice("Gambar katalog berhasil dihapus.");
+      await load();
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const missing = cfg.fields.find(field => field.required && !form[field.key]?.trim());
-    if (missing) { setError(`${missing.label} wajib diisi.`); return; }
-    if (kind === "variants" && Number(form.maxSelect) < Number(form.minSelect)) { setError("Maks pilihan harus sama atau lebih besar dari min pilihan."); return; }
-    if (kind === "variants" && form.required === "Wajib" && Number(form.minSelect) < 1) { setError("Grup wajib harus memiliki minimal satu pilihan."); return; }
-    const row = { id: editing?.id ?? newId(), ...form };
-    setRows(current => editing ? current.map(item => item.id === editing.id ? row : item) : [row, ...current]);
-    setOpen(false); setNotice(editing ? "Perubahan tersimpan di sesi ini." : "Data berhasil ditambahkan.");
+    setBusy(true);
+    setError("");
+    try {
+      let savedId = editing?.id ?? "";
+      if (kind === "restaurants") {
+        const body = {
+          name: String(form.name).trim(),
+          slug: String(form.slug ?? "").trim() || undefined,
+          description: String(form.description ?? "").trim() || null,
+          address: String(form.address ?? "").trim() || null,
+          isActive: asBoolean(form.isActive),
+        };
+        if (!body.name) throw new Error("Restaurant name is required.");
+        if (editing) {
+          await catalogService.updateRestaurant(editing.id, body);
+        } else {
+          const created = await catalogService.createRestaurant(body);
+          savedId = created.id;
+        }
+      } else if (kind === "menus") {
+        const body = {
+          restaurantId: String(form.restaurantId),
+          categoryId: String(form.categoryId || "") || null,
+          name: String(form.name).trim(),
+          description: String(form.description ?? "").trim() || null,
+          isActive: asBoolean(form.isActive),
+        };
+        if (!body.restaurantId || !body.name) throw new Error("Restaurant and menu name are required.");
+        if (editing) {
+          await catalogService.updateProduct(editing.id, body);
+        } else {
+          const created = await catalogService.createProduct(body);
+          savedId = created.id;
+        }
+      } else if (kind === "categories") {
+        const body = {
+          name: String(form.name).trim(),
+          description: String(form.description ?? "").trim() || null,
+          isActive: asBoolean(form.isActive),
+        };
+        if (!body.name) throw new Error("Category name is required.");
+        if (editing) await catalogService.updateCategory(editing.id, body);
+        else await catalogService.createCategory(body);
+      } else {
+        const minSelect = Number(form.minSelect);
+        const maxSelect = Number(form.maxSelect);
+        if (!String(form.name).trim()) throw new Error("Group name is required.");
+        if (!Number.isInteger(minSelect) || !Number.isInteger(maxSelect) || minSelect < 0 || maxSelect < 1 || maxSelect < minSelect) {
+          throw new Error("Rentang pilihan tidak valid.");
+        }
+        const body = {
+          name: String(form.name).trim(),
+          isRequired: asBoolean(form.isRequired),
+          minSelect,
+          maxSelect,
+          isActive: asBoolean(form.isActive),
+        };
+        if (editing) await catalogService.updateVariantGroup(editing.id, body);
+        else await catalogService.createVariantGroup(selectedProductId, body);
+      }
+      if (imageFile && (kind === "restaurants" || kind === "menus")) {
+        const entity = kind === "restaurants" ? "restaurants" : "products";
+        await catalogService.uploadCatalogImage(entity, savedId, imageFile);
+      }
+      setFormOpen(false);
+      setImageFile(null);
+      setImagePreview("");
+      setNotice(
+        imageFile
+          ? "Data and image saved."
+          : editing
+            ? "Changes saved."
+            : "Item added."
+      );
+      await load();
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function remove(row: Row) {
-    if (!window.confirm(`Hapus “${row.name}”?`)) return;
-    setRows(current => current.filter(item => item.id !== row.id)); setNotice("Data berhasil dihapus dari sesi ini.");
+  async function remove(row: Row) {
+    if (!window.confirm(`Delete “${row.name}”? This action cannot be undone.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (kind === "restaurants") await catalogService.deleteRestaurant(row.id);
+      if (kind === "menus") await catalogService.deleteProduct(row.id);
+      if (kind === "categories") await catalogService.deleteCategory(row.id);
+      if (kind === "variants") await catalogService.deleteVariantGroup(row.id);
+      setNotice("Item deleted.");
+      await load();
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function renderField(field: Field) {
-    const value = form[field.key] ?? "";
-    if (field.type === "select") {
-      const options = [...new Set([...(field.options ?? []), ...(value ? [value] : [])])];
-      return <Dropdown label={field.label} value={value} onChange={next => setForm(current => ({ ...current, [field.key]: next }))} options={options} placeholder={`Pilih ${field.label.toLocaleLowerCase("id")}`} />;
+  async function saveOption(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!viewing || kind !== "variants") return;
+    const group = viewing as VariantGroupRow;
+    const additionalPrice = Number(optionForm.additionalPrice);
+    if (!optionForm.name.trim() || !Number.isFinite(additionalPrice) || additionalPrice < 0) {
+      setError("Nama opsi dan tambahan harga harus valid.");
+      return;
     }
-    if (field.type === "number") {
-      return <NumberStepper label={field.label} value={value || "0"} onChange={next => setForm(current => ({ ...current, [field.key]: next }))} />;
+    setBusy(true);
+    setError("");
+    try {
+      const body = {
+        name: optionForm.name.trim(),
+        additionalPrice,
+        isActive: optionForm.isActive,
+      };
+      if (optionEditing) await catalogService.updateVariantOption(optionEditing.id, body);
+      else await catalogService.createVariantOption(group.id, body);
+      setOptionEditing(null);
+      setOptionForm({ name: "", additionalPrice: "0", isActive: true });
+      setNotice("Option saved.");
+      await load();
+      const updated = await catalogService.listVariantOptions(group.id);
+      setViewing({ ...group, options: updated.items });
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
     }
-    return <input required={field.required} value={value} onChange={event => setForm(current => ({ ...current, [field.key]: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-bite-border px-3 font-normal" />;
   }
+
+  async function removeOption(option: VariantOptionRow) {
+    if (!window.confirm(`Delete option “${option.name}”?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await catalogService.deleteVariantOption(option.id);
+      setNotice("Option deleted.");
+      await load();
+      if (viewing) {
+        const updated = await catalogService.listVariantOptions(viewing.id);
+        setViewing({ ...viewing, options: updated.items });
+      }
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const pageCount = Math.max(1, Math.ceil(total / 10));
+  const selectedProduct = products.find((item) => item.id === selectedProductId);
 
   return (
     <section className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div><p className="text-sm font-semibold text-bite-tomato">Admin · Katalog demo</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-bite-ink">{cfg.title}</h1><p className="mt-2 text-sm text-bite-muted">{cfg.description} Perubahan tersimpan selama halaman ini aktif.</p></div>
-        <button onClick={() => start()} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-bite-tomato px-3 text-xs font-semibold text-white hover:bg-bite-tomato-hover"><Plus size={17} />Tambah {kind === "menus" ? "menu" : kind === "restaurants" ? "restoran" : kind === "variants" ? "grup" : "kategori"}</button>
+        <div>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-bite-ink">{cfg.title}</h1>
+          <p className="mt-2 text-sm text-bite-muted">{cfg.description}</p>
+        </div>
+        <button
+          disabled={busy || (kind === "variants" && !selectedProductId)}
+          onClick={() => openForm()}
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-bite-tomato px-3 text-xs font-semibold text-white disabled:opacity-40"
+        >
+          <Plus size={17} />Add {kind === "menus" ? "menu item" : kind === "restaurants" ? "restaurant" : kind === "variants" ? "group" : "category"}
+        </button>
       </div>
+
       {notice && <p role="status" className="rounded-xl bg-bite-green-soft px-4 py-3 text-sm text-bite-green"><Check className="mr-2 inline" size={16} />{notice}</p>}
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>}
+
+      {kind === "variants" && (
+        <div className="rounded-2xl border border-bite-border bg-white p-4">
+          <Field label="Select product">
+            <Select
+              label="Select product"
+              value={selectedProductId}
+              onChange={(value) => { setSelectedProductId(value); setPage(1); }}
+              options={[
+                { value: "", label: "Select product" },
+                ...products.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
+          </Field>
+          {selectedProduct && <p className="mt-2 text-xs text-bite-muted">Grup varian untuk {selectedProduct.name}</p>}
+        </div>
+      )}
 
       <div className="rounded-2xl border border-bite-border bg-white p-3">
-        <label className="flex min-h-10 items-center gap-2 rounded-full border border-bite-border px-3"><Search size={15} /><span className="sr-only">Cari</span><input className="min-w-0 flex-1 outline-none" placeholder={`Cari ${cfg.title.toLocaleLowerCase("id")}`} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
+        <label className="flex min-h-10 items-center gap-2 rounded-full border border-bite-border px-3">
+          <Search size={15} />
+          <input
+            className="min-w-0 flex-1 outline-none"
+            placeholder={`Cari ${cfg.title.toLocaleLowerCase("id")}`}
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+          />
+        </label>
       </div>
 
-      {pageRows.length ? <div className="overflow-hidden rounded-2xl border border-bite-border bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="bg-bite-surface text-xs uppercase tracking-wide text-bite-muted"><tr>{cfg.fields.map(field => <th key={field.key} className="px-4 py-3">{labels[field.key] ?? field.label}</th>)}<th className="px-4 py-3">Aksi</th></tr></thead><tbody>{pageRows.map(row => <tr key={row.id} className="border-t border-bite-border">{cfg.fields.map(field => <td key={field.key} className="max-w-[220px] truncate px-4 py-3 text-bite-ink">{row[field.key] || "—"}</td>)}<td className="px-4 py-3"><div className="flex gap-1"><button aria-label={`Edit ${row.name}`} onClick={() => start(row)} className="rounded-full p-2 text-bite-ink hover:bg-bite-surface"><Pencil size={15} /></button><button aria-label={`Hapus ${row.name}`} onClick={() => remove(row)} className="rounded-full p-2 text-bite-tomato hover:bg-bite-orange-soft"><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div><div className="flex items-center justify-between border-t border-bite-border px-4 py-3 text-sm"><span className="text-bite-muted">{filtered.length} data</span><div className="flex items-center gap-1.5"><button aria-label="Halaman sebelumnya" title="Sebelumnya" disabled={page === 1} onClick={() => setPage(current => current - 1)} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronLeft size={16}/></button><span className="px-2 text-xs tabular-nums">{page} / {Math.max(1, Math.ceil(filtered.length / 6))}</span><button aria-label="Halaman berikutnya" title="Berikutnya" disabled={page * 6 >= filtered.length} onClick={() => setPage(current => current + 1)} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronRight size={16}/></button></div></div></div> : <EmptyState title="Data tidak ditemukan" description="Ubah pencarian atau tambahkan data katalog baru." />}
+      {loading ? (
+        <div className="rounded-2xl border border-bite-border bg-white p-8 text-center text-sm text-bite-muted">Loading catalog…</div>
+      ) : filtered.length ? (
+        <div className="overflow-hidden rounded-2xl border border-bite-border bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="bg-bite-surface text-xs uppercase tracking-wide text-bite-muted">
+                <tr>
+                  <th className="px-4 py-3">Nama</th>
+                  <th className="px-4 py-3">{kind === "menus" ? "Restaurant" : kind === "variants" ? "Rules" : "Details"}</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((row) => {
+                  const product = kind === "menus" ? (row as ProductRow) : null;
+                  const group = kind === "variants" ? (row as VariantGroupRow) : null;
+                  const detail = kind === "restaurants"
+                    ? (row as RestaurantRow).address || (row as RestaurantRow).slug || "—"
+                    : kind === "categories"
+                      ? (row as CategoryRow).description || "—"
+                      : product
+                        ? restaurants.find((item) => item.id === product.restaurantId)?.name || product.category?.name || "—"
+                        : group
+                          ? `${group.isRequired ? "Required" : "Optional"} · ${group.minSelect}-${group.maxSelect}`
+                          : "—";
+                  return (
+                    <tr key={row.id} className="border-t border-bite-border">
+                      <td className="max-w-[260px] truncate px-4 py-3 font-semibold text-bite-ink">{row.name}</td>
+                      <td className="max-w-[260px] truncate px-4 py-3 text-bite-muted">{detail}</td>
+                      <td className="px-4 py-3">{statusLabel(row.isActive)}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1">
+                          <button aria-label={`Detail ${row.name}`} onClick={() => setViewing(row)} className="rounded-full p-2 hover:bg-bite-surface"><Eye size={15} /></button>
+                          <button aria-label={`Edit ${row.name}`} onClick={() => openForm(row)} className="rounded-full p-2 hover:bg-bite-surface"><Pencil size={15} /></button>
+                          <button aria-label={`Hapus ${row.name}`} disabled={busy} onClick={() => void remove(row)} className="rounded-full p-2 text-bite-tomato hover:bg-bite-orange-soft"><Trash2 size={15} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between border-t border-bite-border px-4 py-3 text-sm">
+            <span className="text-bite-muted">{total} items</span>
+            <div className="flex items-center gap-1.5">
+              <button aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronLeft size={16} /></button>
+              <span className="px-2 text-xs tabular-nums">{page} / {pageCount}</span>
+              <button aria-label="Halaman berikutnya" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronRight size={16} /></button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <EmptyState title="No items found" description={kind === "variants" && !selectedProductId ? "Select a product to see its option groups." : "Change your search or add a catalog item."} />
+      )}
 
-      {open && <div className="fixed inset-0 z-[200] grid place-items-center bg-bite-ink/45 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="catalog-form-title" className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-white p-5 shadow-xl sm:p-7"><div className="flex justify-between"><h2 id="catalog-form-title" className="text-xl font-bold">{editing ? "Edit" : "Tambah"} {cfg.title.toLocaleLowerCase("id")}</h2><button type="button" onClick={() => setOpen(false)} aria-label="Tutup form">✕</button></div><form className="mt-5 space-y-4" onSubmit={save}>
-        {cfg.fields.filter(field => (!field.editOnly || Boolean(editing)) && (kind !== "variants" || field.key !== "options")).map(field => <label key={field.key} className="block text-sm font-semibold">{field.label}{field.required ? " *" : ""}<span className="mt-1 block">{renderField(field)}</span></label>)}
-        {kind === "variants" && <fieldset className="rounded-xl border border-bite-border p-3"><legend className="px-1 text-sm font-bold">Kelola opsi dan tambahan harga</legend><div className="space-y-2">{variantOptions.map((item, index) => <div key={`${index}-${item}`} className="flex gap-2"><input aria-label={`Opsi ${index + 1} dan harga`} value={item} onChange={event => updateVariantOptions(variantOptions.map((option, itemIndex) => itemIndex === index ? event.target.value : option))} className="min-h-10 min-w-0 flex-1 rounded-lg border border-bite-border px-3 text-sm" /><button type="button" onClick={() => updateVariantOptions(variantOptions.filter((_, itemIndex) => itemIndex !== index))} className="rounded-lg px-3 text-sm font-semibold text-bite-tomato hover:bg-bite-orange-soft">Hapus</button></div>)}</div><div className="mt-3 grid grid-cols-[1fr_140px_auto] items-end gap-2"><label className="text-xs font-semibold">Nama opsi<input value={optionName} onChange={event => setOptionName(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-bite-border px-3 text-sm font-normal" /></label><label className="text-xs font-semibold">Tambahan harga<NumberStepper label="Tambahan harga opsi" value={optionPrice} onChange={setOptionPrice} /></label><button type="button" onClick={() => { if (optionName.trim()) { updateVariantOptions([...variantOptions, `${optionName.trim()}:${Number(optionPrice) || 0}`]); setOptionName(""); setOptionPrice("0"); } }} className="min-h-10 rounded-lg bg-bite-surface px-3 text-sm font-semibold">Tambah</button></div></fieldset>}
-        {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}<div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setOpen(false)} className="min-h-9 rounded-lg border px-3 text-xs">Batal</button><button className="min-h-9 rounded-lg bg-bite-tomato px-3 text-xs font-bold text-white">Simpan</button></div>
-      </form></section></div>}
+      {formOpen && (
+        <div className="fixed inset-0 z-[200] grid place-items-center bg-bite-ink/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}>
+          <section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-white p-5 shadow-xl sm:p-7">
+            <h2 className="text-xl font-bold">{editing ? "Edit" : "Add"} {cfg.title.toLocaleLowerCase("en")}</h2>
+            <form className="mt-5 space-y-4" onSubmit={save}>
+              <Field label="Nama" required><input required value={String(form.name ?? "")} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} className="min-h-11 w-full rounded-xl border border-bite-border px-3" /></Field>
+              {kind === "restaurants" && (
+                <>
+                  {kind === "restaurants" && editing ? <Field label="Slug"><input value={String(form.slug ?? "")} onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))} className="min-h-11 w-full rounded-xl border border-bite-border px-3" /></Field> : null}
+                  <Field label="Alamat"><input value={String(form.address ?? "")} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} className="min-h-11 w-full rounded-xl border border-bite-border px-3" /></Field>
+                </>
+              )}
+              {kind === "menus" && (
+                <>
+                  <Field label="Restaurant" required><Select label="Restaurant" value={String(form.restaurantId ?? "")} onChange={(value) => setForm((current) => ({ ...current, restaurantId: value }))} options={[{ value: "", label: "Select restaurant" }, ...restaurants.map((item) => ({ value: item.id, label: item.name }))]} /></Field>
+                  <Field label="Category"><Select label="Category" value={String(form.categoryId ?? "")} onChange={(value) => setForm((current) => ({ ...current, categoryId: value }))} options={[{ value: "", label: "No category" }, ...categories.map((item) => ({ value: item.id, label: item.name }))]} /></Field>
+                </>
+              )}
+              {kind === "variants" && (
+                <>
+                  <Field label="Required selection"><Select label="Required selection" value={String(form.isRequired)} onChange={(value) => setForm((current) => ({ ...current, isRequired: value === "true" }))} options={[{ value: "false", label: "Optional" }, { value: "true", label: "Required" }]} /></Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Minimum selections" required><input required type="number" min="0" value={String(form.minSelect ?? "0")} onChange={(event) => setForm((current) => ({ ...current, minSelect: event.target.value }))} className="min-h-11 w-full rounded-xl border border-bite-border px-3" /></Field>
+                    <Field label="Maximum selections" required><input required type="number" min="1" value={String(form.maxSelect ?? "1")} onChange={(event) => setForm((current) => ({ ...current, maxSelect: event.target.value }))} className="min-h-11 w-full rounded-xl border border-bite-border px-3" /></Field>
+                  </div>
+                </>
+              )}
+              {(kind === "restaurants" || kind === "menus" || kind === "categories") && (
+                <>
+                  <Field label="Description"><textarea value={String(form.description ?? "")} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} className="min-h-24 w-full rounded-xl border border-bite-border px-3 py-2" /></Field>
+                  {(kind === "restaurants" || kind === "menus") && (
+                    <Field label={kind === "restaurants" ? "Gambar restoran" : "Gambar menu"}>
+                      <div
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          selectImage(event.dataTransfer.files?.[0]);
+                        }}
+                        className="rounded-2xl border-2 border-dashed border-bite-border bg-bite-surface p-4"
+                      >
+                        {imagePreview ? (
+                          <FoodPhoto
+                            alt={kind === "restaurants" ? "Preview gambar restoran" : "Preview gambar menu"}
+                            imageUrl={imagePreview}
+                            className="h-48 w-full rounded-xl"
+                          />
+                        ) : (
+                          <div className="flex h-48 flex-col items-center justify-center text-bite-muted">
+                            <ImagePlus size={28} />
+                            <p className="mt-2 text-sm">Seret gambar ke sini atau pilih file</p>
+                          </div>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <label className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-bite-tomato px-3 text-xs font-bold text-white">
+                            Choose image
+                            <input
+                              type="file"
+                              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              disabled={busy}
+                              onChange={(event) => selectImage(event.target.files?.[0])}
+                            />
+                          </label>
+                          {imageFile && (
+                            <button type="button" onClick={cancelImageSelection} className="inline-flex min-h-9 items-center gap-1 rounded-lg border px-3 text-xs font-semibold">
+                              <X size={14} /> Remove selection
+                            </button>
+                          )}
+                          {editing && existingImageUrl && (
+                            <button type="button" disabled={busy} onClick={() => void deleteExistingImage()} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 disabled:opacity-40">
+                              Remove image
+                            </button>
+                          )}
+                        </div>
+                        <p className="mt-2 text-xs text-bite-muted">JPG/JPEG, PNG, atau WebP · maksimal 5 MB</p>
+                        {imageFile && <p className="mt-1 text-xs font-semibold">{imageFile.name}</p>}
+                      </div>
+                    </Field>
+                  )}
+                </>
+              )}
+              <Field label="Status"><Select label="Status" value={String(form.isActive)} onChange={(value) => setForm((current) => ({ ...current, isActive: value === "true" }))} options={[{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }]} /></Field>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setFormOpen(false)} className="min-h-9 rounded-lg border px-3 text-xs">Cancel</button>
+                <button disabled={busy} className="min-h-9 rounded-lg bg-bite-tomato px-3 text-xs font-bold text-white disabled:opacity-40">{busy ? "Saving…" : "Save"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {viewing && (
+        <div className="fixed inset-0 z-[200] grid place-items-center bg-bite-ink/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewing(null); }}>
+          <section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-5 shadow-xl sm:p-7">
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="text-xs font-semibold text-bite-tomato">Detail {cfg.title}</p><h2 className="mt-1 text-xl font-bold">{viewing.name}</h2></div>
+              <button onClick={() => setViewing(null)} aria-label="Tutup detail">✕</button>
+            </div>
+            <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+              {Object.entries(viewing).filter(([key]) => key !== "options").map(([key, value]) => (
+                <div key={key} className="rounded-xl bg-bite-surface p-3"><dt className="text-xs text-bite-muted">{key}</dt><dd className="mt-1 break-words font-semibold">{typeof value === "boolean" ? statusLabel(value) : String(value ?? "—")}</dd></div>
+              ))}
+            </dl>
+            {kind === "variants" && (
+              <div className="mt-6">
+                <h3 className="font-bold">Variant options</h3>
+                <div className="mt-3 space-y-2">
+                  {(viewing as VariantGroupRow).options.map((option) => (
+                    <div key={option.id} className="flex items-center justify-between gap-3 rounded-xl border border-bite-border p-3">
+                      <div><p className="font-semibold">{option.name}</p><p className="text-xs text-bite-muted">+Rp{option.additionalPrice.toLocaleString("id-ID")} · {statusLabel(option.isActive)}</p></div>
+                      <div className="flex gap-1">
+                        <button onClick={() => { setOptionEditing(option); setOptionForm({ name: option.name, additionalPrice: String(option.additionalPrice), isActive: option.isActive }); }} className="rounded-full p-2 hover:bg-bite-surface"><Pencil size={15} /></button>
+                        <button onClick={() => void removeOption(option)} className="rounded-full p-2 text-bite-tomato hover:bg-bite-orange-soft"><Trash2 size={15} /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={saveOption} className="mt-4 grid gap-3 rounded-xl bg-bite-surface p-3 sm:grid-cols-[1fr_150px_150px_auto]">
+                  <input required placeholder="Nama opsi" value={optionForm.name} onChange={(event) => setOptionForm((current) => ({ ...current, name: event.target.value }))} className="min-h-10 rounded-lg border border-bite-border px-3" />
+                  <input required type="number" min="0" placeholder="Additional price" value={optionForm.additionalPrice} onChange={(event) => setOptionForm((current) => ({ ...current, additionalPrice: event.target.value }))} className="min-h-10 rounded-lg border border-bite-border px-3" />
+                  <Select label="Option status" value={String(optionForm.isActive)} onChange={(value) => setOptionForm((current) => ({ ...current, isActive: value === "true" }))} options={[{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }]} />
+                  <button disabled={busy} className="min-h-10 rounded-lg bg-bite-tomato px-3 text-xs font-bold text-white disabled:opacity-40">{optionEditing ? "Update" : "Add"}</button>
+                </form>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </section>
   );
 }

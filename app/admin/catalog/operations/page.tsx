@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function CatalogOperationsPage() { return <LocalWorkspace area="catalog-ops" />; }
+import CatalogPriceOperations from "@/features/admin-dashboard/components/catalog-price-operations";
+export default function CatalogOperationsPage() { return <CatalogPriceOperations />; }
