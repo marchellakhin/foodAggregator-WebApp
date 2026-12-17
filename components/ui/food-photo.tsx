@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { Utensils } from "lucide-react";
 
@@ -36,13 +37,23 @@ export default function FoodPhoto({
     );
   }
 
+  const isAbsolutelyPositioned = className.split(/\s+/).includes("absolute");
+
   return (
-    <img
-      alt={alt}
-      src={imageUrl}
-      onError={() => setFailed(true)}
-      className={`object-cover ${className}`}
-      style={{ objectPosition: position }}
-    />
+    <div
+      className={className}
+      style={{ position: isAbsolutelyPositioned ? "absolute" : "relative" }}
+    >
+      <Image
+        alt={alt}
+        src={imageUrl}
+        fill
+        unoptimized
+        onError={() => setFailed(true)}
+        className="object-cover"
+        style={{ objectPosition: position }}
+        sizes="100vw"
+      />
+    </div>
   );
 }
