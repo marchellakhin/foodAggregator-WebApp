@@ -21,7 +21,6 @@ const VALID_INPUT = {
   orderId: "PROMO-TEST-001",
   idempotencyKey: "BNB-INV-TEST-001",
   grossAmount: 50000,
-  expiryStartTime: new Date("2026-12-15T00:00:00.000Z"),
   itemDetails: [
     {
       id: "package-basic",
@@ -200,7 +199,7 @@ test("mengirim customer details yang telah dinormalisasi", async () => {
   });
 });
 
-test("mengirim expiry transaksi dan halaman Snap selama tujuh hari", async () => {
+test("mempertahankan halaman Snap tujuh hari tanpa menimpa expiry channel pembayaran", async () => {
   const { fetchImpl, calls } = createMockFetch();
 
   await createSnapTransaction(VALID_INPUT, {
@@ -210,16 +209,27 @@ test("mengirim expiry transaksi dan halaman Snap selama tujuh hari", async () =>
 
   const body = JSON.parse(calls[0].options.body);
 
-  assert.deepEqual(body.expiry, {
-    start_time: "2026-12-15 07:00:00 +0700",
-    duration: 7,
-    unit: "day",
-  });
-
+  assert.equal(Object.hasOwn(body, "expiry"), false);
   assert.deepEqual(body.page_expiry, {
-    duration: 7,
-    unit: "day",
+    duration: 7 * 24 * 60,
+    unit: "minute",
   });
+});
+
+test("menggunakan sisa deadline invoice sebagai masa berlaku halaman Snap", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+
+  await createSnapTransaction(
+    { ...VALID_INPUT, pageExpiryMinutes: 240 },
+    { env: SANDBOX_ENV, fetchImpl }
+  );
+
+  const body = JSON.parse(calls[0].options.body);
+  assert.deepEqual(body.page_expiry, {
+    duration: 240,
+    unit: "minute",
+  });
+  assert.equal(Object.hasOwn(body, "expiry"), false);
 });
 
 test("mengirim callbacks finish dan error ke Snap", async () => {
@@ -520,17 +530,32 @@ test("menolak customer details dengan tipe yang salah", async () => {
   );
 });
 
-test("menolak waktu expiry yang tidak valid", async () => {
-  const { fetchImpl } = createMockFetch();
+test("menolak masa berlaku halaman Snap di bawah lima menit", async () => {
+  const { fetchImpl, calls } = createMockFetch();
 
   await assert.rejects(
     createSnapTransaction(
-      { ...VALID_INPUT, expiryStartTime: "invalid-date" },
+      { ...VALID_INPUT, pageExpiryMinutes: 4 },
       { env: SANDBOX_ENV, fetchImpl }
     ),
-    (error) =>
-      assertMidtransError(error, "INVALID_EXPIRY_START_TIME")
+    (error) => assertMidtransError(error, "INVALID_PAGE_EXPIRY", 400)
   );
+
+  assert.equal(calls.length, 0);
+});
+
+test("menolak masa berlaku halaman Snap yang melewati tujuh hari", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+
+  await assert.rejects(
+    createSnapTransaction(
+      { ...VALID_INPUT, pageExpiryMinutes: 7 * 24 * 60 + 1 },
+      { env: SANDBOX_ENV, fetchImpl }
+    ),
+    (error) => assertMidtransError(error, "INVALID_PAGE_EXPIRY", 400)
+  );
+
+  assert.equal(calls.length, 0);
 });
 
 test("menolak timeout di luar batas yang diperbolehkan", async () => {
