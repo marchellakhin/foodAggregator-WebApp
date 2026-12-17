@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
+import LoadingState from "@/components/ui/loading-state";
 import ProductDetailExperience from "@/features/explore/components/product-detail-experience";
 import { exploreService } from "@/features/explore/services";
 import type { ExploreProductResult } from "@/features/explore/services/explore-service";
@@ -14,10 +17,21 @@ function isProductNotFound(error: unknown): boolean {
   return candidate.status === 404 || candidate.code === "PRODUCT_NOT_FOUND";
 }
 
-export default async function MenuDetailPage({
+export default function MenuDetailPage(props: MenuDetailPageProps) {
+  return (
+    <Suspense fallback={<LoadingState label="Memuat detail menu..." />}>
+      <MenuDetailContent {...props} />
+    </Suspense>
+  );
+}
+
+async function MenuDetailContent({
   params,
   searchParams,
 }: MenuDetailPageProps) {
+  // Product and restaurant queries use request-time Supabase access.
+  await io();
+
   const { slug, menuId } = await params;
   const query = await searchParams;
   const restaurant = await exploreService.getRestaurantBySlug(slug);
