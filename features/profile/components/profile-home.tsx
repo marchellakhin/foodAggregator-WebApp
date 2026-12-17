@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bell, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import Card from "@/components/ui/card";
 import LogoutButton from "@/components/layout/logout-button";
 import { apiRequest } from "@/lib/api/client";
