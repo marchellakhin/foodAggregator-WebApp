@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function HistoryPage() { return <LocalWorkspace area="history" />; }
+import PersonalRecords from "@/features/profile/components/personal-records";
+export default function HistoryPage() { return <PersonalRecords kind="history" />; }

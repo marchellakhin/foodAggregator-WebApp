@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function FavoritesPage() { return <LocalWorkspace area="favorites" />; }
+import PersonalRecords from "@/features/profile/components/personal-records";
+export default function FavoritesPage() { return <PersonalRecords kind="favorites" />; }
