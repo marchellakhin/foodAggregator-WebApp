@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { House, UserRound } from "lucide-react";
+import { House, LayoutDashboard, UserRound } from "lucide-react";
 import Brand from "@/components/ui/brand";
 
 interface SessionState {
@@ -11,14 +11,23 @@ interface SessionState {
   role: "user" | "admin" | null;
 }
 
-const navLinks = [
+const baseNavLinks = [
   { href: "/explore", label: "Explore", icon: House },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
+const adminLink = {
+  href: "/admin",
+  label: "Dashboard",
+  icon: LayoutDashboard,
+};
 
 export default function UserHeader() {
   const pathname = usePathname();
   const [session, setSession] = useState<SessionState | null | undefined>(undefined);
+  const navLinks =
+    session?.role === "admin"
+      ? [baseNavLinks[0], adminLink, baseNavLinks[1]]
+      : baseNavLinks;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,12 +49,14 @@ export default function UserHeader() {
 
   return (
     <>
-      <header className="relative z-10 border-b border-bite-border/80 bg-background/95">
-        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Brand href="/" size="large" />
-          {session === undefined ? <span aria-hidden="true" className="h-8 w-24 rounded-full bg-bite-surface"/> : session ? null : <div className="flex items-center gap-1.5"><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-border bg-white px-3 text-xs font-semibold text-bite-ink transition-colors hover:bg-bite-surface" href="/auth/register">Daftar</Link><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-tomato bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover" href="/auth/login">Masuk</Link></div>}
-        </div>
-      </header>
+      {pathname.startsWith("/profile") || pathname.startsWith("/explore") ? null : (
+        <header className="relative z-10 border-b border-bite-border/80 bg-background/95">
+          <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            {pathname.startsWith("/explore") ? null : <Brand href="/" size="large" />}
+            {session === undefined ? <span aria-hidden="true" className="h-8 w-24 rounded-full bg-bite-surface"/> : session ? null : <div className="flex items-center gap-1.5"><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-border bg-white px-3 text-xs font-semibold text-bite-ink transition-colors hover:bg-bite-surface" href="/auth/register">Sign up</Link><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-tomato bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover" href="/auth/login">Log in</Link></div>}
+          </div>
+        </header>
+      )}
 
       <nav
         aria-label="Navigasi utama"

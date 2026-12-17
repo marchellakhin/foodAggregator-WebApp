@@ -81,22 +81,22 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
     <Card className="p-6 sm:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Masuk ke akunmu
+          Sign in to your account
         </h1>
         <p className="mt-2 text-sm leading-6 text-bite-muted">
-          Lanjutkan menemukan menu dan membandingkan harga.
+          Discover menus and compare prices.
         </p>
       </div>
 
       {oauthError ? (
         <Alert className="mb-5" variant="error">
           {oauthError === "google_unavailable"
-            ? "Google Sign-In belum dapat digunakan. Provider belum tersedia di konfigurasi Supabase."
-            : "Google Sign-In tidak berhasil. Coba lagi atau gunakan email dan password."}
+            ? "Google sign-in is unavailable. The provider is not configured."
+            : "Google sign-in failed. Try again or use your email and password."}
         </Alert>
       ) : null}
-      {result ? (
-        <Alert className="mb-5" variant={result.success ? "success" : "error"}>
+      {result && !result.success ? (
+        <Alert className="mb-5" variant="error">
           {result.message}
           {needsVerification ? (
             <>
@@ -105,7 +105,7 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
                 className="font-semibold underline underline-offset-2"
                 href={`/auth/verify-email?email=${encodeURIComponent(email)}`}
               >
-                Kirim ulang verifikasi
+                Resend verification email
               </Link>
             </>
           ) : null}
@@ -135,7 +135,7 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
           label="Password"
           name="password"
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="Masukkan password"
+          placeholder="Enter your password"
           required
           type="password"
           value={password}
@@ -148,13 +148,13 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
               onChange={(event) => setRememberEmail(event.target.checked)}
               type="checkbox"
             />
-            Ingat email saya
+          Remember my email
           </label>
           <Link
             className="inline-flex min-h-11 items-center font-semibold text-bite-tomato hover:underline"
             href="/auth/forgot-password"
           >
-            Lupa password?
+            Forgot password?
           </Link>
         </div>
         <Button className="w-full" isLoading={isSubmitting} type="submit">
@@ -164,7 +164,7 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
 
       <div className="my-5 flex items-center gap-3" role="separator">
         <span className="h-px flex-1 bg-bite-border" />
-        <span className="text-xs font-medium text-bite-muted">atau</span>
+        <span className="text-xs font-medium text-bite-muted">or</span>
         <span className="h-px flex-1 bg-bite-border" />
       </div>
 
@@ -183,9 +183,9 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
       </form>
 
       <p className="mt-6 text-center text-sm text-bite-muted">
-        Belum punya akun?{" "}
+        Don’t have an account?{" "}
         <Link className="font-semibold text-bite-tomato hover:underline" href="/auth/register">
-          Daftar
+          Sign up
         </Link>
       </p>
     </Card>
