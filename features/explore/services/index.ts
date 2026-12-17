@@ -6,9 +6,9 @@ const money = (value: number | null | undefined) => value == null ? "Unavailable
 const iconFor = (name: string): ExploreCategory["icon"] => {
   const value = name.toLocaleLowerCase("id-ID");
   if (/kopi|minum|teh/.test(value)) return "coffee";
-  if (/mie|mi|bakso|soto/.test(value)) return "noodles";
-  if (/dessert|manis|kue|es/.test(value)) return "sweet";
-  if (/western|pizza|burger/.test(value)) return "western";
+  if (/western|pizza|burger|pasta/.test(value)) return "western";
+  if (/dessert|manis|roti|kue|camilan|gorengan/.test(value)) return "sweet";
+  if (/mie|bakmi|bakso|soto|sup|rawon|berkuah/.test(value)) return "noodles";
   return "rice";
 };
 const mapMenu = (product: any): MenuItem => {

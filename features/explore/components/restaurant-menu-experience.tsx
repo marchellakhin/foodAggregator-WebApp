@@ -21,9 +21,18 @@ export default function RestaurantMenuExperience({
 }) {
   useEffect(() => { void apiRequest("/api/history", { method: "POST", body: JSON.stringify({ activityType: "restaurant_view", restaurantId: restaurant.id }) }).catch(() => {}); }, [restaurant.id]);
   const searchParams = new URLSearchParams(navigationState);
+  const menuCategories = useMemo(
+    () => [...new Set(restaurant.menus.map((menu) => menu.category ?? "Main menu"))],
+    [restaurant.menus],
+  );
+  const requestedCategory = searchParams.get("menuCategory") ?? searchParams.get("category");
+  const initialMenuCategory =
+    requestedCategory && menuCategories.includes(requestedCategory)
+      ? requestedCategory
+      : "All categories";
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [platform, setPlatform] = useState<PlatformFilter>((searchParams.get("platform") as PlatformFilter) ?? "all");
-  const [category, setCategory] = useState(searchParams.get("menuCategory") ?? "All categories");
+  const [category, setCategory] = useState(initialMenuCategory);
   const menus = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
     return restaurant.menus.filter((menu) =>
@@ -32,12 +41,14 @@ export default function RestaurantMenuExperience({
   }, [query, category, restaurant.menus]);
   const platforms: Array<"gofood" | "grabfood"> =
     platform === "all" ? ["gofood", "grabfood"] : [platform];
+  const activeExploreCategory = category === "All categories" ? "all" : category;
   const returnParams = new URLSearchParams({ ...navigationState, q: query });
   if (platform !== "all") returnParams.set("platform", platform);
   else returnParams.delete("platform");
+  returnParams.set("category", activeExploreCategory);
   const backHref = searchParams.get("source") === "search"
     ? `/search?${returnParams.toString()}`
-    : `/explore?${new URLSearchParams({ q: query, category: searchParams.get("category") ?? "all" }).toString()}`;
+    : `/explore?${new URLSearchParams({ q: query, category: activeExploreCategory }).toString()}`;
 
   return (
     <div className="space-y-8">
@@ -124,7 +135,7 @@ export default function RestaurantMenuExperience({
         </div>
 
         <div className="mb-5 flex gap-2 overflow-x-auto whitespace-nowrap pb-1" aria-label="Filter menu categories">
-          {["All categories", ...new Set(restaurant.menus.map(menu => menu.category ?? "Main menu"))].map(item => <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold ${category === item ? "border-bite-orange-soft bg-bite-orange-soft text-bite-tomato" : "border-bite-border bg-white text-bite-muted hover:bg-bite-surface"}`}>{item}</button>)}
+          {["All categories", ...menuCategories].map(item => <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold ${category === item ? "border-bite-orange-soft bg-bite-orange-soft text-bite-tomato" : "border-bite-border bg-white text-bite-muted hover:bg-bite-surface"}`}>{item}</button>)}
         </div>
 
         {menus.length ? (
