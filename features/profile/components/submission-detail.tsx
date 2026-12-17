@@ -28,6 +28,14 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+async function fetchSubmissionDetail(id: string): Promise<{ detail: Detail; files: Attachment[] }> {
+  const [detail, attachments] = await Promise.all([
+    apiRequest<Detail>(`/api/umkm/submissions/${id}`),
+    apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`),
+  ]);
+  return { detail, files: attachments.items };
+}
+
 export default function SubmissionDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -42,13 +50,10 @@ export default function SubmissionDetail({ id }: { id: string }) {
     setLoading(true);
     setError("");
     try {
-      const [data, attachments] = await Promise.all([
-        apiRequest<Detail>(`/api/umkm/submissions/${id}`),
-        apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`),
-      ]);
-      setDetail(data);
-      setFiles(attachments.items);
-      setDetailsDraft(JSON.stringify(data.details, null, 2));
+      const result = await fetchSubmissionDetail(id);
+      setDetail(result.detail);
+      setFiles(result.files);
+      setDetailsDraft(JSON.stringify(result.detail.details, null, 2));
     } catch (caught) {
       setError(errorMessage(caught, "Detail pengajuan gagal dimuat."));
     } finally {
@@ -57,8 +62,22 @@ export default function SubmissionDetail({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    fetchSubmissionDetail(id)
+      .then((result) => {
+        if (!active) return;
+        setDetail(result.detail);
+        setFiles(result.files);
+        setDetailsDraft(JSON.stringify(result.detail.details, null, 2));
+      })
+      .catch((caught: unknown) => {
+        if (active) setError(errorMessage(caught, "Detail pengajuan gagal dimuat."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [id]);
 
   useEffect(() => {
     return () => {

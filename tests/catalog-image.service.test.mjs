@@ -39,11 +39,9 @@ function makeSupabase({
   };
 
   function queryBuilder(table, mode = "select") {
-    let selectColumns = "";
     let isReferenceCheck = false;
     const builder = {
       select(columns) {
-        selectColumns = columns;
         isReferenceCheck = columns === "id";
         return builder;
       },

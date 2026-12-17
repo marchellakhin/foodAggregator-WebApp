@@ -109,6 +109,39 @@ function toForm(row: Row | null, kind: CatalogKind): FormValues {
   };
 }
 
+async function fetchCatalogRows(
+  kind: CatalogKind,
+  nextPage: number,
+  search: string,
+  selectedProductId: string
+): Promise<{ rows: Row[]; total: number }> {
+  if (kind === "restaurants") {
+    const params = new URLSearchParams({ page: String(nextPage), pageSize: "10", keyword: search });
+    const result = await catalogService.listRestaurants(params);
+    return { rows: result.items, total: result.pagination?.total ?? result.items.length };
+  }
+
+  if (kind === "menus") {
+    const params = new URLSearchParams({ page: String(nextPage), pageSize: "10", keyword: search });
+    const result = await catalogService.listProducts(params);
+    return { rows: result.items, total: result.pagination?.total ?? result.items.length };
+  }
+
+  if (kind === "categories") {
+    const result = await catalogService.listCategories();
+    return { rows: result.items, total: result.items.length };
+  }
+
+  if (!selectedProductId) return { rows: [], total: 0 };
+
+  const result = await catalogService.listVariantGroups(selectedProductId);
+  const groups = await Promise.all(result.items.map(async (group) => {
+    const options = await catalogService.listVariantOptions(group.id);
+    return { ...group, options: options.items };
+  }));
+  return { rows: groups, total: groups.length };
+}
+
 function Field({
   label,
   children,
@@ -179,36 +212,12 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
   const [optionForm, setOptionForm] = useState({ name: "", additionalPrice: "0", isActive: true });
 
   const load = useCallback(async (nextPage = page) => {
-    await Promise.resolve();
     setLoading(true);
     setError("");
     try {
-      if (kind === "restaurants") {
-        const params = new URLSearchParams({ page: String(nextPage), pageSize: "10", keyword: search });
-        const result = await catalogService.listRestaurants(params);
-        setRows(result.items);
-        setTotal(result.pagination?.total ?? result.items.length);
-      } else if (kind === "menus") {
-        const params = new URLSearchParams({ page: String(nextPage), pageSize: "10", keyword: search });
-        const result = await catalogService.listProducts(params);
-        setRows(result.items);
-        setTotal(result.pagination?.total ?? result.items.length);
-      } else if (kind === "categories") {
-        const result = await catalogService.listCategories();
-        setRows(result.items);
-        setTotal(result.items.length);
-      } else if (selectedProductId) {
-        const result = await catalogService.listVariantGroups(selectedProductId);
-        const groups = await Promise.all(result.items.map(async (group) => {
-          const options = await catalogService.listVariantOptions(group.id);
-          return { ...group, options: options.items };
-        }));
-        setRows(groups);
-        setTotal(groups.length);
-      } else {
-        setRows([]);
-        setTotal(0);
-      }
+      const result = await fetchCatalogRows(kind, nextPage, search, selectedProductId);
+      setRows(result.rows);
+      setTotal(result.total);
     } catch (caught) {
       setError(message(caught));
     } finally {
@@ -217,8 +226,22 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
   }, [kind, page, search, selectedProductId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    fetchCatalogRows(kind, page, search, selectedProductId)
+      .then((result) => {
+        if (!active) return;
+        setRows(result.rows);
+        setTotal(result.total);
+      })
+      .catch((caught: unknown) => {
+        if (active) setError(message(caught));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [kind, page, search, selectedProductId]);
 
   useEffect(() => {
     let active = true;
@@ -234,6 +257,7 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
         setCategories(categoryResult.items);
         setProducts(productResult.items);
         if (kind === "variants" && !selectedProductId && productResult.items[0]) {
+          setLoading(true);
           setSelectedProductId(productResult.items[0].id);
         }
       } catch (caught) {
@@ -504,7 +528,7 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
             <Select
               label="Select product"
               value={selectedProductId}
-              onChange={(value) => { setSelectedProductId(value); setPage(1); }}
+              onChange={(value) => { setLoading(true); setError(""); setSelectedProductId(value); setPage(1); }}
               options={[
                 { value: "", label: "Select product" },
                 ...products.map((item) => ({ value: item.id, label: item.name })),
@@ -522,7 +546,7 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
             className="min-w-0 flex-1 outline-none"
             placeholder={`Cari ${cfg.title.toLocaleLowerCase("id")}`}
             value={search}
-            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+            onChange={(event) => { setLoading(true); setError(""); setSearch(event.target.value); setPage(1); }}
           />
         </label>
       </div>
@@ -575,9 +599,9 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
           <div className="flex items-center justify-between border-t border-bite-border px-4 py-3 text-sm">
             <span className="text-bite-muted">{total} items</span>
             <div className="flex items-center gap-1.5">
-              <button aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronLeft size={16} /></button>
+              <button aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => { setLoading(true); setPage((current) => current - 1); }} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronLeft size={16} /></button>
               <span className="px-2 text-xs tabular-nums">{page} / {pageCount}</span>
-              <button aria-label="Halaman berikutnya" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronRight size={16} /></button>
+              <button aria-label="Halaman berikutnya" disabled={page >= pageCount} onClick={() => { setLoading(true); setPage((current) => current + 1); }} className="flex size-8 items-center justify-center rounded-full border border-bite-border disabled:opacity-40"><ChevronRight size={16} /></button>
             </div>
           </div>
         </div>

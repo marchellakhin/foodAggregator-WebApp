@@ -1,2 +1,29 @@
+import { Suspense } from "react";
+import LoadingState from "@/components/ui/loading-state";
 import SubmissionDetail from "@/features/profile/components/submission-detail";
-export default async function UmkmSubmissionDetailPage({ params }: { params: Promise<{ id: string }> }) { const { id } = await params; return <SubmissionDetail id={id} />; }
+
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export default function UmkmSubmissionDetailPage({
+  params,
+}: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <LoadingState label="Memuat detail pengajuan..." />
+      }
+    >
+      <SubmissionDetailContent params={params} />
+    </Suspense>
+  );
+}
+
+async function SubmissionDetailContent({
+  params,
+}: PageProps) {
+  const { id } = await params;
+
+  return <SubmissionDetail id={id} />;
+}
