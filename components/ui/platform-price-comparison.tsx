@@ -12,13 +12,6 @@ const platformMeta = {
   grabfood: { name: "GrabFood", logoSrc: "/grabfood-icon.png" },
 } as const;
 
-function getAgeHours(recordedAt: string | null | undefined): number | null {
-  if (!recordedAt) return null;
-  const timestamp = Date.parse(recordedAt);
-  if (!Number.isFinite(timestamp)) return null;
-  return (Date.now() - timestamp) / 3_600_000;
-}
-
 function getSafeProductUrl(value: string | null | undefined): string | null {
   if (!value) return null;
 
@@ -46,7 +39,6 @@ export default function PlatformPriceComparison({
           const quote = prices[key];
           const available = quote.available === true && quote.price !== "Unavailable";
           const hasPrice = quote.price !== "Unavailable";
-          const ageHours = getAgeHours(quote.recordedAt);
           const productUrl = getSafeProductUrl(quote.productUrl);
           const isCheapest = available && displayedKeys.length > 1 && Boolean(quote.isCheapest);
           const itemPrice = parseAmount(quote.price);

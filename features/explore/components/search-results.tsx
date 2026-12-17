@@ -11,7 +11,8 @@ import { apiRequest } from "@/lib/api/client";
 
 export default function SearchResults({ restaurants, categories, initialQuery, initialCategory, initialPlatform, initialSort, initialPage }: { restaurants: RestaurantItem[]; categories: ExploreCategory[]; initialQuery: string; initialCategory: string; initialPlatform: string; initialSort: string; initialPage: number }) {
   const router = useRouter(); const searchParams = useSearchParams();
-  const [query, setQuery] = useState(initialQuery); const [category, setCategory] = useState(initialCategory); const [platform, setPlatform] = useState(initialPlatform); const [sort, setSort] = useState(initialSort); const [page, setPage] = useState(initialPage);
+  const initialValidCategory = initialCategory === "all" || categories.some(c=>c.label===initialCategory) ? initialCategory : "all";
+  const [query, setQuery] = useState(initialQuery); const [category, setCategory] = useState(initialValidCategory); const [platform, setPlatform] = useState(initialPlatform); const [sort, setSort] = useState(initialSort); const [page, setPage] = useState(initialPage);
   const matches = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("en");
     return restaurants.filter(r => (category === "all" || r.menus.some(menu=>menu.category===category)) && (!q || `${r.name} ${r.category} ${r.summary} ${r.menus.map(m => `${m.name} ${m.description}`).join(" ")}`.toLocaleLowerCase("id-ID").includes(q)) && (platform === "all" || r.menus.some(m => m.prices[platform as "gofood" | "grabfood"].available === true)))
