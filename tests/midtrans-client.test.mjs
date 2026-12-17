@@ -222,6 +222,88 @@ test("mengirim expiry transaksi dan halaman Snap selama tujuh hari", async () =>
   });
 });
 
+test("mengirim callbacks finish dan error ke Snap", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+  const returnUrl =
+    "https://app.example.test/umkm/invoices/11111111-1111-4111-8111-111111111111";
+
+  await createSnapTransaction(
+    {
+      ...VALID_INPUT,
+      callbacks: {
+        finish: returnUrl,
+        error: returnUrl,
+      },
+    },
+    {
+      env: SANDBOX_ENV,
+      fetchImpl,
+    }
+  );
+
+  const body = JSON.parse(calls[0].options.body);
+
+  assert.deepEqual(body.callbacks, {
+    finish: returnUrl,
+    error: returnUrl,
+  });
+});
+
+test("menolak callback transaksi yang bukan URL valid", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+
+  await assert.rejects(
+    createSnapTransaction(
+      {
+        ...VALID_INPUT,
+        callbacks: { finish: "bukan-url" },
+      },
+      { env: SANDBOX_ENV, fetchImpl }
+    ),
+    (error) => assertMidtransError(error, "INVALID_CALLBACKS")
+  );
+
+  assert.equal(calls.length, 0);
+});
+
+test("menolak callback transaksi dengan key tidak didukung", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+
+  await assert.rejects(
+    createSnapTransaction(
+      {
+        ...VALID_INPUT,
+        callbacks: {
+          unfinish: "https://app.example.test/umkm/submissions",
+        },
+      },
+      { env: SANDBOX_ENV, fetchImpl }
+    ),
+    (error) => assertMidtransError(error, "INVALID_CALLBACKS")
+  );
+
+  assert.equal(calls.length, 0);
+});
+
+test("menolak callback transaksi yang melebihi batas panjang", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+
+  await assert.rejects(
+    createSnapTransaction(
+      {
+        ...VALID_INPUT,
+        callbacks: {
+          finish: `https://app.example.test/${"a".repeat(250)}`,
+        },
+      },
+      { env: SANDBOX_ENV, fetchImpl }
+    ),
+    (error) => assertMidtransError(error, "INVALID_CALLBACKS")
+  );
+
+  assert.equal(calls.length, 0);
+});
+
 test("menggunakan endpoint Production ketika environment production", async () => {
   const response = createMockResponse({
     body: {

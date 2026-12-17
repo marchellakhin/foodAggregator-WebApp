@@ -460,6 +460,65 @@ test("menggunakan external reference yang konsisten untuk order dan idempotency 
   );
 });
 
+test("mengirim callback kembali ke halaman invoice Rasora", async () => {
+  const snap = createSnapMock();
+
+  const { sessionClient, serviceClient } = createClients({
+    rpcHandler: async (name, args) => ({
+      data: createRpcInvoice(args),
+      error: null,
+    }),
+  });
+
+  await createPromotionCheckout({
+    supabaseClient: sessionClient,
+    serviceClient,
+    submissionId: SUBMISSION_ID,
+    createSnapTransactionImpl: snap.implementation,
+    appBaseUrl: "https://rasora.example.test",
+    now: NOW,
+  });
+
+  const expectedReturnUrl =
+    `https://rasora.example.test/umkm/invoices/${SUBMISSION_ID}`;
+
+  assert.deepEqual(snap.calls[0].callbacks, {
+    finish: expectedReturnUrl,
+    error: expectedReturnUrl,
+  });
+});
+
+test("menolak checkout jika URL kembali ke aplikasi tidak tersedia", async () => {
+  const snap = createSnapMock();
+
+  const { sessionClient, serviceClient } = createClients({
+    rpcHandler: async (name, args) => ({
+      data: createRpcInvoice(args),
+      error: null,
+    }),
+  });
+
+  await assert.rejects(
+    createPromotionCheckout({
+      supabaseClient: sessionClient,
+      serviceClient,
+      submissionId: SUBMISSION_ID,
+      createSnapTransactionImpl: snap.implementation,
+      appBaseUrl: "http://insecure.example.test",
+      env: { NODE_ENV: "production" },
+      now: NOW,
+    }),
+    (error) =>
+      assertCheckoutError(
+        error,
+        "PAYMENT_REDIRECT_URL_UNAVAILABLE",
+        500
+      )
+  );
+
+  assert.equal(snap.calls.length, 0);
+});
+
 test("menolak submission ID yang tidak valid sebelum mengakses database", async () => {
   const { sessionClient, serviceClient } = createClients();
 
