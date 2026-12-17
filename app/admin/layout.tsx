@@ -5,6 +5,8 @@ import AdminSidebar from "@/components/layout/admin-sidebar";
 import { getCurrentUser, getUserRole } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import LoadingState from "@/components/ui/loading-state";
+import Link from "next/link";
+import { LayoutDashboard } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
@@ -30,6 +32,7 @@ async function AuthorizedAdminLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <Link href="/admin" aria-label="Back to dashboard" title="Back to dashboard" className="fixed bottom-24 right-5 z-[70] flex size-12 items-center justify-center rounded-full bg-bite-tomato text-white shadow-lg transition hover:bg-bite-tomato-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-ink md:bottom-7 md:right-7"><LayoutDashboard size={20}/></Link>
     </div>
   );
 }

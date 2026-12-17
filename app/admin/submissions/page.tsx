@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function SubmissionsPage() { return <LocalWorkspace area="admin-submissions" />; }
+import SubmissionReview from "@/features/admin-dashboard/components/submission-review";
+export default function SubmissionsPage() { return <SubmissionReview />; }

@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function RefundsPage() { return <LocalWorkspace area="refunds" />; }
+import RefundReview from "@/features/admin-dashboard/components/refund-review";
+export default function RefundsPage() { return <RefundReview />; }

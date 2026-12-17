@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function AdminDashboardPage() { return <LocalWorkspace area="admin-dashboard" />; }
+import AdminDashboard from "@/features/admin-dashboard/components/admin-dashboard";
+export default function AdminDashboardPage() { return <AdminDashboard />; }

@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function NotificationsPage() { return <LocalWorkspace area="admin-notifications" />; }
+import NotificationInbox from "@/features/profile/components/notification-inbox";
+export default function NotificationsPage() { return <NotificationInbox />; }
