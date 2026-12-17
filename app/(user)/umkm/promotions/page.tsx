@@ -1,2 +1,5 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function UmkmPromotionsPage() { return <LocalWorkspace area="promotion" />; }
+import PromotionPackageBrowser from "@/features/profile/components/promotion-package-browser";
+
+export default function UmkmPromotionsPage() {
+  return <PromotionPackageBrowser />;
+}

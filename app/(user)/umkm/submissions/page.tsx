@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function UmkmSubmissionsPage() { return <LocalWorkspace area="submissions" />; }
+import SubmissionList from "@/features/profile/components/submission-list";
+export default function UmkmSubmissionsPage() { return <SubmissionList />; }

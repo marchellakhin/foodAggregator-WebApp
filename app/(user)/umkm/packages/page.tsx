@@ -1,2 +1,2 @@
-import LocalWorkspace from "@/features/local-ui/local-workspace";
-export default function UmkmPackagesPage() { return <LocalWorkspace area="packages" />; }
+import PromotionPackageBrowser from "@/features/profile/components/promotion-package-browser";
+export default function UmkmPackagesPage() { return <PromotionPackageBrowser />; }
