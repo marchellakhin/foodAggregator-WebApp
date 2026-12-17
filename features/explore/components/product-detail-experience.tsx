@@ -8,6 +8,7 @@ import FoodPhoto from "@/components/ui/food-photo";
 import type { MenuItem, RestaurantItem } from "@/features/explore/services/explore-service";
 import FavoriteToggle from "@/features/profile/components/favorite-toggle";
 import { apiRequest } from "@/lib/api/client";
+import { getPlatformAppLink } from "@/features/explore/utils/platform-app-links";
 
 type ComparisonPlatform = {
   platform: { code: string; name: string };
@@ -47,17 +48,6 @@ type ComparisonState =
   | { requestKey: string; status: "error"; message: string };
 
 const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
-
-function getSafeProductUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
-
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 type VariantOption = { id: string; name: string; additionalPrice: number };
 type VariantGroup = {
@@ -310,7 +300,7 @@ export default function ProductDetailExperience({
                   item.platform.code !== "demo" &&
                   item.priceUpdatedAt !== null &&
                   Date.parse(comparison.comparedAt) - Date.parse(item.priceUpdatedAt) > 86_400_000;
-                const productUrl = getSafeProductUrl(item.productUrl);
+                const platformAppLink = getPlatformAppLink(item.platform.code);
 
                 return (
                   <div
@@ -339,11 +329,20 @@ export default function ProductDetailExperience({
                     <p className="mt-1 text-xs text-bite-muted">
                       {item.shippingFee === null && item.serviceFee === null ? "Ongkir dan biaya layanan belum tersedia" : "Biaya sesuai data API"}
                     </p>
-                    {productUrl ? (
+                    {platformAppLink ? (
                       <a
-                        href={productUrl}
+                        href={platformAppLink}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(event) => {
+                          if (
+                            !window.confirm(
+                              `Lanjutkan ke ${item.platform.name}? Aplikasi akan dibuka jika tersedia; jika tidak, tautan akan dibuka di browser.`
+                            )
+                          ) {
+                            event.preventDefault();
+                          }
+                        }}
                         className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white transition-colors hover:bg-bite-tomato-hover"
                       >
                         Buka di {item.platform.name}
@@ -360,11 +359,40 @@ export default function ProductDetailExperience({
             </div>
             {comparison.unavailablePlatforms.length > 0 ? (
               <div className="mt-3 space-y-2">
-                {comparison.unavailablePlatforms.map((item) => (
-                  <p key={item.platform.code} className="rounded-lg bg-bite-surface p-3 text-sm text-bite-muted">
-                    {item.platform.name}: {item.message} ({item.availability}) · harga diperbarui {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("id-ID") : "belum diketahui"}
-                  </p>
-                ))}
+                {comparison.unavailablePlatforms.map((item) => {
+                  const platformAppLink = getPlatformAppLink(item.platform.code);
+
+                  return (
+                    <div
+                      key={item.platform.code}
+                      className="rounded-lg bg-bite-surface p-3 text-sm text-bite-muted"
+                    >
+                      <p>
+                        {item.platform.name}: {item.message} ({item.availability}) · harga diperbarui {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("id-ID") : "belum diketahui"}
+                      </p>
+                      {platformAppLink ? (
+                        <a
+                          href={platformAppLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => {
+                            if (
+                              !window.confirm(
+                                `Lanjutkan ke ${item.platform.name}? Aplikasi akan dibuka jika tersedia; jika tidak, tautan akan dibuka di browser.`
+                              )
+                            ) {
+                              event.preventDefault();
+                            }
+                          }}
+                          className="mt-2 inline-flex min-h-9 items-center gap-2 font-semibold text-bite-tomato underline underline-offset-2"
+                        >
+                          Buka di {item.platform.name}
+                          <ExternalLink size={14} aria-hidden="true" />
+                        </a>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             ) : null}
             <p className="mt-3 text-xs text-bite-muted">

@@ -1,6 +1,10 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ExternalLink } from "lucide-react";
 import type { PlatformPrices } from "@/features/explore/services/explore-service";
+import { getPlatformAppLink } from "@/features/explore/utils/platform-app-links";
 
 interface PlatformPriceComparisonProps {
   prices: PlatformPrices;
@@ -12,21 +16,20 @@ const platformMeta = {
   grabfood: { name: "GrabFood", logoSrc: "/grabfood-icon.png" },
 } as const;
 
-function getSafeProductUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
-
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 export default function PlatformPriceComparison({
   prices,
   visiblePlatforms = ["gofood", "grabfood"],
 }: PlatformPriceComparisonProps) {
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setCurrentTime(Date.now());
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
   const orderedKeys: Array<"gofood" | "grabfood"> = ["gofood", "grabfood"];
   const displayedKeys = orderedKeys.filter((key) => visiblePlatforms.includes(key));
   const parseAmount = (value: string) => Number(value.replace(/[^0-9]/g, "")) || 0;
@@ -39,7 +42,10 @@ export default function PlatformPriceComparison({
           const quote = prices[key];
           const available = quote.available === true && quote.price !== "Unavailable";
           const hasPrice = quote.price !== "Unavailable";
-          const productUrl = getSafeProductUrl(quote.productUrl);
+          const platformAppLink = getPlatformAppLink(key);
+          const ageHours = currentTime !== null && quote.recordedAt
+            ? (currentTime - Date.parse(quote.recordedAt)) / 3_600_000
+            : null;
           const isCheapest = available && displayedKeys.length > 1 && Boolean(quote.isCheapest);
           const itemPrice = parseAmount(quote.price);
           const feeEstimate = quote.additionalFeeEstimate ? parseAmount(quote.additionalFeeEstimate) : 0;
@@ -92,11 +98,20 @@ export default function PlatformPriceComparison({
                       ? "Service fees, taxes, and delivery are unavailable"
                       : "Price source unavailable"}
                 </p>
-                {productUrl ? (
+                {platformAppLink ? (
                   <a
-                    href={productUrl}
+                    href={platformAppLink}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(event) => {
+                      if (
+                        !window.confirm(
+                          `Lanjutkan ke ${meta.name}? Aplikasi akan dibuka jika tersedia; jika tidak, tautan akan dibuka di browser.`
+                        )
+                      ) {
+                        event.preventDefault();
+                      }
+                    }}
                     className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover"
                   >
                     Buka {meta.name}
