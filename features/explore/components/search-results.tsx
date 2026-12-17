@@ -17,13 +17,13 @@ export default function SearchResults({ restaurants, categories, initialQuery, i
     const q = query.trim().toLocaleLowerCase("en");
     return restaurants.filter(r => (category === "all" || r.menus.some(menu=>menu.category===category)) && (!q || `${r.name} ${r.category} ${r.summary} ${r.menus.map(m => `${m.name} ${m.description}`).join(" ")}`.toLocaleLowerCase("id-ID").includes(q)) && (platform === "all" || r.menus.some(m => m.prices[platform as "gofood" | "grabfood"].available === true)))
       .sort((a,b) => a.name.localeCompare(b.name, "en"));
-  }, [restaurants, query, category, platform, sort]);
+  }, [restaurants, query, category, platform]);
   const menuMatches = useMemo(() => {
     const q=query.trim().toLocaleLowerCase("en");
     if(!q)return [];
     return restaurants.flatMap(restaurant=>restaurant.menus.filter(menu=>(category==="all"||menu.category===category)&&`${menu.name} ${menu.description}`.toLocaleLowerCase("id-ID").includes(q)&&(platform==="all"||menu.prices[platform as "gofood"|"grabfood"].available === true)).map(menu=>({restaurant,menu})))
       .sort((a,b)=>a.menu.name.localeCompare(b.menu.name,"en"));
-  },[restaurants,query,category,platform,sort]);
+  },[restaurants,query,category,platform]);
   const pageSize = 6; const pageItems = matches.slice(0, page * pageSize);
   useEffect(() => { const term=query.trim(); if(!term)return; const timer=window.setTimeout(()=>{void apiRequest("/api/history",{method:"POST",body:JSON.stringify({activityType:"search",query:term})}).catch(()=>{});},500); return ()=>window.clearTimeout(timer); },[query]);
   function sync(next: {q?:string;category?:string;platform?:string;sort?:string;page?:number}) { const p = new URLSearchParams(searchParams.toString()); for (const [key,value] of Object.entries(next)) { if (value===undefined||value==="") p.delete(key); else p.set(key,String(value)); } router.replace(`/search?${p.toString()}`, { scroll: false }); }

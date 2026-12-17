@@ -72,10 +72,24 @@ export default function SubmissionReview() {
   }, [status, type]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    const params = new URLSearchParams({ page: "1", pageSize: "50" });
+    if (status) params.set("status", status);
+    if (type) params.set("type", type);
 
-  // Reset load-triggering state synchronously handled via callback ref pattern
+    apiRequest<{ items: Row[] }>(`/api/admin/submissions?${params}`)
+      .then((result) => {
+        if (active) setRows(result.items);
+      })
+      .catch((caught: unknown) => {
+        if (active) setError(errorMessage(caught, "Pengajuan gagal dimuat."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [status, type]);
 
   useEffect(() => {
     return () => {
@@ -198,10 +212,10 @@ export default function SubmissionReview() {
       {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button className="ml-3 font-bold underline" onClick={() => void load()}>Retry</button></p>}
       {notice && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
       <div className="flex flex-wrap gap-3">
-        <select aria-label="Submission type" className="rounded-xl border p-2" value={type} onChange={(event) => setType(event.target.value)}>
+        <select aria-label="Submission type" className="rounded-xl border p-2" value={type} onChange={(event) => { setType(event.target.value); setLoading(true); setError(""); }}>
           <option value="">All types</option><option value="claim">Claim</option><option value="correction">Correction</option><option value="promotion">Promotion</option>
         </select>
-        <select aria-label="Submission status" className="rounded-xl border p-2" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <select aria-label="Submission status" className="rounded-xl border p-2" value={status} onChange={(event) => { setStatus(event.target.value); setLoading(true); setError(""); }}>
           <option value="">All statuses</option>{["pending_approval", "revision_requested", "approved", "rejected", "cancelled"].map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}
         </select>
       </div>
