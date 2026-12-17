@@ -139,6 +139,35 @@ test("menerapkan pagination dan menghitung total halaman", async () => {
   assert.ok(client.calls.some((call) => call.method === "range" && call.from === 10 && call.to === 19));
 });
 
+test("daftar pengajuan promosi menurunkan status lifecycle dari invoice dan jadwal", async () => {
+  const promotionSubmission = {
+    ...baseSubmission,
+    submission_type: "promotion",
+    status: "pending_payment",
+  };
+  const client = createMockSupabase({
+    umkm_submissions: ok([promotionSubmission], 1),
+    payment_invoices: ok({
+      payment_status: "paid",
+      due_at: "2027-01-06T10:00:00.000Z",
+      paid_at: "2026-12-30T10:00:00.000Z",
+      refund_status: "not_requested",
+    }),
+    promotions: ok({
+      id: "77777777-7777-4777-8777-777777777777",
+      starts_at: "2027-01-01T00:00:00.000Z",
+      ends_at: "2027-01-08T00:00:00.000Z",
+      cancelled_at: null,
+    }),
+  });
+
+  const result = await listUserSubmissions(client, USER_ID, {
+    now: new Date("2026-12-31T00:00:00.000Z"),
+  });
+
+  assert.equal(result.items[0].status, "scheduled");
+});
+
 test("menerapkan filter type dan status", async () => {
   const client = createMockSupabase({ umkm_submissions: ok([], 0) });
 

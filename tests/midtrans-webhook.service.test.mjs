@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   processMidtransWebhookNotification,
+  syncPendingMidtransInvoicePaymentStatus,
   MidtransWebhookServiceError,
 } from "../lib/server/payment/midtrans-webhook.service.js";
 import { MidtransStatusClientError } from "../lib/server/payment/midtrans-status-client.js";
@@ -864,4 +865,110 @@ test("late cancel pending belum diselesaikan tanpa claim provider", async () => 
   assert.equal(result.latePaymentAction.completed, false);
   assert.equal(result.latePaymentAction.actionStatus, "pending");
   assert.equal(harness.calls.rpc.length, 1);
+});
+
+const PENDING_SYNC_INVOICE = {
+  provider: "midtrans",
+  payment_status: "pending",
+  external_reference: ORDER_ID,
+  transaction_id: TRANSACTION_ID,
+  amount: 125000,
+  currency: "IDR",
+};
+
+function createStatusSyncHarness({
+  providerResponse = createProviderResponse(),
+  statusThrow = null,
+} = {}) {
+  const calls = {
+    status: [],
+    rpc: [],
+    latePaymentAction: [],
+  };
+  const serviceClient = {
+    from() {
+      throw new Error("Query tidak diharapkan pada service client test");
+    },
+    async rpc(name, args) {
+      calls.rpc.push({ name, args });
+      return { data: createRpcResult(), error: null };
+    },
+  };
+
+  return {
+    calls,
+    options: {
+      env: ENV,
+      serviceClient,
+      async getTransactionStatusImpl(identifier, options) {
+        calls.status.push({ identifier, options });
+        if (statusThrow) throw statusThrow;
+        return providerResponse;
+      },
+      async processLatePaymentActionImpl(input, options) {
+        calls.latePaymentAction.push({ input, options });
+        return { action: "none", actionStatus: "not_required" };
+      },
+    },
+  };
+}
+
+test("sinkronisasi on-demand memeriksa Get Status API lalu menyimpan paid lewat RPC", async () => {
+  const harness = createStatusSyncHarness();
+  const result = await syncPendingMidtransInvoicePaymentStatus(
+    PENDING_SYNC_INVOICE,
+    harness.options
+  );
+
+  assert.equal(result.paymentStatus, "paid");
+  assert.equal(result.verifiedStatus.transactionStatus, "settlement");
+  assert.equal(harness.calls.status.length, 1);
+  assert.equal(harness.calls.status[0].identifier, TRANSACTION_ID);
+  assert.equal(harness.calls.rpc.length, 1);
+  assert.equal(harness.calls.rpc[0].name, "process_midtrans_payment_notification");
+  assert.equal(harness.calls.rpc[0].args.p_transaction_status, "settlement");
+  assert.equal(harness.calls.rpc[0].args.p_paid_at, "2026-12-15T09:01:00.000Z");
+  assert.equal(harness.calls.latePaymentAction.length, 1);
+});
+
+test("sinkronisasi on-demand memakai order ID jika transaction ID belum tersimpan", async () => {
+  const harness = createStatusSyncHarness();
+  const result = await syncPendingMidtransInvoicePaymentStatus(
+    { ...PENDING_SYNC_INVOICE, transaction_id: null },
+    harness.options
+  );
+
+  assert.equal(result.paymentStatus, "paid");
+  assert.equal(harness.calls.status[0].identifier, ORDER_ID);
+  assert.equal(harness.calls.rpc[0].args.p_transaction_id, TRANSACTION_ID);
+});
+
+test("sinkronisasi on-demand melewati invoice yang bukan pending Midtrans", async () => {
+  const harness = createStatusSyncHarness();
+  const result = await syncPendingMidtransInvoicePaymentStatus(
+    { ...PENDING_SYNC_INVOICE, payment_status: "paid" },
+    harness.options
+  );
+
+  assert.equal(result.skipped, true);
+  assert.equal(result.processed, false);
+  assert.equal(harness.calls.status.length, 0);
+  assert.equal(harness.calls.rpc.length, 0);
+});
+
+test("sinkronisasi on-demand memetakan kegagalan Get Status API", async () => {
+  const harness = createStatusSyncHarness({
+    statusThrow: new MidtransStatusClientError("Status request failed", {
+      code: "MIDTRANS_STATUS_NETWORK_ERROR",
+      status: 503,
+      retryable: true,
+    }),
+  });
+
+  await assertWebhookError(
+    syncPendingMidtransInvoicePaymentStatus(PENDING_SYNC_INVOICE, harness.options),
+    "MIDTRANS_STATUS_NETWORK_ERROR",
+    503
+  );
+  assert.equal(harness.calls.rpc.length, 0);
 });
