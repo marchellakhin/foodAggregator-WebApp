@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Card from "@/components/ui/card";
 import { apiRequest } from "@/lib/api/client";
@@ -17,7 +17,9 @@ type Submission = {
 type SubmissionPage = { items: Submission[]; pagination: { totalPages: number } };
 
 async function fetchSubmissions(page: number): Promise<SubmissionPage> {
-  return apiRequest<SubmissionPage>(`/api/umkm/submissions?page=${page}&pageSize=20`);
+  return apiRequest<SubmissionPage>(`/api/umkm/submissions?page=${page}&pageSize=20`, {
+    cache: "no-store",
+  });
 }
 
 function errorMessage(error: unknown) {
@@ -36,17 +38,17 @@ export default function SubmissionList() {
     setTotalPages(data.pagination.totalPages);
   }
 
-  async function load(next = page) {
-    setLoading(true);
+  const load = useCallback(async (next: number, showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError("");
     try {
       applyPage(await fetchSubmissions(next));
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +63,21 @@ export default function SubmissionList() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(page, false);
+    };
+    const onPageShow = () => void load(page, false);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load, page]);
+
   async function cancel(row: Submission) {
     const reason = window.prompt("Reason for cancelling this promotion submission");
     if (!reason?.trim()) return;
@@ -70,7 +87,7 @@ export default function SubmissionList() {
         method: "POST",
         body: JSON.stringify({ reason: reason.trim() }),
       });
-      await load();
+      await load(page);
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -79,7 +96,7 @@ export default function SubmissionList() {
   return (
     <section className="mx-auto max-w-5xl space-y-6">
       <div><h1 className="text-3xl font-extrabold">Submissions</h1><div className="mt-4 flex flex-wrap gap-2"><Link href="/umkm/onboarding" className="inline-flex min-h-9 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white">Claim or correct a restaurant</Link><Link href="/umkm/packages" className="inline-flex min-h-9 items-center rounded-xl border px-4 text-sm font-bold">Apply for promotion</Link></div></div>
-      {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Retry</button></div>}
+      {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load(page)} className="ml-3 font-bold underline">Retry</button></div>}
       {loading ? <Card className="p-5 text-sm text-bite-muted">Loading submissions…</Card> : rows.length === 0 ? <Card className="p-8 text-center text-sm text-bite-muted">No submissions yet.</Card> : (
         <Card className="divide-y divide-bite-border p-0">
           {rows.map((row) => (

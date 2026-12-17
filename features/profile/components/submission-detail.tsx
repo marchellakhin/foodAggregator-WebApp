@@ -50,8 +50,10 @@ function invoiceNotIssuedMessage(status: string) {
 
 async function fetchSubmissionDetail(id: string): Promise<{ detail: Detail; files: Attachment[] }> {
   const [detail, attachments] = await Promise.all([
-    apiRequest<Detail>(`/api/umkm/submissions/${id}`),
-    apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`),
+    apiRequest<Detail>(`/api/umkm/submissions/${id}`, { cache: "no-store" }),
+    apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`, {
+      cache: "no-store",
+    }),
   ]);
   return { detail, files: attachments.items };
 }
@@ -66,8 +68,8 @@ export default function SubmissionDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError("");
     try {
       const result = await fetchSubmissionDetail(id);
@@ -77,7 +79,7 @@ export default function SubmissionDetail({ id }: { id: string }) {
     } catch (caught) {
       setError(errorMessage(caught, "Detail pengajuan gagal dimuat."));
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, [id]);
 
@@ -98,6 +100,21 @@ export default function SubmissionDetail({ id }: { id: string }) {
       });
     return () => { active = false; };
   }, [id]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(false);
+    };
+    const onPageShow = () => void load(false);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
 
   useEffect(() => {
     return () => {

@@ -23,7 +23,9 @@ type Invoice = {
 };
 
 async function fetchInvoice(id: string): Promise<Invoice> {
-  return apiRequest<Invoice>(`/api/umkm/submissions/${id}/invoice`);
+  return apiRequest<Invoice>(`/api/umkm/submissions/${id}/invoice`, {
+    cache: "no-store",
+  });
 }
 
 async function fetchInvoiceOrNull(id: string): Promise<Invoice | null> {
