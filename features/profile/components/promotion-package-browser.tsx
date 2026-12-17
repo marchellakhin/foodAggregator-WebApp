@@ -105,7 +105,6 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
   if (packageId) {
     return (
       <section className="mx-auto max-w-4xl space-y-5">
-        <Link href="/umkm/packages" className="text-sm font-semibold text-bite-tomato">← Semua paket</Link>
         {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Coba lagi</button></div>}
         {selected && <>
           <Card><p className="text-sm font-semibold text-bite-tomato">Paket promosi</p><h1 className="mt-1 text-3xl font-extrabold">{selected.name}</h1><p className="mt-3 text-bite-muted">{selected.description}</p><p className="mt-4 text-2xl font-extrabold">{selected.currency} {selected.priceAmount.toLocaleString("id-ID")}</p><p className="mt-1 text-sm">Durasi {selected.durationDays} hari</p>{selected.terms && <p className="mt-4 whitespace-pre-wrap text-sm text-bite-muted">{selected.terms}</p>}</Card>
@@ -129,7 +128,10 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
-      <div><p className="text-sm font-semibold text-bite-tomato">Promosi UMKM</p><h1 className="mt-1 text-3xl font-extrabold">Paket promosi</h1><p className="mt-2 text-sm text-bite-muted">Harga, durasi, dan ketentuan aktif dari backend.</p></div>
+      <div>
+        <h1 className="text-3xl font-extrabold">Paket promosi</h1>
+        <p className="mt-2 text-sm text-bite-muted">Pilih paket promosi yang sesuai dengan kebutuhan Anda. </p>
+      </div>
       {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Coba lagi</button></div>}
       {busy && items.length === 0 ? <Card className="p-5 text-sm text-bite-muted">Memuat paket…</Card> : items.length === 0 ? <Card className="p-8 text-center text-sm text-bite-muted">Belum ada paket aktif.</Card> : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

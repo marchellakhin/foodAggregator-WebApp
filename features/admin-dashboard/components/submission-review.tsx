@@ -227,7 +227,6 @@ export default function SubmissionReview() {
                 <div><h2 className="font-bold">{row.restaurant?.name ?? "Restaurant"}</h2><p className="text-sm text-bite-muted">{row.type} · {row.status.replaceAll("_", " ")}</p></div>
                 <button onClick={() => { setNotice(""); void open(row.id); }} className="text-sm font-bold text-bite-tomato">View details</button>
               </div>
-              <p className="mt-2 break-all text-xs text-bite-muted">{row.id}</p>
             </Card>
           ))}
         </div>
@@ -236,10 +235,9 @@ export default function SubmissionReview() {
       {selected && (
         <Card>
           <div className="flex justify-between gap-3">
-            <div><h2 className="text-xl font-bold">{selected.restaurant?.name} · {selected.type}</h2><p className="text-sm text-bite-muted">{selected.status} · {selected.id}</p></div>
+            <div><h2 className="text-xl font-bold">{selected.restaurant?.name} · {selected.type}</h2><p className="text-sm text-bite-muted">{selected.status.replaceAll("_", " ")}</p></div>
             <button onClick={() => setSelected(null)} aria-label="Close details">Close</button>
           </div>
-          <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-bite-surface p-4 text-xs">{JSON.stringify(selected.details, null, 2)}</pre>
           <div className="mt-4">
             <h3 className="font-bold">Attachments</h3>
             {attachments.length ? <ul className="mt-2 divide-y">{attachments.map((file) => (

@@ -726,11 +726,11 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
                     </div>
                   ))}
                 </div>
-                <form onSubmit={saveOption} className="mt-4 grid gap-3 rounded-xl bg-bite-surface p-3 sm:grid-cols-[1fr_150px_150px_auto]">
+                <form onSubmit={saveOption} className="mt-4 grid min-w-0 grid-cols-1 gap-3 rounded-xl bg-bite-surface p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_minmax(0,10rem)_auto]">
                   <input required placeholder="Nama opsi" value={optionForm.name} onChange={(event) => setOptionForm((current) => ({ ...current, name: event.target.value }))} className="min-h-10 rounded-lg border border-bite-border px-3" />
                   <input required type="number" min="0" placeholder="Additional price" value={optionForm.additionalPrice} onChange={(event) => setOptionForm((current) => ({ ...current, additionalPrice: event.target.value }))} className="min-h-10 rounded-lg border border-bite-border px-3" />
                   <Select label="Option status" value={String(optionForm.isActive)} onChange={(value) => setOptionForm((current) => ({ ...current, isActive: value === "true" }))} options={[{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }]} />
-                  <button disabled={busy} className="min-h-10 rounded-lg bg-bite-tomato px-3 text-xs font-bold text-white disabled:opacity-40">{optionEditing ? "Update" : "Add"}</button>
+                  <button disabled={busy} className="min-h-11 rounded-lg bg-bite-tomato px-4 text-xs font-bold text-white disabled:opacity-40">{optionEditing ? "Update" : "Add"}</button>
                 </form>
               </div>
             )}

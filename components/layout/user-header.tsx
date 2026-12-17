@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { House, LayoutDashboard, UserRound } from "lucide-react";
+import { ArrowLeft, House, LayoutDashboard, UserRound } from "lucide-react";
 import Brand from "@/components/ui/brand";
 
 interface SessionState {
@@ -23,6 +23,19 @@ const adminLink = {
 
 export default function UserHeader() {
   const pathname = usePathname();
+  const profileBackHref = pathname.startsWith("/profile")
+    ? "/explore"
+    : ["/favorites", "/history", "/notifications"].some(route => pathname.startsWith(route))
+      ? "/profile"
+      : pathname === "/umkm"
+        ? "/profile"
+        : pathname.startsWith("/umkm/submissions/")
+          ? "/umkm/submissions"
+          : pathname.startsWith("/umkm/packages/")
+            ? "/umkm/packages"
+            : pathname.startsWith("/umkm")
+              ? "/umkm"
+              : null;
   const [session, setSession] = useState<SessionState | null | undefined>(undefined);
   const navLinks =
     session?.role === "admin"
@@ -49,10 +62,10 @@ export default function UserHeader() {
 
   return (
     <>
-      {pathname.startsWith("/profile") || pathname.startsWith("/explore") ? null : (
+      {pathname.startsWith("/explore") ? null : (
         <header className="relative z-10 border-b border-bite-border/80 bg-background/95">
           <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            {pathname.startsWith("/explore") ? null : <Brand href="/" size="large" />}
+            {profileBackHref ? <Link href={profileBackHref} aria-label="Back" className="flex size-10 items-center justify-center rounded-full border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"><ArrowLeft size={19}/></Link> : <Brand href="/" size="large" />}
             {session === undefined ? <span aria-hidden="true" className="h-8 w-24 rounded-full bg-bite-surface"/> : session ? null : <div className="flex items-center gap-1.5"><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-border bg-white px-3 text-xs font-semibold text-bite-ink transition-colors hover:bg-bite-surface" href="/auth/register">Sign up</Link><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-tomato bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover" href="/auth/login">Log in</Link></div>}
           </div>
         </header>

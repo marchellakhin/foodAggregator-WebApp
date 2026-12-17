@@ -83,8 +83,7 @@ function RestaurantCard({
       : `/explore/${restaurant.slug}`;
 
   return (
-    <Link
-      href={href}
+    <article
       className="group overflow-hidden rounded-2xl border border-bite-border bg-white transition hover:-translate-y-0.5 hover:shadow-lg"
     >
       <div className="relative aspect-[1.25] overflow-hidden bg-bite-surface">
@@ -123,12 +122,10 @@ function RestaurantCard({
             <MapPin size={13} />
             <span className="truncate">{restaurant.distance}</span>
           </span>
-          <span className="font-bold text-bite-tomato">
-            View menu <ArrowUpRight size={14} className="inline" />
-          </span>
+          <Link href={href} aria-label={`View menu at ${restaurant.name}`} className="inline-flex size-8 shrink-0 items-center justify-center text-bite-tomato" onClick={event => event.stopPropagation()}><ArrowUpRight size={18}/></Link>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -295,20 +292,20 @@ export default function ExploreExperience({
                 onClick={() =>
                   setCategory(active ? "all" : item.label)
                 }
-                className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center transition ${
+                className={`flex min-h-24 flex-col items-center justify-start gap-2 rounded-2xl border px-2 py-3 text-center transition ${
                   active
                     ? "border-bite-tomato bg-bite-orange-soft text-bite-tomato"
                     : "border-bite-border bg-white text-bite-ink hover:border-bite-tomato/50"
                 }`}
               >
                 <span
-                  className={`flex size-11 items-center justify-center rounded-full ${
+                  className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
                     active ? "bg-white" : "bg-bite-surface"
                   }`}
                 >
                   <Icon size={22} />
                 </span>
-                <span className="text-xs font-semibold">
+                <span className="line-clamp-2 min-h-8 text-xs font-semibold leading-4">
                   {label(item.label)}
                 </span>
               </button>

@@ -183,7 +183,6 @@ export default function SubmissionDetail({ id }: { id: string }) {
 
   return (
     <section className="mx-auto max-w-4xl space-y-5">
-      <Link href="/umkm/submissions" className="text-sm font-semibold text-bite-tomato">← Pengajuan saya</Link>
       {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Coba lagi</button></div>}
       {notice && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
       {loading ? <Card className="p-5 text-sm text-bite-muted">Memuat detail…</Card> : !detail ? <Card className="p-5 text-sm text-bite-muted">Detail pengajuan tidak tersedia.</Card> : (
