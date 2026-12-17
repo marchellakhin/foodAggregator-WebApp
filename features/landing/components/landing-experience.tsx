@@ -10,7 +10,7 @@ export default function LandingExperience() {
         <Brand href="/" size="large" />
         <Link
           href="/auth/login"
-          className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
+          className="inline-flex min-h-9 items-center rounded-full border border-bite-border bg-white px-4 text-sm font-semibold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
         >
           Masuk
         </Link>
@@ -42,7 +42,7 @@ export default function LandingExperience() {
             </p>
             <Link
               href="/explore"
-              className="mt-8 inline-flex min-h-12 items-center gap-3 rounded-xl bg-bite-tomato px-6 text-sm font-bold text-white transition-colors hover:bg-bite-tomato-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-ink focus-visible:ring-offset-2"
+              className="mt-8 inline-flex min-h-9 items-center gap-2 rounded-lg bg-bite-tomato px-4 text-xs font-bold text-white transition-colors hover:bg-bite-tomato-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-ink focus-visible:ring-offset-2"
             >
               Explore Menu
               <ArrowRight aria-hidden="true" size={17} />

@@ -53,6 +53,7 @@ export const restaurantsCatalog: RestaurantItem[] = [
           },
           grabfood: {
             price: "Rp31.000",
+            available: false,
             strikethrough: true,
             note: "Harga normal",
             subNote: "Ongkir Rp4.000",
@@ -239,7 +240,7 @@ export const restaurantsCatalog: RestaurantItem[] = [
     id: "bun-and-co",
     slug: "bun-and-co",
     name: "Bun & Co.",
-    category: "Burger & Western",
+    category: "Western",
     rating: "4,6",
     distance: "1,1 km",
     preparationTime: "20–30 mnt",
@@ -642,6 +643,21 @@ export const restaurantsCatalog: RestaurantItem[] = [
     ],
   },
 ];
+
+// Demo catalog metadata used by menu grouping and the product availability state.
+for (const restaurant of restaurantsCatalog) {
+  for (const menu of restaurant.menus) {
+    const searchable = `${menu.name} ${menu.description}`.toLocaleLowerCase("id-ID");
+    menu.category = /kopi|latte|teh|minuman|matcha/.test(searchable)
+      ? "Minuman"
+      : /croissant|roti|roll|cake|pastry|kue/.test(searchable)
+        ? "Roti & Pastry"
+        : /pasta|fettuccine|carbonara/.test(searchable)
+          ? "Pasta"
+          : "Menu utama";
+    if (menu.id === "iced-matcha-latte") menu.available = false;
+  }
+}
 
 export const exploreContent: ExploreContent = {
   categories: [

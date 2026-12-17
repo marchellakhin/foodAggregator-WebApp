@@ -13,6 +13,11 @@ export interface ExploreCategory {
 
 export interface PlatformPriceQuote {
   price: string;
+  sourceType?: string;
+  recordedAt?: string | null;
+  availabilityStatus?: "available" | "unavailable" | "unknown";
+  available?: boolean;
+  additionalFeeEstimate?: string;
   isCheapest?: boolean;
   strikethrough?: boolean;
   note: string;
@@ -29,6 +34,8 @@ export interface MenuItem {
   id: string;
   name: string;
   description: string;
+  category?: string;
+  available?: boolean;
   imageUrl: string;
   imagePosition?: string;
   prices: PlatformPrices;
@@ -56,4 +63,5 @@ export interface ExploreContent {
 export interface ExploreService {
   getExploreContent(): Promise<ExploreContent>;
   getRestaurantBySlug(slug: string): Promise<RestaurantItem | undefined>;
+  getProduct(id: string): Promise<any>;
 }

@@ -1,0 +1,246 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import Link from "next/link";
+import Card from "@/components/ui/card";
+import { apiRequest } from "@/lib/api/client";
+
+type Attachment = {
+  id: string;
+  originalFileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+
+type Detail = {
+  id: string;
+  type: "claim" | "correction" | "promotion";
+  status: string;
+  restaurant: { name: string | null } | null;
+  details: Record<string, unknown>;
+  reviews: Array<{ action: string; note: string | null; reviewedAt: string }>;
+  updatedAt: string;
+};
+
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
+export default function SubmissionDetail({ id }: { id: string }) {
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [detailsDraft, setDetailsDraft] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [data, attachments] = await Promise.all([
+        apiRequest<Detail>(`/api/umkm/submissions/${id}`),
+        apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`),
+      ]);
+      setDetail(data);
+      setFiles(attachments.items);
+      setDetailsDraft(JSON.stringify(data.details, null, 2));
+    } catch (caught) {
+      setError(errorMessage(caught, "Detail pengajuan gagal dimuat."));
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  async function upload(file?: File) {
+    if (!file) return;
+    const allowedTypes = ["application/pdf", "image/jpeg", "image/png"];
+    const extension = file.name.split(".").pop()?.toLocaleLowerCase();
+    if (!["pdf", "jpg", "jpeg", "png"].includes(extension ?? "")) {
+      setError("Format lampiran harus PDF, JPG/JPEG, atau PNG.");
+      return;
+    }
+    if (file.type && !allowedTypes.includes(file.type)) {
+      setError("Tipe file lampiran tidak didukung.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Ukuran lampiran maksimal 5 MB.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const body = new FormData();
+      body.set("file", file);
+      await apiRequest(`/api/umkm/submissions/${id}/attachments`, {
+        method: "POST",
+        body,
+      });
+      setNotice("Lampiran berhasil diunggah.");
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught, "Lampiran gagal diunggah."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function attachmentUrl(file: Attachment) {
+    setError("");
+    try {
+      const result = await apiRequest<{ downloadUrl: string }>(
+        `/api/umkm/attachments/${file.id}/download`
+      );
+      return result.downloadUrl;
+    } catch (caught) {
+      setError(errorMessage(caught, "Lampiran gagal dibuka."));
+      return "";
+    }
+  }
+
+  async function preview(file: Attachment) {
+    const url = await attachmentUrl(file);
+    if (!url) return;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Preview lampiran tidak tersedia.");
+      setPreviewUrl(URL.createObjectURL(await response.blob()));
+    } catch {
+      setPreviewUrl(url);
+    }
+  }
+
+  async function download(file: Attachment) {
+    const url = await attachmentUrl(file);
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function resubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    let details: Record<string, unknown>;
+    try {
+      details = JSON.parse(detailsDraft);
+      if (!details || Array.isArray(details) || typeof details !== "object") {
+        throw new Error("Data perbaikan harus berupa object JSON.");
+      }
+    } catch {
+      setError("Data perbaikan belum berupa JSON object yang valid.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest(`/api/umkm/submissions/${id}/resubmit`, {
+        method: "POST",
+        body: JSON.stringify({ details }),
+      });
+      setNotice("Pengajuan berhasil dikirim ulang. Status terbaru: pending_approval.");
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught, "Pengajuan gagal dikirim ulang."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const revision = detail?.reviews.find((review) => review.action === "request_revision");
+
+  return (
+    <section className="mx-auto max-w-4xl space-y-5">
+      <Link href="/umkm/submissions" className="text-sm font-semibold text-bite-tomato">← Pengajuan saya</Link>
+      {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Coba lagi</button></div>}
+      {notice && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
+      {loading ? <Card className="p-5 text-sm text-bite-muted">Memuat detail…</Card> : !detail ? <Card className="p-5 text-sm text-bite-muted">Detail pengajuan tidak tersedia.</Card> : (
+        <>
+          <Card>
+            <p className="text-sm font-semibold text-bite-tomato">{detail.type}</p>
+            <h1 className="mt-1 text-2xl font-extrabold">{detail.restaurant?.name ?? "Pengajuan UMKM"}</h1>
+            <p className="mt-3"><span className="rounded-full bg-bite-orange-soft px-3 py-1 text-xs font-bold">{detail.status.replaceAll("_", " ")}</span></p>
+            <p className="mt-3 text-xs text-bite-muted">Diperbarui {new Date(detail.updatedAt).toLocaleString("id-ID")}</p>
+          </Card>
+
+          {revision && (
+            <Card>
+              <h2 className="font-bold text-bite-tomato">Alasan revisi</h2>
+              <p className="mt-2 text-sm">{revision.note ?? "Admin meminta perbaikan tanpa catatan."}</p>
+              <p className="mt-1 text-xs text-bite-muted">{new Date(revision.reviewedAt).toLocaleString("id-ID")}</p>
+            </Card>
+          )}
+
+          <Card>
+            <h2 className="font-bold">Data pengajuan</h2>
+            <pre className="mt-3 overflow-auto rounded-xl bg-bite-surface p-4 text-xs">{JSON.stringify(detail.details, null, 2)}</pre>
+          </Card>
+
+          {detail.status === "revision_requested" && (
+            <Card>
+              <h2 className="font-bold">Perbaiki dan kirim ulang</h2>
+              <p className="mt-1 text-sm text-bite-muted">Ubah data JSON sesuai perbaikan yang diminta, lalu kirim ulang.</p>
+              <form onSubmit={resubmit} className="mt-4">
+                <textarea value={detailsDraft} onChange={(event) => setDetailsDraft(event.target.value)} className="min-h-72 w-full rounded-xl border border-bite-border p-3 font-mono text-xs" />
+                <button disabled={busy} className="mt-3 min-h-10 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white disabled:opacity-40">{busy ? "Mengirim…" : "Kirim ulang pengajuan"}</button>
+              </form>
+            </Card>
+          )}
+
+          <Card>
+            <h2 className="font-bold">Catatan review</h2>
+            {detail.reviews.length ? <ul className="mt-3 space-y-3">{detail.reviews.map((review, index) => (
+              <li key={`${review.reviewedAt}-${index}`} className="rounded-xl bg-bite-surface p-3">
+                <p className="font-semibold">{review.action.replaceAll("_", " ")}</p>
+                <p className="mt-1 text-sm">{review.note ?? "Tidak ada catatan"}</p>
+                <p className="mt-1 text-xs text-bite-muted">{new Date(review.reviewedAt).toLocaleString("id-ID")}</p>
+              </li>
+            ))}</ul> : <p className="mt-2 text-sm text-bite-muted">Belum ada catatan review.</p>}
+          </Card>
+
+          {detail.type !== "promotion" && (
+            <Card>
+              <h2 className="font-bold">Lampiran</h2>
+              {files.length ? <ul className="mt-3 divide-y">{files.map((file) => (
+                <li key={file.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{file.originalFileName}</p><p className="text-xs text-bite-muted">{file.mimeType} · {(file.sizeBytes / 1024).toFixed(0)} KB</p></div>
+                  <button onClick={() => void preview(file)} className="text-sm font-semibold text-bite-tomato">Preview</button>
+                  <button onClick={() => void download(file)} className="text-sm font-semibold">Download</button>
+                </li>
+              ))}</ul> : <p className="mt-2 text-sm text-bite-muted">Belum ada lampiran.</p>}
+              {["pending_approval", "revision_requested", "rejected"].includes(detail.status) && (
+                <label className="mt-4 inline-flex min-h-9 cursor-pointer items-center rounded-xl border px-4 text-sm font-semibold">
+                  {busy ? "Mengunggah…" : "Unggah lampiran (PDF/JPG/PNG, maks. 5 MB)"}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={busy} onChange={(event) => void upload(event.target.files?.[0])} />
+                </label>
+              )}
+              {busy && <div className="mt-3 h-1 overflow-hidden rounded-full bg-bite-surface"><div className="h-full w-1/3 animate-pulse rounded-full bg-bite-tomato" /></div>}
+            </Card>
+          )}
+        </>
+      )}
+
+      {previewUrl && (
+        <div className="fixed inset-0 z-[220] grid place-items-center bg-bite-ink/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewUrl(""); }}>
+          <section role="dialog" aria-modal="true" className="h-[85vh] w-full max-w-4xl rounded-2xl bg-white p-3">
+            <div className="mb-2 flex justify-end"><button onClick={() => setPreviewUrl("")}>Tutup preview</button></div>
+            <iframe title="Preview lampiran" src={previewUrl} className="h-[calc(100%-2.5rem)] w-full rounded-xl border" />
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}
