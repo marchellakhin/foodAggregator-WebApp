@@ -7,5 +7,5 @@ export interface ProfileOverview {
 }
 
 export interface ProfileService {
-  getProfileOverview(): Promise<ProfileOverview>;
+  getProfileOverview(): Promise<ProfileOverview | null>;
 }

@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import Link from "next/link";
 import Card from "@/components/ui/card";
 import { apiRequest } from "@/lib/api/client";
+import PromotionInvoice from "@/features/profile/components/promotion-invoice";
 
 type Attachment = {
   id: string;
@@ -28,6 +28,36 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+function getPromotionPaymentStatus(detail: Detail) {
+  if (detail.type !== "promotion") return null;
+  const promotion = detail.details.promotion;
+  if (!promotion || typeof promotion !== "object" || Array.isArray(promotion)) return null;
+  const lifecycle = (promotion as { lifecycle?: unknown }).lifecycle;
+  if (!lifecycle || typeof lifecycle !== "object" || Array.isArray(lifecycle)) return null;
+  const paymentStatus = (lifecycle as { paymentStatus?: unknown }).paymentStatus;
+  return typeof paymentStatus === "string" && paymentStatus.length > 0 ? paymentStatus : null;
+}
+
+function invoiceNotIssuedMessage(status: string) {
+  if (status === "approved") {
+    return "Invoice belum diterbitkan. Admin perlu menerbitkan invoice sebelum Anda dapat melakukan pembayaran.";
+  }
+  if (status === "pending_payment") {
+    return "Invoice sedang disiapkan. Muat ulang halaman ini beberapa saat lagi.";
+  }
+  return "Invoice belum tersedia. Invoice diterbitkan setelah pengajuan promosi disetujui.";
+}
+
+async function fetchSubmissionDetail(id: string): Promise<{ detail: Detail; files: Attachment[] }> {
+  const [detail, attachments] = await Promise.all([
+    apiRequest<Detail>(`/api/umkm/submissions/${id}`, { cache: "no-store" }),
+    apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`, {
+      cache: "no-store",
+    }),
+  ]);
+  return { detail, files: attachments.items };
+}
+
 export default function SubmissionDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -38,26 +68,52 @@ export default function SubmissionDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError("");
     try {
-      const [data, attachments] = await Promise.all([
-        apiRequest<Detail>(`/api/umkm/submissions/${id}`),
-        apiRequest<{ items: Attachment[] }>(`/api/umkm/submissions/${id}/attachments`),
-      ]);
-      setDetail(data);
-      setFiles(attachments.items);
-      setDetailsDraft(JSON.stringify(data.details, null, 2));
+      const result = await fetchSubmissionDetail(id);
+      setDetail(result.detail);
+      setFiles(result.files);
+      setDetailsDraft(JSON.stringify(result.detail.details, null, 2));
     } catch (caught) {
       setError(errorMessage(caught, "Detail pengajuan gagal dimuat."));
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, [id]);
 
   useEffect(() => {
-    void load();
+    let active = true;
+    fetchSubmissionDetail(id)
+      .then((result) => {
+        if (!active) return;
+        setDetail(result.detail);
+        setFiles(result.files);
+        setDetailsDraft(JSON.stringify(result.detail.details, null, 2));
+      })
+      .catch((caught: unknown) => {
+        if (active) setError(errorMessage(caught, "Detail pengajuan gagal dimuat."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [id]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(false);
+    };
+    const onPageShow = () => void load(false);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -161,10 +217,11 @@ export default function SubmissionDetail({ id }: { id: string }) {
   }
 
   const revision = detail?.reviews.find((review) => review.action === "request_revision");
+  const promotionPaymentStatus = detail ? getPromotionPaymentStatus(detail) : null;
+  const invoiceIssued = promotionPaymentStatus !== null;
 
   return (
     <section className="mx-auto max-w-4xl space-y-5">
-      <Link href="/umkm/submissions" className="text-sm font-semibold text-bite-tomato">← Pengajuan saya</Link>
       {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Coba lagi</button></div>}
       {notice && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
       {loading ? <Card className="p-5 text-sm text-bite-muted">Memuat detail…</Card> : !detail ? <Card className="p-5 text-sm text-bite-muted">Detail pengajuan tidak tersedia.</Card> : (
@@ -188,6 +245,20 @@ export default function SubmissionDetail({ id }: { id: string }) {
             <h2 className="font-bold">Data pengajuan</h2>
             <pre className="mt-3 overflow-auto rounded-xl bg-bite-surface p-4 text-xs">{JSON.stringify(detail.details, null, 2)}</pre>
           </Card>
+
+          {detail.type === "promotion" && (
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-xl font-bold">Invoice &amp; Pembayaran</h2>
+                <p className="mt-1 text-sm text-bite-muted">
+                  {invoiceIssued
+                    ? "Rincian tagihan dan status pembayaran promosi Anda."
+                    : invoiceNotIssuedMessage(detail.status)}
+                </p>
+              </div>
+              {invoiceIssued && <PromotionInvoice id={id} embedded />}
+            </section>
+          )}
 
           {detail.status === "revision_requested" && (
             <Card>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Clock3,
   Coffee,
   IceCreamBowl,
   MapPin,
@@ -21,6 +22,10 @@ import type {
   ExploreContent,
   RestaurantItem,
 } from "@/features/explore/services/explore-service";
+import {
+  displayRating,
+  summarizeOpeningHours,
+} from "@/features/explore/utils/restaurant-display";
 
 const icons = {
   coffee: Coffee,
@@ -31,12 +36,12 @@ const icons = {
 } satisfies Record<ExploreCategoryIcon, typeof Coffee>;
 
 const englishCategory: Record<string, string> = {
-  Semua: "All",
-  "Nasi & Lauk": "Rice & mains",
-  "Mi & Pasta": "Noodles & pasta",
-  Western: "Western",
-  "Makanan Manis": "Desserts",
-  "Kopi & Minuman": "Coffee & drinks",
+  "Makanan Utama": "Main dishes",
+  "Minuman & Kopi": "Drinks & coffee",
+  "Camilan & Gorengan": "Snacks & fritters",
+  "Roti & Dessert": "Bakery & desserts",
+  "Burger & Pasta": "Burgers & pasta",
+  "Sup & Berkuah": "Soups & broths",
 };
 
 const promotions = [
@@ -45,18 +50,24 @@ const promotions = [
     title: "Good food. Pilihan lebih cerdas.",
     description:
       "Bandingkan harga menu dan ketersediaan sebelum memilih tempat makan.",
+    imageUrl:
+      "https://images.pexels.com/photos/37065217/pexels-photo-37065217.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
   },
   {
     eyebrow: "Bandingkan dulu",
     title: "Temukan pilihan terbaik untukmu.",
     description:
       "Lihat perbandingan harga dari katalog sebelum memutuskan.",
+    imageUrl:
+      "https://images.pexels.com/photos/37124132/pexels-photo-37124132.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
   },
   {
     eyebrow: "Eksplorasi",
     title: "Restoran favoritmu menunggumu.",
     description:
       "Cari restoran dan menu favorit dalam satu tempat.",
+    imageUrl:
+      "https://images.pexels.com/photos/37081066/pexels-photo-37081066.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
   },
 ];
 
@@ -64,10 +75,20 @@ function label(value: string) {
   return englishCategory[value] ?? value;
 }
 
-function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
+function RestaurantCard({
+  restaurant,
+  selectedCategory,
+}: {
+  restaurant: RestaurantItem;
+  selectedCategory: string;
+}) {
+  const href =
+    selectedCategory && selectedCategory !== "all"
+      ? `/explore/${restaurant.slug}?category=${encodeURIComponent(selectedCategory)}`
+      : `/explore/${restaurant.slug}`;
+
   return (
-    <Link
-      href={`/explore/${restaurant.slug}`}
+    <article
       className="group overflow-hidden rounded-2xl border border-bite-border bg-white transition hover:-translate-y-0.5 hover:shadow-lg"
     >
       <div className="relative aspect-[1.25] overflow-hidden bg-bite-surface">
@@ -89,29 +110,29 @@ function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
               {restaurant.summary}
             </p>
           </div>
-          {restaurant.rating &&
-          restaurant.rating !== "—" &&
-          restaurant.rating !== "â€”" ? (
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
-              <Star
-                size={13}
-                className="fill-bite-gold text-bite-gold"
-              />
-              {restaurant.rating}
-            </span>
-          ) : null}
+          <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
+            <Star
+              size={13}
+              className="fill-bite-gold text-bite-gold"
+            />
+            <span>{displayRating(restaurant.rating)}</span>
+          </span>
         </div>
+        <p className="mt-2 flex items-start gap-1 text-xs text-bite-muted">
+          <Clock3 aria-hidden="true" className="mt-0.5 shrink-0" size={13} />
+          <span className="line-clamp-2">
+            {summarizeOpeningHours(restaurant.openingHours)}
+          </span>
+        </p>
         <div className="mt-3 flex items-center justify-between border-t border-bite-border pt-3 text-xs">
           <span className="flex min-w-0 items-center gap-1 text-bite-muted">
             <MapPin size={13} />
             <span className="truncate">{restaurant.distance}</span>
           </span>
-          <span className="font-bold text-bite-tomato">
-            View menu <ArrowUpRight size={14} className="inline" />
-          </span>
+          <Link href={href} aria-label={`View menu at ${restaurant.name}`} className="inline-flex size-8 shrink-0 items-center justify-center text-bite-tomato" onClick={event => event.stopPropagation()}><ArrowUpRight size={18}/></Link>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -130,13 +151,19 @@ export default function ExploreExperience({
   const [showAll, setShowAll] = useState(false);
   const [activePromotion, setActivePromotion] = useState(0);
   const promotionTrackRef = useRef<HTMLDivElement>(null);
+  const categories = content.categories.filter((item) => item.id !== "all");
+  const activeCategory =
+    category === "all" ||
+    categories.some((item) => item.label === category)
+      ? category
+      : "all";
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("en");
     return content.restaurants.filter((restaurant) => {
       const inCategory =
-        category === "all" ||
-        restaurant.menus.some((menu) => menu.category === category);
+        activeCategory === "all" ||
+        restaurant.menus.some((menu) => menu.category === activeCategory);
       const text = [
         restaurant.name,
         restaurant.category,
@@ -152,13 +179,11 @@ export default function ExploreExperience({
         (!normalizedQuery || text.includes(normalizedQuery))
       );
     });
-  }, [content.restaurants, query, category]);
-
-  const categories = content.categories.filter((item) => item.id !== "all");
+  }, [content.restaurants, query, activeCategory]);
 
   function search() {
     router.push(
-      `/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}`
+      `/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(activeCategory)}`
     );
   }
 
@@ -218,7 +243,16 @@ export default function ExploreExperience({
                       : "bg-gradient-to-br from-bite-green via-bite-ink to-bite-tomato"
                 }`}
               >
-                <div className="flex min-h-[320px] items-end p-6 sm:min-h-[390px] sm:p-10">
+                <FoodPhoto
+                  alt={promotion.title}
+                  imageUrl={promotion.imageUrl}
+                  className="absolute inset-0 size-full"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-r from-bite-ink/90 via-bite-ink/65 to-bite-ink/15"
+                />
+                <div className="relative flex min-h-[320px] items-end p-6 sm:min-h-[390px] sm:p-10">
                   <div className="max-w-xl text-white">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/80">
                       {promotion.eyebrow}
@@ -257,7 +291,7 @@ export default function ExploreExperience({
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
           {categories.map((item) => {
             const Icon = icons[item.icon];
-            const active = category === item.label;
+            const active = activeCategory === item.label;
             return (
               <button
                 key={item.id}
@@ -265,20 +299,20 @@ export default function ExploreExperience({
                 onClick={() =>
                   setCategory(active ? "all" : item.label)
                 }
-                className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center transition ${
+                className={`flex min-h-24 flex-col items-center justify-start gap-2 rounded-2xl border px-2 py-3 text-center transition ${
                   active
                     ? "border-bite-tomato bg-bite-orange-soft text-bite-tomato"
                     : "border-bite-border bg-white text-bite-ink hover:border-bite-tomato/50"
                 }`}
               >
                 <span
-                  className={`flex size-11 items-center justify-center rounded-full ${
+                  className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
                     active ? "bg-white" : "bg-bite-surface"
                   }`}
                 >
                   <Icon size={22} />
                 </span>
-                <span className="text-xs font-semibold">
+                <span className="line-clamp-2 min-h-8 text-xs font-semibold leading-4">
                   {label(item.label)}
                 </span>
               </button>
@@ -317,6 +351,7 @@ export default function ExploreExperience({
                 <RestaurantCard
                   key={restaurant.id}
                   restaurant={restaurant}
+                  selectedCategory={activeCategory}
                 />
               ))}
           </div>

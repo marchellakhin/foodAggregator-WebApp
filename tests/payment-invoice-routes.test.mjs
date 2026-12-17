@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import {
   handleCreateAdminPromotionInvoice,
+  handleCreateUserPromotionPaymentAttempt,
   handleGetUserPromotionInvoice,
 } from "../lib/server/payment/payment-route-handler.js";
 
@@ -192,6 +193,32 @@ test("Admin dapat membuat invoice promosi", async () => {
   assert.deepEqual(output.body.data, result);
 });
 
+test("meneruskan appBaseUrl dari request untuk callback Midtrans", async () => {
+  let receivedAppBaseUrl = null;
+
+  const response = await handleCreateAdminPromotionInvoice(
+    SUBMISSION_ID,
+    {
+      request: {
+        nextUrl: { origin: "https://rasora.example.test" },
+      },
+      env: { NODE_ENV: "production" },
+      getAdminContextImpl: async () => ({
+        supabaseClient: {},
+        user: { id: USER_ID },
+        role: "admin",
+      }),
+      createPromotionCheckoutImpl: async (input) => {
+        receivedAppBaseUrl = input.appBaseUrl;
+        return {};
+      },
+    }
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(receivedAppBaseUrl, "https://rasora.example.test");
+});
+
 test("menolak pembuatan invoice ketika pengguna bukan Admin", async () => {
   let checkoutCalled = false;
 
@@ -300,6 +327,9 @@ test("User dapat membaca invoice miliknya sendiri", async () => {
         };
       },
 
+      syncPendingInvoiceStatusImpl: async () => ({
+        paymentStatus: "pending",
+      }),
       now: NOW,
     }
   );
@@ -483,6 +513,9 @@ test("tidak menampilkan payment URL jika deadline telah lewat", async () => {
         type: "promotion",
       }),
 
+      syncPendingInvoiceStatusImpl: async () => ({
+        paymentStatus: "pending",
+      }),
       now: NOW,
     }
   );
@@ -578,6 +611,9 @@ test("tidak membocorkan metadata internal provider ke response User", async () =
         type: "promotion",
       }),
 
+      syncPendingInvoiceStatusImpl: async () => ({
+        paymentStatus: "pending",
+      }),
       now: NOW,
     }
   );
@@ -605,4 +641,372 @@ test("tidak membocorkan metadata internal provider ke response User", async () =
     serialized.includes("refund_reference"),
     false
   );
+});
+
+function createSyncServiceClient({
+  internalInvoice,
+  refreshedInvoice,
+  lookupError = null,
+  refreshError = null,
+}) {
+  const calls = [];
+  const responses = [
+    { data: lookupError ? null : internalInvoice, error: lookupError },
+    { data: refreshedInvoice, error: refreshError },
+  ];
+  let responseIndex = 0;
+
+  return {
+    calls,
+
+    from(table) {
+      const response = responses[responseIndex];
+      responseIndex += 1;
+      const query = {
+        select(columns) {
+          calls.push({ method: "from", table, columns });
+          return query;
+        },
+        eq(column, value) {
+          calls.push({ method: "eq", column, value });
+          return query;
+        },
+        order(column, options) {
+          calls.push({ method: "order", column, options });
+          return query;
+        },
+        limit(value) {
+          calls.push({ method: "limit", value });
+          return query;
+        },
+        async maybeSingle() {
+          return response;
+        },
+      };
+      return query;
+    },
+  };
+}
+
+test("membaca invoice pending Midtrans memicu sinkronisasi status terbaru", async () => {
+  const supabaseClient = createInvoiceClient();
+  const serviceClient = createSyncServiceClient({
+    internalInvoice: createInvoice({
+      external_reference: "ORDER-123",
+      transaction_id: "tx-123",
+    }),
+    refreshedInvoice: createInvoice({
+      payment_status: "paid",
+      paid_at: "2026-12-15T09:30:00.000Z",
+      payment_url: null,
+      external_reference: "ORDER-123",
+      transaction_id: "tx-123",
+    }),
+  });
+  let createServiceClientCalls = 0;
+  let syncCalls = 0;
+
+  const response = await handleGetUserPromotionInvoice(
+    SUBMISSION_ID,
+    {
+      getUserContextImpl: async () => ({
+        supabaseClient,
+        user: { id: USER_ID },
+      }),
+      getSubmissionDetailImpl: async () => ({
+        id: SUBMISSION_ID,
+        type: "promotion",
+      }),
+      createServiceClientImpl: () => {
+        createServiceClientCalls += 1;
+        return serviceClient;
+      },
+      syncPendingInvoiceStatusImpl: async (invoice, options) => {
+        syncCalls += 1;
+        assert.equal(invoice.external_reference, "ORDER-123");
+        assert.equal(invoice.transaction_id, "tx-123");
+        assert.equal(options.serviceClient, serviceClient);
+        return { paymentStatus: "paid" };
+      },
+      now: NOW,
+    }
+  );
+
+  const output = await readResponse(response);
+
+  assert.equal(output.status, 200);
+  assert.equal(output.body.data.paymentStatus, "paid");
+  assert.equal(output.body.data.paymentUrl, null);
+  assert.equal(output.body.data.paidAt, "2026-12-15T09:30:00.000Z");
+  assert.equal(createServiceClientCalls, 1);
+  assert.equal(syncCalls, 1);
+  assert.equal(serviceClient.calls.length, 4);
+
+  const serialized = JSON.stringify(output.body.data);
+  assert.equal(serialized.includes("ORDER-123"), false);
+  assert.equal(serialized.includes("tx-123"), false);
+});
+
+test("kegagalan sinkronisasi on-demand tidak menggagalkan pembacaan invoice", async () => {
+  const supabaseClient = createInvoiceClient();
+  const serviceClient = createSyncServiceClient({
+    internalInvoice: createInvoice(),
+    refreshedInvoice: createInvoice(),
+  });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const response = await handleGetUserPromotionInvoice(
+      SUBMISSION_ID,
+      {
+        getUserContextImpl: async () => ({
+          supabaseClient,
+          user: { id: USER_ID },
+        }),
+        getSubmissionDetailImpl: async () => ({
+          id: SUBMISSION_ID,
+          type: "promotion",
+        }),
+        createServiceClientImpl: () => serviceClient,
+        syncPendingInvoiceStatusImpl: async () => {
+          const error = new Error("Midtrans unavailable");
+          error.code = "MIDTRANS_STATUS_NETWORK_ERROR";
+          throw error;
+        },
+        now: NOW,
+      }
+    );
+
+    const output = await readResponse(response);
+
+    assert.equal(output.status, 200);
+    assert.equal(output.body.data.paymentStatus, "pending");
+    assert.equal(output.body.data.paymentUrl, PAYMENT_URL);
+  } finally {
+    console.error = originalError;
+  }
+});
+
+test("invoice yang sudah paid tidak memicu sinkronisasi on-demand", async () => {
+  const supabaseClient = createInvoiceClient({
+    data: createInvoice({
+      payment_status: "paid",
+      paid_at: "2026-12-15T09:30:00.000Z",
+    }),
+  });
+  let createServiceClientCalls = 0;
+
+  const response = await handleGetUserPromotionInvoice(
+    SUBMISSION_ID,
+    {
+      getUserContextImpl: async () => ({
+        supabaseClient,
+        user: { id: USER_ID },
+      }),
+      getSubmissionDetailImpl: async () => ({
+        id: SUBMISSION_ID,
+        type: "promotion",
+      }),
+      createServiceClientImpl: () => {
+        createServiceClientCalls += 1;
+        throw new Error("Tidak boleh membuat service client");
+      },
+      now: NOW,
+    }
+  );
+
+  const output = await readResponse(response);
+
+  assert.equal(output.status, 200);
+  assert.equal(output.body.data.paymentStatus, "paid");
+  assert.equal(createServiceClientCalls, 0);
+});
+
+test("User dapat membuat attempt baru setelah status attempt lama terverifikasi expired", async () => {
+  const supabaseClient = {};
+  const internalInvoice = createInvoice({
+    external_reference: "ORDER-OLD",
+    transaction_id: "tx-old",
+    current_attempt_number: 1,
+    current_attempt_status: "pending",
+  });
+  const refreshedInvoice = createInvoice({
+    external_reference: "ORDER-OLD",
+    transaction_id: "tx-old",
+    payment_url: null,
+    current_attempt_number: 1,
+    current_attempt_status: "expired",
+  });
+  const serviceClient = createSyncServiceClient({
+    internalInvoice,
+    refreshedInvoice,
+  });
+  let syncCalled = false;
+  let createAttemptInput = null;
+
+  const response = await handleCreateUserPromotionPaymentAttempt(
+    SUBMISSION_ID,
+    {
+      getUserContextImpl: async () => ({
+        supabaseClient,
+        user: { id: USER_ID },
+      }),
+      getSubmissionDetailImpl: async (_client, id, options) => {
+        assert.equal(id, SUBMISSION_ID);
+        assert.equal(options.applicantId, USER_ID);
+        return { id: SUBMISSION_ID, type: "promotion" };
+      },
+      createServiceClientImpl: () => serviceClient,
+      syncPendingInvoiceStatusImpl: async (invoice, options) => {
+        syncCalled = true;
+        assert.equal(invoice.external_reference, "ORDER-OLD");
+        assert.equal(options.serviceClient, serviceClient);
+        return { paymentStatus: "pending", attemptStatus: "expired" };
+      },
+      createPromotionPaymentAttemptImpl: async (input) => {
+        createAttemptInput = input;
+        return {
+          invoiceId: INVOICE_ID,
+          submissionId: SUBMISSION_ID,
+          paymentStatus: "pending",
+          attemptStatus: "pending",
+          attemptNumber: 2,
+          paymentUrl: PAYMENT_URL,
+          dueAt: refreshedInvoice.due_at,
+        };
+      },
+      request: new Request("https://rasora.example.test/api/umkm/submissions/test/invoice", {
+        method: "POST",
+      }),
+      now: NOW,
+    }
+  );
+
+  const output = await readResponse(response);
+  assert.equal(output.status, 201);
+  assert.equal(output.body.data.attemptNumber, 2);
+  assert.equal(output.body.data.paymentUrl, PAYMENT_URL);
+  assert.equal(syncCalled, true);
+  assert.equal(createAttemptInput.invoice.id, INVOICE_ID);
+  assert.equal(createAttemptInput.serviceClient, serviceClient);
+});
+
+
+test("User tidak dapat membuat attempt baru jika sinkronisasi status Midtrans gagal", async () => {
+  const serviceClient = createSyncServiceClient({
+    internalInvoice: createInvoice({
+      external_reference: "ORDER-OLD",
+      current_attempt_number: 1,
+      current_attempt_status: "pending",
+    }),
+    refreshedInvoice: createInvoice({
+      external_reference: "ORDER-OLD",
+      current_attempt_number: 1,
+      current_attempt_status: "pending",
+    }),
+  });
+  let createAttemptCalled = false;
+  const originalError = console.error;
+  console.error = () => {};
+
+  try {
+    const response = await handleCreateUserPromotionPaymentAttempt(
+      SUBMISSION_ID,
+      {
+        getUserContextImpl: async () => ({
+          supabaseClient: {},
+          user: { id: USER_ID },
+        }),
+        getSubmissionDetailImpl: async () => ({
+          id: SUBMISSION_ID,
+          type: "promotion",
+        }),
+        createServiceClientImpl: () => serviceClient,
+        syncPendingInvoiceStatusImpl: async () => {
+          throw new Error("Midtrans status API unavailable");
+        },
+        createPromotionPaymentAttemptImpl: async () => {
+          createAttemptCalled = true;
+        },
+        now: NOW,
+      }
+    );
+
+    const output = await readResponse(response);
+    assert.equal(output.status, 503);
+    assert.equal(output.body.error.code, "PAYMENT_STATUS_RECONCILIATION_REQUIRED");
+    assert.equal(createAttemptCalled, false);
+  } finally {
+    console.error = originalError;
+  }
+});
+
+test("invoice menampilkan opsi percobaan pembayaran baru setelah attempt expired", async () => {
+  const expiredInvoice = createInvoice({
+    payment_url: null,
+    current_attempt_number: 2,
+    current_attempt_status: "expired",
+  });
+
+  const response = await handleGetUserPromotionInvoice(
+    SUBMISSION_ID,
+    {
+      getUserContextImpl: async () => ({
+        supabaseClient: createInvoiceClient({ data: expiredInvoice }),
+        user: { id: USER_ID },
+      }),
+      getSubmissionDetailImpl: async () => ({
+        id: SUBMISSION_ID,
+        type: "promotion",
+      }),
+      createServiceClientImpl: () => {
+        const error = new Error("Service role is not configured in test");
+        error.code = "SERVICE_ROLE_CONFIG_INVALID";
+        throw error;
+      },
+      now: NOW,
+    }
+  );
+
+  const output = await readResponse(response);
+  assert.equal(output.status, 200);
+  assert.equal(output.body.data.paymentStatus, "pending");
+  assert.equal(output.body.data.attemptStatus, "expired");
+  assert.equal(output.body.data.canRetryPayment, true);
+  assert.equal(output.body.data.paymentUrl, null);
+});
+
+
+test("invoice tidak menampilkan opsi percobaan baru jika sisa deadline kurang dari lima menit", async () => {
+  const nearlyExpiredInvoice = createInvoice({
+    payment_url: null,
+    current_attempt_number: 2,
+    current_attempt_status: "expired",
+    due_at: "2026-12-15T10:04:00.000Z",
+  });
+
+  const response = await handleGetUserPromotionInvoice(
+    SUBMISSION_ID,
+    {
+      getUserContextImpl: async () => ({
+        supabaseClient: createInvoiceClient({ data: nearlyExpiredInvoice }),
+        user: { id: USER_ID },
+      }),
+      getSubmissionDetailImpl: async () => ({
+        id: SUBMISSION_ID,
+        type: "promotion",
+      }),
+      createServiceClientImpl: () => {
+        const error = new Error("Service role is not configured in test");
+        error.code = "SERVICE_ROLE_CONFIG_INVALID";
+        throw error;
+      },
+      now: NOW,
+    }
+  );
+
+  const output = await readResponse(response);
+  assert.equal(output.status, 200);
+  assert.equal(output.body.data.attemptStatus, "expired");
+  assert.equal(output.body.data.canRetryPayment, false);
 });

@@ -45,19 +45,17 @@ export default function AdminSidebar() {
   return (
     <aside
       ref={sidebarRef}
-      className={`flex shrink-0 flex-col border-b border-bite-border bg-white px-3 py-3 transition-[width] duration-200 md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r md:px-3 md:py-5 md:pb-6 ${
+      className={`flex shrink-0 flex-col border-b border-bite-border bg-white px-3 py-3 md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r md:px-3 md:py-5 md:pb-6 ${
         collapsed ? "md:w-[88px]" : "md:w-64"
       }`}
     >
       <div
-        className={`flex items-center ${
-          collapsed ? "justify-center md:h-14 md:w-14" : "px-1"
-        }`}
+        className="flex h-20 items-center justify-center px-1 md:shrink-0"
       >
         <Brand
           href={null}
           size="large"
-          className={collapsed ? "h-20 w-48 md:h-14 md:w-14" : "h-20 w-48"}
+          className={collapsed ? "h-14 w-14 shrink-0" : "h-20 w-48 shrink-0"}
         />
       </div>
 

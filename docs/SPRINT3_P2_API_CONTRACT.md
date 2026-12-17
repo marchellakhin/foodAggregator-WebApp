@@ -294,18 +294,19 @@ Response:
         "priceBeforeDiscount": 23000,
         "discountAmount": 2300,
         "priceAfterDiscount": 20700,
-        "shippingFee": null,
-        "serviceFee": null,
-        "totalEstimate": 20700,
-        "feesIncluded": false,
-        "isEstimate": false,
+        "shippingFee": 10000,
+        "serviceFee": 2000,
+        "totalEstimate": 32700,
+        "totalBasis": "menu_variant_after_voucher_with_fees",
+        "feesIncluded": true,
+        "isEstimate": true,
         "isCheapest": true
       }
     ],
     "unavailablePlatforms": [],
     "cheapestPlatforms": ["gofood"],
-    "comparisonBasis": "menu_and_voucher_only",
-    "feesAvailable": false,
+    "comparisonBasis": "menu_variant_voucher_and_platform_fees",
+    "feesAvailable": true,
     "comparedAt": "2026-01-05T00:00:00.000Z",
     "message": "..."
   }
@@ -313,8 +314,14 @@ Response:
 ```
 
 Platforms are ordered GoFood first, then GrabFood. `totalEstimate` includes menu
-price, variant adjustments, and an applied voucher estimate only. Shipping and
-service fees are not invented; they remain `null` and `feesAvailable` is false.
+price, variant adjustments, applied voucher estimate, and backend-provided
+shipping/service fees. Demo fee values come from `platforms.shipping_fee` and
+`platforms.service_fee` (GoFood 10000/2000; GrabFood 12000/3000). When the
+request omits `voucherCodes[platform]`, the backend resolves
+`platforms.default_voucher_code` through the voucher RPC; explicit request codes
+take precedence. If backend fee configuration is unavailable, fee fields remain
+`null`, `feesIncluded`/`feesAvailable` are false, and `totalEstimate` falls back
+to menu plus variant minus voucher only.
 
 ## 4. Voucher endpoints
 

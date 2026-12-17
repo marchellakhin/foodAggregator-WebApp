@@ -24,6 +24,12 @@ const restaurantRow = {
   description: "Restoran demo.",
   address: "Jl. Demo No. 1",
   image_url: null,
+  rating: 4.8,
+  opening_hours: {
+    monday: [{ open: "10:00", close: "21:30" }],
+    tuesday: [{ open: "10:00", close: "21:30" }],
+    sunday: [{ open: "10:00", close: "20:00" }],
+  },
   is_active: true,
   created_at: "2026-12-12T00:00:00.000Z",
   updated_at: "2026-12-12T00:00:00.000Z",
@@ -139,6 +145,12 @@ test("listRestaurants returns active rows, slug, and pagination", async () => {
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].slug, "demo-dapur-pandan");
   assert.equal(result.items[0].isVerified, true);
+  assert.equal(result.items[0].rating, "4,8");
+  assert.deepEqual(result.items[0].openingHours, {
+    monday: [{ open: "10:00", close: "21:30" }],
+    tuesday: [{ open: "10:00", close: "21:30" }],
+    sunday: [{ open: "10:00", close: "20:00" }],
+  });
   assert.deepEqual(result.pagination, { page: 1, pageSize: 20, total: 1 });
 });
 
@@ -240,6 +252,8 @@ test("getRestaurantByIdentifier resolves by slug and includes products", async (
   assert.equal(result.id, restaurantId);
   assert.equal(result.slug, "demo-dapur-pandan");
   assert.equal(result.isVerified, true);
+  assert.equal(result.rating, "4,8");
+  assert.equal(result.openingHours.monday[0].open, "10:00");
   assert.equal(result.products.length, 1);
   assert.equal(result.products[0].category.name, "Makanan Utama");
 });
@@ -260,6 +274,61 @@ test("getRestaurantByIdentifier rejects inactive restaurants", async () => {
       }),
     (error) => error.code === "RESTAURANT_NOT_FOUND"
   );
+});
+
+test("listRestaurants keeps null fallbacks and filters invalid schedule entries", async () => {
+  const supabaseClient = createFakeSupabase({
+    tables: {
+      restaurants: [
+        {
+          ...restaurantRow,
+          rating: null,
+          opening_hours: {},
+        },
+        {
+          ...restaurantRow,
+          id: "11111111-1111-4111-8111-111111111199",
+          slug: "demo-jadwal-khusus",
+          name: "Jadwal Khusus",
+          rating: "4.7",
+          opening_hours: {
+            monday: [
+              { open: "10:00", close: "14:00" },
+              { open: "25:00", close: "26:00" },
+            ],
+            tuesday: [],
+          },
+        },
+      ],
+    },
+    rpc: verificationRpc([
+      restaurantId,
+      "11111111-1111-4111-8111-111111111199",
+    ]),
+  });
+
+  const result = await listRestaurants({
+    supabaseClient,
+    page: 1,
+    pageSize: 20,
+    from: 0,
+    to: 19,
+    keyword: null,
+    categoryId: null,
+    platform: null,
+    sort: "name_asc",
+  });
+
+  const unavailable = result.items.find((item) => item.id === restaurantId);
+  const scheduled = result.items.find((item) => item.name === "Jadwal Khusus");
+
+  assert.equal(unavailable.rating, null);
+  assert.equal(unavailable.openingHours, null);
+  assert.equal(scheduled.rating, "4,7");
+  assert.deepEqual(scheduled.openingHours, {
+    monday: [{ open: "10:00", close: "14:00" }],
+    tuesday: [],
+  });
 });
 
 test("listRestaurantProducts includes category and platform price summary", async () => {

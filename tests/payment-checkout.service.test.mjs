@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   createPromotionCheckout,
+  createPromotionPaymentAttempt,
   PaymentCheckoutServiceError,
 } from "../lib/server/payment/checkout.service.js";
 
@@ -458,6 +459,65 @@ test("menggunakan external reference yang konsisten untuk order dan idempotency 
     Object.hasOwn(rpcCall.args, "p_amount"),
     false
   );
+});
+
+test("mengirim callback kembali ke halaman invoice Rasora", async () => {
+  const snap = createSnapMock();
+
+  const { sessionClient, serviceClient } = createClients({
+    rpcHandler: async (name, args) => ({
+      data: createRpcInvoice(args),
+      error: null,
+    }),
+  });
+
+  await createPromotionCheckout({
+    supabaseClient: sessionClient,
+    serviceClient,
+    submissionId: SUBMISSION_ID,
+    createSnapTransactionImpl: snap.implementation,
+    appBaseUrl: "https://rasora.example.test",
+    now: NOW,
+  });
+
+  const expectedReturnUrl =
+    `https://rasora.example.test/umkm/invoices/${SUBMISSION_ID}`;
+
+  assert.deepEqual(snap.calls[0].callbacks, {
+    finish: expectedReturnUrl,
+    error: expectedReturnUrl,
+  });
+});
+
+test("menolak checkout jika URL kembali ke aplikasi tidak tersedia", async () => {
+  const snap = createSnapMock();
+
+  const { sessionClient, serviceClient } = createClients({
+    rpcHandler: async (name, args) => ({
+      data: createRpcInvoice(args),
+      error: null,
+    }),
+  });
+
+  await assert.rejects(
+    createPromotionCheckout({
+      supabaseClient: sessionClient,
+      serviceClient,
+      submissionId: SUBMISSION_ID,
+      createSnapTransactionImpl: snap.implementation,
+      appBaseUrl: "http://insecure.example.test",
+      env: { NODE_ENV: "production" },
+      now: NOW,
+    }),
+    (error) =>
+      assertCheckoutError(
+        error,
+        "PAYMENT_REDIRECT_URL_UNAVAILABLE",
+        500
+      )
+  );
+
+  assert.equal(snap.calls.length, 0);
 });
 
 test("menolak submission ID yang tidak valid sebelum mengakses database", async () => {
@@ -1026,4 +1086,194 @@ test("menolak tanggal penerbitan invoice yang tidak valid", async () => {
 
   assert.equal(sessionClient.calls.length, 0);
   assert.equal(snap.calls.length, 0);
+});
+
+test("membuat percobaan baru dengan order ID unik dan deadline invoice yang sama", async () => {
+  const calls = [];
+  const serviceClient = {
+    from() {
+      return {};
+    },
+    async rpc(name, args) {
+      calls.push({ name, args });
+      if (name === "begin_umkm_promotion_payment_attempt") {
+        return {
+          data: {
+            attemptId: "55555555-5555-4555-8555-555555555555",
+            attemptNumber: 2,
+            externalReference: args.p_external_reference,
+          },
+          error: null,
+        };
+      }
+      if (name === "complete_umkm_promotion_payment_attempt") {
+        return {
+          data: {
+            invoiceId: INVOICE_ID,
+            submissionId: SUBMISSION_ID,
+            attemptNumber: 2,
+            paymentUrl: PAYMENT_URL,
+            paymentStatus: "pending",
+            attemptStatus: "pending",
+          },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    },
+  };
+  const snapCalls = [];
+  const snap = async (input) => {
+    snapCalls.push(input);
+    return {
+      orderId: input.orderId,
+      token: "snap-token-attempt-2",
+      redirectUrl: PAYMENT_URL,
+    };
+  };
+  const invoice = {
+    id: INVOICE_ID,
+    submission_id: SUBMISSION_ID,
+    provider: "midtrans",
+    payment_status: "pending",
+    current_attempt_status: "expired",
+    amount: 125000,
+    currency: "IDR",
+    due_at: "2026-12-22T10:00:00.000Z",
+  };
+  const now = new Date("2026-12-16T10:00:00.000Z");
+
+  const result = await createPromotionPaymentAttempt({
+    serviceClient,
+    invoice,
+    createSnapTransactionImpl: snap,
+    appBaseUrl: "https://rasora.example.test",
+    now,
+    createAttemptReferenceImpl: () => "12345678-90ab-cdef-1234-567890abcdef",
+  });
+
+  assert.equal(result.paymentUrl, PAYMENT_URL);
+  assert.equal(result.paymentStatus, "pending");
+  assert.equal(result.attemptNumber, 2);
+  assert.equal(result.dueAt, invoice.due_at);
+  assert.equal(snapCalls.length, 1);
+  assert.equal(snapCalls[0].orderId, "BNB-P-11111111-1234567890ab");
+  assert.equal(snapCalls[0].idempotencyKey, snapCalls[0].orderId);
+  assert.equal(snapCalls[0].pageExpiryMinutes, 6 * 24 * 60);
+  assert.deepEqual(calls.map((call) => call.name), [
+    "begin_umkm_promotion_payment_attempt",
+    "complete_umkm_promotion_payment_attempt",
+  ]);
+  assert.equal(
+    calls[0].args.p_external_reference,
+    snapCalls[0].orderId
+  );
+});
+
+test("menolak percobaan baru ketika QRIS sebelumnya belum terverifikasi terminal", async () => {
+  let rpcCalled = false;
+  const serviceClient = {
+    from() {
+      return {};
+    },
+    async rpc() {
+      rpcCalled = true;
+      return { data: null, error: null };
+    },
+  };
+
+  await assert.rejects(
+    createPromotionPaymentAttempt({
+      serviceClient,
+      invoice: {
+        id: INVOICE_ID,
+        submission_id: SUBMISSION_ID,
+        provider: "midtrans",
+        payment_status: "pending",
+        current_attempt_status: "pending",
+        amount: 125000,
+        currency: "IDR",
+        due_at: "2026-12-22T10:00:00.000Z",
+      },
+      appBaseUrl: "https://rasora.example.test",
+      now: NOW,
+    }),
+    (error) => {
+      assert.equal(error.code, "PREVIOUS_ATTEMPT_NOT_TERMINAL");
+      assert.equal(error.requiresReconciliation, true);
+      return true;
+    }
+  );
+
+  assert.equal(rpcCalled, false);
+});
+
+test("menolak percobaan baru jika sisa invoice kurang dari lima menit", async () => {
+  let rpcCalled = false;
+  const serviceClient = {
+    from() {
+      return {};
+    },
+    async rpc() {
+      rpcCalled = true;
+      throw new Error("must not be called");
+    },
+  };
+
+  await assert.rejects(
+    createPromotionPaymentAttempt({
+      serviceClient,
+      invoice: {
+        id: INVOICE_ID,
+        submission_id: SUBMISSION_ID,
+        provider: "midtrans",
+        payment_status: "pending",
+        current_attempt_status: "expired",
+        amount: 125000,
+        currency: "IDR",
+        due_at: "2026-12-15T10:04:00.000Z",
+      },
+      appBaseUrl: "https://rasora.example.test",
+      now: NOW,
+    }),
+    (error) => {
+      assert.equal(error.code, "INVOICE_TOO_CLOSE_TO_DEADLINE");
+      return true;
+    }
+  );
+
+  assert.equal(rpcCalled, false);
+});
+
+test("menolak percobaan baru setelah deadline invoice tujuh hari", async () => {
+  const serviceClient = {
+    from() {
+      return {};
+    },
+    async rpc() {
+      throw new Error("must not be called");
+    },
+  };
+
+  await assert.rejects(
+    createPromotionPaymentAttempt({
+      serviceClient,
+      invoice: {
+        id: INVOICE_ID,
+        submission_id: SUBMISSION_ID,
+        provider: "midtrans",
+        payment_status: "pending",
+        current_attempt_status: "expired",
+        amount: 125000,
+        currency: "IDR",
+        due_at: "2026-12-15T09:00:00.000Z",
+      },
+      appBaseUrl: "https://rasora.example.test",
+      now: NOW,
+    }),
+    (error) => {
+      assert.equal(error.code, "INVOICE_DEADLINE_PASSED");
+      return true;
+    }
+  );
 });
