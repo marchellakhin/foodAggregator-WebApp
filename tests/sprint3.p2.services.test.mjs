@@ -62,8 +62,24 @@ const user = {
   user_metadata: { full_name: "Metadata Name" },
 };
 
-function platform(id, code, name) {
-  return { id, code, name };
+function platform(
+  id,
+  code,
+  name,
+  {
+    shippingFee = 10000,
+    serviceFee = 2000,
+    defaultVoucherCode = null,
+  } = {}
+) {
+  return {
+    id,
+    code,
+    name,
+    shipping_fee: shippingFee,
+    service_fee: serviceFee,
+    default_voucher_code: defaultVoucherCode,
+  };
 }
 
 function offerRow({
@@ -154,8 +170,14 @@ function baseTables() {
     ],
     variants: [],
     platforms: [
-      platform(GOFOOD_ID, "gofood", "GoFood"),
-      platform(GRABFOOD_ID, "grabfood", "GrabFood"),
+      platform(GOFOOD_ID, "gofood", "GoFood", {
+        shippingFee: 10000,
+        serviceFee: 2000,
+      }),
+      platform(GRABFOOD_ID, "grabfood", "GrabFood", {
+        shippingFee: 12000,
+        serviceFee: 3000,
+      }),
     ],
     variant_groups: [
       {
@@ -921,10 +943,157 @@ test("comparison applies variant prices and vouchers and reports cheapest", asyn
   assert.equal(result.platforms[0].variantAdjustment, 3000);
   assert.equal(result.platforms[0].discountAmount, 2300);
   assert.equal(result.platforms[0].priceAfterDiscount, 20700);
+  assert.equal(result.platforms[0].shippingFee, 10000);
+  assert.equal(result.platforms[0].serviceFee, 2000);
+  assert.equal(result.platforms[0].totalEstimate, 32700);
+  assert.equal(result.platforms[0].feesIncluded, true);
+  assert.equal(result.platforms[0].totalBasis, "menu_variant_after_voucher_with_fees");
+  assert.equal(result.platforms[0].isEstimate, true);
+  assert.equal(result.platforms[1].discountAmount, 0);
   assert.equal(result.platforms[1].priceAfterDiscount, 25000);
+  assert.equal(result.platforms[1].shippingFee, 12000);
+  assert.equal(result.platforms[1].serviceFee, 3000);
+  assert.equal(result.platforms[1].totalEstimate, 40000);
   assert.deepEqual(result.cheapestPlatforms, ["gofood"]);
   assert.equal(result.address.source, "manual");
-  assert.equal(result.feesAvailable, false);
+  assert.equal(result.feesAvailable, true);
+  assert.equal(
+    result.comparisonBasis,
+    "menu_variant_voucher_and_platform_fees"
+  );
+});
+
+test("comparison applies backend default demo vouchers when codes are omitted", async () => {
+  const requestedCodes = [];
+  const client = createClient(
+    {
+      platforms: [
+        platform(GOFOOD_ID, "gofood", "GoFood", {
+          shippingFee: 10000,
+          serviceFee: 2000,
+          defaultVoucherCode: "DEMO10",
+        }),
+        platform(GRABFOOD_ID, "grabfood", "GrabFood", {
+          shippingFee: 12000,
+          serviceFee: 3000,
+          defaultVoucherCode: "GRAB15",
+        }),
+      ],
+    },
+    (name, args) => {
+      assert.equal(name, "resolve_platform_voucher");
+      requestedCodes.push(`${args.p_platform_code}:${args.p_code}`);
+      const isGofood = args.p_platform_code === "gofood";
+
+      return {
+        data: {
+          id: randomUUID(),
+          platformId: isGofood ? GOFOOD_ID : GRABFOOD_ID,
+          platformCode: args.p_platform_code,
+          platformName: isGofood ? "GoFood" : "GrabFood",
+          code: args.p_code,
+          title: "Diskon Demo",
+          discountType: "percentage",
+          discountValue: isGofood ? 10 : 15,
+          maxDiscount: isGofood ? 15000 : 20000,
+          minTransaction: 0,
+          currency: "IDR",
+          startsAt: "2026-01-01T00:00:00.000Z",
+          endsAt: "2099-12-31T00:00:00.000Z",
+          verificationStatus: "unverified",
+          isActive: true,
+        },
+        error: null,
+      };
+    }
+  );
+
+  const result = await comparePlatformPrices({
+    supabaseClient: client,
+    user: null,
+    body: { productId: PRODUCT_ID, variantOptionIds: [VARIANT_OPTION_ID] },
+  });
+
+  assert.deepEqual(requestedCodes, ["gofood:DEMO10", "grabfood:GRAB15"]);
+
+  const gofood = result.platforms.find(
+    (platform) => platform.platform.code === "gofood"
+  );
+  const grabfood = result.platforms.find(
+    (platform) => platform.platform.code === "grabfood"
+  );
+
+  assert.equal(gofood.voucher.code, "DEMO10");
+  assert.equal(gofood.discountAmount, 2200);
+  assert.equal(gofood.priceAfterDiscount, 19800);
+  assert.equal(gofood.totalEstimate, 31800);
+  assert.equal(grabfood.voucher.code, "GRAB15");
+  assert.equal(grabfood.discountAmount, 3450);
+  assert.equal(grabfood.priceAfterDiscount, 19550);
+  assert.equal(grabfood.totalEstimate, 34550);
+  assert.deepEqual(result.cheapestPlatforms, ["gofood"]);
+  assert.equal(result.feesAvailable, true);
+});
+
+test("comparison explicit voucher code overrides the platform default", async () => {
+  const requestedCodes = [];
+  const client = createClient(
+    {
+      platforms: [
+        platform(GOFOOD_ID, "gofood", "GoFood", {
+          defaultVoucherCode: "DEMO10",
+        }),
+        platform(GRABFOOD_ID, "grabfood", "GrabFood", {
+          shippingFee: 12000,
+          serviceFee: 3000,
+        }),
+      ],
+    },
+    (name, args) => {
+      assert.equal(name, "resolve_platform_voucher");
+      requestedCodes.push(`${args.p_platform_code}:${args.p_code}`);
+
+      return {
+        data: {
+          id: randomUUID(),
+          platformId: GOFOOD_ID,
+          platformCode: "gofood",
+          platformName: "GoFood",
+          code: args.p_code,
+          title: "Voucher Pilihan",
+          discountType: "nominal",
+          discountValue: 5000,
+          maxDiscount: null,
+          minTransaction: 0,
+          currency: "IDR",
+          startsAt: "2026-01-01T00:00:00.000Z",
+          endsAt: "2099-12-31T00:00:00.000Z",
+          verificationStatus: "verified",
+          isActive: true,
+        },
+        error: null,
+      };
+    }
+  );
+
+  const result = await comparePlatformPrices({
+    supabaseClient: client,
+    user: null,
+    body: {
+      productId: PRODUCT_ID,
+      variantOptionIds: [VARIANT_OPTION_ID],
+      voucherCodes: { gofood: "PILIH5" },
+    },
+  });
+
+  assert.deepEqual(requestedCodes, ["gofood:PILIH5"]);
+  const gofood = result.platforms.find(
+    (platform) => platform.platform.code === "gofood"
+  );
+  assert.equal(gofood.voucher.code, "PILIH5");
+  assert.equal(gofood.discountAmount, 5000);
+  assert.equal(gofood.priceAfterDiscount, 17000);
+  assert.equal(gofood.totalEstimate, 29000);
 });
 
 test("comparison treats unknown availability as unavailable", async () => {
@@ -967,7 +1136,7 @@ test("comparison treats unknown availability as unavailable", async () => {
   assert.equal(result.unavailablePlatforms[1].reason, "UNAVAILABLE");
 });
 
-test("comparison uses product variant fallback and never invents fees", async () => {
+test("comparison uses product variant fallback and adds backend platform fees", async () => {
   const client = createClient();
 
   const result = await comparePlatformPrices({
@@ -986,13 +1155,17 @@ test("comparison uses product variant fallback and never invents fees", async ()
   assert.equal(gofood.priceBeforeDiscount, 22000);
   assert.equal(gofood.discountAmount, 0);
   assert.equal(gofood.priceAfterDiscount, 22000);
-  assert.equal(gofood.totalEstimate, 22000);
-  assert.equal(gofood.shippingFee, null);
-  assert.equal(gofood.serviceFee, null);
-  assert.equal(gofood.feesIncluded, false);
-  assert.equal(result.feesAvailable, false);
-  assert.equal(result.comparisonBasis, "menu_and_voucher_only");
-  assert.match(result.message, /Ongkir dan biaya layanan belum tersedia/);
+  assert.equal(gofood.shippingFee, 10000);
+  assert.equal(gofood.serviceFee, 2000);
+  assert.equal(gofood.totalEstimate, 34000);
+  assert.equal(gofood.feesIncluded, true);
+  assert.equal(gofood.totalBasis, "menu_variant_after_voucher_with_fees");
+  assert.equal(result.feesAvailable, true);
+  assert.equal(
+    result.comparisonBasis,
+    "menu_variant_voucher_and_platform_fees"
+  );
+  assert.match(result.message, /ongkir dan biaya layanan dummy/);
 });
 
 test("comparison excludes a platform whose selected variant is unavailable", async () => {
@@ -1022,7 +1195,7 @@ test("comparison excludes a platform whose selected variant is unavailable", asy
   assert.equal(result.unavailablePlatforms.length, 1);
   assert.equal(result.unavailablePlatforms[0].platform.code, "gofood");
   assert.equal(result.unavailablePlatforms[0].reason, "VARIANT_UNAVAILABLE");
-  assert.equal(result.feesAvailable, false);
+  assert.equal(result.feesAvailable, true);
 });
 
 test("comparison keeps menu and variant total when voucher cannot apply", async () => {
@@ -1084,8 +1257,9 @@ test("comparison keeps menu and variant total when voucher cannot apply", async 
   assert.equal(gofood.voucher.reason, "MIN_TRANSACTION_NOT_MET");
   assert.equal(gofood.discountAmount, 0);
   assert.equal(gofood.priceAfterDiscount, 23000);
-  assert.equal(gofood.totalEstimate, 23000);
-  assert.equal(gofood.shippingFee, null);
-  assert.equal(gofood.serviceFee, null);
-  assert.equal(result.feesAvailable, false);
+  assert.equal(gofood.shippingFee, 10000);
+  assert.equal(gofood.serviceFee, 2000);
+  assert.equal(gofood.totalEstimate, 35000);
+  assert.equal(gofood.feesIncluded, true);
+  assert.equal(result.feesAvailable, true);
 });

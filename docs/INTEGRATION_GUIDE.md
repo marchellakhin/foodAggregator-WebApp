@@ -380,12 +380,17 @@ Aturan penting:
 
 1. Terapkan `008_sprint3_p2_features.sql` secara manual. Jangan membuat nomor
    migration `008` lain tanpa koordinasi P3.
-2. Comparison hanya memakai harga menu, penyesuaian varian, dan estimasi voucher.
-   Ongkir/service fee tidak boleh dikarang; `feesAvailable` bernilai `false`.
+2. Comparison menghitung harga menu + penyesuaian varian + ongkir + service fee
+   dari konfigurasi backend platform, lalu dikurangi estimasi voucher.
+   `shippingFee` dan `serviceFee` wajib berasal dari backend, bukan hardcode
+   frontend. Seed demo memakai GoFood 10000/2000 dan GrabFood 12000/3000.
 3. Ketersediaan platform/varian bersifat konservatif: hanya status eksplisit
-   `available` yang dianggap tersedia.
-4. Voucher adalah metadata manual Admin. Estimasi bukan bukti voucher resmi
-   platform dan wajib mempertahankan flag `isEstimate`.
+   `available` yang dianggap tersedia. Seed demo menyelaraskan seluruh offer
+   GoFood dan GrabFood menjadi `available`.
+4. Voucher adalah metadata Admin/backend. Jika request tidak mengirim kode
+   platform, backend memakai `platforms.default_voucher_code`; kode eksplisit
+   dari request tetap diutamakan. Estimasi bukan bukti voucher resmi platform
+   dan wajib mempertahankan flag `isEstimate`.
 5. Mapping produk selalu dikonfirmasi Admin. Konfirmasi tidak memindahkan riwayat
    varian platform secara otomatis (`variantDataMoved: false`).
 6. Favorit menyimpan snapshot nama agar item nonaktif tetap dapat ditampilkan
