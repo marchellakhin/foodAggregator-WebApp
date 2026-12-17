@@ -7,17 +7,34 @@ import { apiRequest } from "@/lib/api/client";
 
 type Invoice = { invoiceId: string; submissionId: string; provider: string; amount: number; currency: string; paymentUrl: string | null; paymentStatus: "pending" | "paid" | "expired" | "failed" | "cancelled"; issuedAt: string; dueAt: string; paidAt: string | null; expiredAt: string | null; refundStatus: string };
 
+async function fetchInvoice(id: string): Promise<Invoice> {
+  return apiRequest<Invoice>(`/api/umkm/submissions/${id}/invoice`);
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Status invoice gagal dimuat.";
+}
+
 export default function PromotionInvoice({ id, checkout = false }: { id: string; checkout?: boolean }) {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try { setInvoice(await apiRequest<Invoice>(`/api/umkm/submissions/${id}/invoice`)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Status invoice gagal dimuat."); }
+    setLoading(true);
+    setError("");
+    try { setInvoice(await fetchInvoice(id)); }
+    catch (caught) { setError(errorMessage(caught)); }
     finally { setLoading(false); }
   }, [id]);
-  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    fetchInvoice(id)
+      .then((data) => { if (active) setInvoice(data); })
+      .catch((caught: unknown) => { if (active) setError(errorMessage(caught)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id]);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") void load();
