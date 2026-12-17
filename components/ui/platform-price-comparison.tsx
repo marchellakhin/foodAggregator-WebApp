@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
 import type { PlatformPrices } from "@/features/explore/services/explore-service";
 
 interface PlatformPriceComparisonProps {
@@ -11,20 +10,6 @@ const platformMeta = {
   gofood: { name: "GoFood", logoSrc: "/gofood-icon.png" },
   grabfood: { name: "GrabFood", logoSrc: "/grabfood-icon.png" },
 } as const;
-
-function useAgeHours(recordedAt: string | null | undefined) {
-  const [ageHours, setAgeHours] = useState<number | null>(null);
-  const latestRef = useRef(recordedAt);
-  useEffect(() => {
-    latestRef.current = recordedAt;
-    if (recordedAt) {
-      setAgeHours((Date.now() - Date.parse(recordedAt)) / 3600000);
-    } else {
-      setAgeHours(null);
-    }
-  }, [recordedAt]);
-  return ageHours;
-}
 
 export default function PlatformPriceComparison({
   prices,
@@ -42,7 +27,6 @@ export default function PlatformPriceComparison({
           const quote = prices[key];
           const available = quote.available === true && quote.price !== "Unavailable";
           const hasPrice = quote.price !== "Unavailable";
-          const ageHours = useAgeHours(quote.recordedAt);
           const isCheapest = available && displayedKeys.length > 1 && Boolean(quote.isCheapest);
           const itemPrice = parseAmount(quote.price);
           const feeEstimate = quote.additionalFeeEstimate ? parseAmount(quote.additionalFeeEstimate) : 0;
@@ -72,8 +56,6 @@ export default function PlatformPriceComparison({
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-bite-muted">{quote.note}</p>
-                  <p className="mt-0.5 truncate text-[10px] text-bite-muted">{quote.recordedAt ? `${new Date(quote.recordedAt).toLocaleString("en-US")}${ageHours !== null && ageHours > 24 ? " · Price may be stale" : ""}` : "Update time unavailable"}</p>
                 </div>
               </div>
               <div className="shrink-0 text-right">
