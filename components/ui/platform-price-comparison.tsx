@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import type { PlatformPrices } from "@/features/explore/services/explore-service";
 
 interface PlatformPriceComparisonProps {
@@ -11,6 +12,20 @@ const platformMeta = {
   grabfood: { name: "GrabFood", logoSrc: "/grabfood-icon.png" },
 } as const;
 
+function useAgeHours(recordedAt: string | null | undefined) {
+  const [ageHours, setAgeHours] = useState<number | null>(null);
+  const latestRef = useRef(recordedAt);
+  useEffect(() => {
+    latestRef.current = recordedAt;
+    if (recordedAt) {
+      setAgeHours((Date.now() - Date.parse(recordedAt)) / 3600000);
+    } else {
+      setAgeHours(null);
+    }
+  }, [recordedAt]);
+  return ageHours;
+}
+
 export default function PlatformPriceComparison({
   prices,
   visiblePlatforms = ["gofood", "grabfood"],
@@ -20,12 +35,14 @@ export default function PlatformPriceComparison({
   const parseAmount = (value: string) => Number(value.replace(/[^0-9]/g, "")) || 0;
 
   return (
-    <div aria-label="Perbandingan harga contoh GoFood dan GrabFood">
+    <div aria-label="GoFood and GrabFood price comparison">
       <div className="overflow-hidden rounded-xl border border-bite-border">
         {displayedKeys.map((key, index) => {
           const meta = platformMeta[key];
           const quote = prices[key];
-          const available = quote.available !== false;
+          const available = quote.available === true && quote.price !== "Unavailable";
+          const hasPrice = quote.price !== "Unavailable";
+          const ageHours = useAgeHours(quote.recordedAt);
           const isCheapest = available && displayedKeys.length > 1 && Boolean(quote.isCheapest);
           const itemPrice = parseAmount(quote.price);
           const feeEstimate = quote.additionalFeeEstimate ? parseAmount(quote.additionalFeeEstimate) : 0;
@@ -48,27 +65,28 @@ export default function PlatformPriceComparison({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-sm font-semibold text-bite-ink">{meta.name}</span>
-                    {!available ? <span className="rounded-md bg-bite-surface px-2 py-1 text-[10px] font-semibold text-bite-muted">Tidak tersedia</span> : null}
+                    {!available ? <span className="rounded-md bg-bite-surface px-2 py-1 text-[10px] font-semibold text-bite-muted">{quote.availabilityStatus === "unknown" ? "Availability unknown" : "Unavailable"}</span> : null}
                     {isCheapest ? (
                       <span className="rounded-full bg-bite-green-soft px-2.5 py-1 text-[10px] font-bold text-bite-green">
-                        Lebih murah
+                        Lowest price
                       </span>
                     ) : null}
                   </div>
                   <p className="mt-0.5 truncate text-xs text-bite-muted">{quote.note}</p>
+                  <p className="mt-0.5 truncate text-[10px] text-bite-muted">{quote.recordedAt ? `${new Date(quote.recordedAt).toLocaleString("en-US")}${ageHours !== null && ageHours > 24 ? " · Price may be stale" : ""}` : "Update time unavailable"}</p>
                 </div>
               </div>
               <div className="shrink-0 text-right">
                 <p className={`tabular-nums tracking-tight ${isCheapest ? "text-base font-bold text-bite-ink" : "text-sm font-semibold text-bite-muted"} ${!isCheapest && quote.strikethrough ? "line-through" : ""}`}>
-                  {available ? quote.price : "—"}
+                  {hasPrice ? quote.price : "Price unavailable"}
                 </p>
-                <p className="mt-0.5 text-[11px] text-bite-muted">{available && feeEstimate ? `Estimasi total Rp${(itemPrice + feeEstimate).toLocaleString("id-ID")}` : available ? "Total akhir & biaya tambahan belum tersedia" : "Harga platform tidak tersedia"}</p>
+                <p className="mt-0.5 text-[11px] text-bite-muted">{available && feeEstimate ? `Estimated total Rp${(itemPrice + feeEstimate).toLocaleString("en-US")}` : hasPrice ? "Service fees, taxes, and delivery are unavailable" : "Price source unavailable"}</p>
               </div>
             </div>
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] leading-5 text-bite-muted">Harga, ketersediaan, dan estimasi merupakan data DEMO untuk simulasi, bukan harga marketplace aktual. Biaya layanan, pajak, dan ongkir final belum tersedia.</p>
+      {displayedKeys.some((key) => prices[key].note.toLowerCase().includes("simulated")) ? <p className="mt-2 text-[11px] leading-5 text-bite-muted">Simulated provider data is not a live marketplace price.</p> : null}
     </div>
   );
 }

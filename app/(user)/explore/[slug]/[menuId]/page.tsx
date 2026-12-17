@@ -11,10 +11,12 @@ export default async function MenuDetailPage({ params, searchParams }: MenuDetai
   const { slug, menuId } = await params;
   const query = await searchParams;
   const restaurant = await exploreService.getRestaurantBySlug(slug);
-  const menu = restaurant?.menus.find((item) => item.id === menuId);
-  if (!restaurant || !menu) notFound();
+  let product: any;
+  try { product = await exploreService.getProduct(menuId); } catch (error: any) { if (error?.status !== 404 && error?.code !== "PRODUCT_NOT_FOUND") throw error; }
+  const menu = product?.menu ?? restaurant?.menus.find((item) => item.id === menuId);
+  if (!restaurant || !menu || !product || product.data.restaurantId !== restaurant.id) notFound();
 
   const returnParams = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) if (typeof value === "string") returnParams.set(key, value);
-  return <ProductDetailExperience restaurant={restaurant} menu={menu} backHref={`/explore/${restaurant.slug}${returnParams.size ? `?${returnParams.toString()}` : ""}`} />;
+  return <ProductDetailExperience restaurant={restaurant} menu={menu} variantGroups={product.data.variantGroups} backHref={`/explore/${restaurant.slug}${returnParams.size ? `?${returnParams.toString()}` : ""}`} />;
 }

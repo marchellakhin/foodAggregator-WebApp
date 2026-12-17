@@ -8,4 +8,11 @@ export const mockExploreService: ExploreService = {
   async getRestaurantBySlug(slug: string) {
     return restaurantsCatalog.find((restaurant) => restaurant.slug === slug);
   },
+  async getProduct(id: string) {
+    const restaurant = restaurantsCatalog.find((item) =>
+      item.menus.some((menu) => menu.id === id)
+    );
+    const menu = restaurant?.menus.find((item) => item.id === id);
+    return { data: null, menu };
+  },
 };

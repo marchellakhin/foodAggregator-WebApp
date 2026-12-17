@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  ChevronRight,
+  ArrowUpRight,
   Coffee,
   IceCreamBowl,
   MapPin,
@@ -23,7 +22,7 @@ import type {
   RestaurantItem,
 } from "@/features/explore/services/explore-service";
 
-const categoryIcons = {
+const icons = {
   coffee: Coffee,
   noodles: Soup,
   rice: Utensils,
@@ -31,45 +30,84 @@ const categoryIcons = {
   western: Pizza,
 } satisfies Record<ExploreCategoryIcon, typeof Coffee>;
 
-function RestaurantCard({ restaurant, query, category, fullWidth = false }: { restaurant: RestaurantItem; query: string; category: string; fullWidth?: boolean }) {
+const englishCategory: Record<string, string> = {
+  Semua: "All",
+  "Nasi & Lauk": "Rice & mains",
+  "Mi & Pasta": "Noodles & pasta",
+  Western: "Western",
+  "Makanan Manis": "Desserts",
+  "Kopi & Minuman": "Coffee & drinks",
+};
+
+const promotions = [
+  {
+    eyebrow: "Bite N Byte Picks",
+    title: "Good food. Pilihan lebih cerdas.",
+    description:
+      "Bandingkan harga menu dan ketersediaan sebelum memilih tempat makan.",
+  },
+  {
+    eyebrow: "Bandingkan dulu",
+    title: "Temukan pilihan terbaik untukmu.",
+    description:
+      "Lihat perbandingan harga dari katalog sebelum memutuskan.",
+  },
+  {
+    eyebrow: "Eksplorasi",
+    title: "Restoran favoritmu menunggumu.",
+    description:
+      "Cari restoran dan menu favorit dalam satu tempat.",
+  },
+];
+
+function label(value: string) {
+  return englishCategory[value] ?? value;
+}
+
+function RestaurantCard({ restaurant }: { restaurant: RestaurantItem }) {
   return (
     <Link
-      href={`/explore/${restaurant.slug}?${new URLSearchParams({source:"explore",q:query,category}).toString()}`}
-      className={`group flex min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-bite-border bg-white transition-colors hover:border-bite-tomato/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${fullWidth ? "w-full" : "w-[min(76vw,260px)] sm:w-[280px]"}`}
+      href={`/explore/${restaurant.slug}`}
+      className="group overflow-hidden rounded-2xl border border-bite-border bg-white transition hover:-translate-y-0.5 hover:shadow-lg"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-bite-surface">
+      <div className="relative aspect-[1.25] overflow-hidden bg-bite-surface">
         <FoodPhoto
           alt={restaurant.name}
-          className="absolute inset-0 transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.03]"
           imageUrl={restaurant.imageUrl}
           position={restaurant.imagePosition}
+          className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]"
         />
-        <span className="absolute left-3 top-3 rounded-md bg-bite-ink/85 px-2 py-1 text-[10px] font-bold tracking-wide text-white">
-          DEMO
-        </span>
-        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-semibold text-bite-ink">
-          <Star aria-hidden="true" className="fill-bite-gold text-bite-gold" size={12} />
-          {restaurant.rating}
+        <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-bite-ink">
+          {label(restaurant.category)}
         </span>
       </div>
-
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <p className="text-xs font-medium text-bite-tomato">{restaurant.category}</p>
-          <h2 className="mt-1 line-clamp-1 text-base font-bold text-bite-ink">
-            {restaurant.name}
-          </h2>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-bite-muted">
-            {restaurant.summary}
-          </p>
+      <div className="p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate font-bold text-bite-ink">{restaurant.name}</h2>
+            <p className="mt-1 line-clamp-1 text-xs text-bite-muted">
+              {restaurant.summary}
+            </p>
+          </div>
+          {restaurant.rating &&
+          restaurant.rating !== "—" &&
+          restaurant.rating !== "â€”" ? (
+            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
+              <Star
+                size={13}
+                className="fill-bite-gold text-bite-gold"
+              />
+              {restaurant.rating}
+            </span>
+          ) : null}
         </div>
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-bite-border pt-3 text-xs text-bite-muted">
-          <span className="inline-flex min-w-0 items-center gap-1 truncate">
-            <MapPin aria-hidden="true" className="shrink-0" size={13} />
+        <div className="mt-3 flex items-center justify-between border-t border-bite-border pt-3 text-xs">
+          <span className="flex min-w-0 items-center gap-1 text-bite-muted">
+            <MapPin size={13} />
             <span className="truncate">{restaurant.distance}</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-bite-tomato">
-            Lihat menu <ChevronRight aria-hidden="true" size={14} />
+          <span className="font-bold text-bite-tomato">
+            View menu <ArrowUpRight size={14} className="inline" />
           </span>
         </div>
       </div>
@@ -77,115 +115,172 @@ function RestaurantCard({ restaurant, query, category, fullWidth = false }: { re
   );
 }
 
-export default function ExploreExperience({ content, initialQuery = "", initialCategory = "all" }: { content: ExploreContent; initialQuery?: string; initialCategory?: string }) {
+export default function ExploreExperience({
+  content,
+  initialQuery = "",
+  initialCategory = "all",
+}: {
+  content: ExploreContent;
+  initialQuery?: string;
+  initialCategory?: string;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [category, setCategory] = useState(initialCategory);
   const [showAll, setShowAll] = useState(false);
+  const [activePromotion, setActivePromotion] = useState(0);
+  const promotionTrackRef = useRef<HTMLDivElement>(null);
 
-  const filteredRestaurants = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
+  const filtered = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("en");
     return content.restaurants.filter((restaurant) => {
-      const matchesCategory =
-        selectedCategory === "all" || restaurant.category === selectedCategory;
-      const searchable = [
+      const inCategory =
+        category === "all" ||
+        restaurant.menus.some((menu) => menu.category === category);
+      const text = [
         restaurant.name,
         restaurant.category,
         restaurant.summary,
-        ...restaurant.menus.map((menu) => `${menu.name} ${menu.description}`),
+        ...restaurant.menus.map(
+          (menu) => `${menu.name} ${menu.description}`
+        ),
       ]
         .join(" ")
-        .toLocaleLowerCase("id-ID");
-      return matchesCategory && (!normalizedQuery || searchable.includes(normalizedQuery));
+        .toLocaleLowerCase("en");
+      return (
+        inCategory &&
+        (!normalizedQuery || text.includes(normalizedQuery))
+      );
     });
-  }, [content.restaurants, query, selectedCategory]);
+  }, [content.restaurants, query, category]);
 
-  const visibleRestaurants = showAll
-    ? filteredRestaurants
-    : filteredRestaurants.slice(0, 7);
-  const promotionImage = content.restaurants[0]?.imageUrl;
+  const categories = content.categories.filter((item) => item.id !== "all");
+
+  function search() {
+    router.push(
+      `/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}`
+    );
+  }
+
+  function scrollToPromotion(index: number) {
+    const track = promotionTrackRef.current;
+    if (!track) return;
+    setActivePromotion(index);
+    track.scrollTo({
+      left: track.clientWidth * index,
+      behavior: "smooth",
+    });
+  }
 
   return (
     <div className="space-y-8 pb-4 sm:space-y-10">
-      <section aria-labelledby="explore-title" className="relative mb-14 pt-2">
-        <div className="relative isolate min-h-[340px] overflow-hidden rounded-[26px] bg-bite-ink sm:min-h-[410px]">
-          {promotionImage ? (
-            <FoodPhoto
-              alt="Pilihan makanan Bite N Byte"
-              className="absolute inset-0"
-              imageUrl={promotionImage}
-              position="center"
-            />
-          ) : null}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-bite-ink/95 via-bite-ink/75 to-bite-ink/15"
-          />
-          <div className="relative z-10 flex min-h-[340px] max-w-2xl flex-col items-start justify-center px-6 pb-16 pt-8 sm:min-h-[410px] sm:px-10 sm:pb-20 lg:px-14">
-            <span className="text-[10px] font-normal tracking-[0.18em] text-bite-orange sm:text-xs">
-              BITE N BYTE PICKS
-            </span>
-            <h1
-              id="explore-title"
-              className="mt-5 max-w-xl text-4xl font-semibold leading-[1.08] tracking-[-0.045em] text-white sm:text-5xl lg:text-6xl"
-            >
-              Good food.
-              <br />
-              Pilihan lebih cerdas.
-            </h1>
-            <p className="mt-4 max-w-lg text-sm leading-6 text-white/85 sm:text-base">
-              Bandingkan harga menu dan ongkir sebelum memilih tempat makan favoritmu.
-            </p>
-            <a
-              className="mt-6 inline-flex min-h-9 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-bite-ink"
-              href="#restaurants-heading"
-            >
-              Temukan menu favorit <ArrowRight aria-hidden="true" size={17} />
-            </a>
-          </div>
-        </div>
-
-        <label
-          id="explore-search"
-          className="absolute -bottom-7 left-1/2 z-20 flex min-h-[60px] w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-bite-border bg-white px-5 shadow-[0_12px_30px_rgba(31,26,23,0.14)] transition focus-within:border-bite-tomato focus-within:ring-2 focus-within:ring-bite-tomato/15 sm:w-[min(84%,900px)] sm:px-7"
-        >
-          <Search aria-hidden="true" className="shrink-0 text-bite-ink" size={20} />
-          <span className="sr-only">Cari restoran atau menu</span>
+      <section className="-mx-4 -mt-8 px-4 pt-6 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <label className="flex min-h-14 min-w-0 items-center gap-3 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-bite-border">
+          <Search className="shrink-0 text-bite-muted" size={21} />
+          <span className="sr-only">Search restaurants and dishes</span>
           <input
-            className="min-w-0 flex-1 bg-transparent text-sm text-bite-ink outline-none placeholder:text-bite-muted sm:text-base"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter") router.push(`/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(selectedCategory)}`); }}
-            placeholder="Cari restoran atau menu..."
-            type="search"
             value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") search();
+            }}
+            placeholder="Search restaurants and dishes"
+            className="min-w-0 flex-1 bg-transparent text-sm text-bite-ink outline-none placeholder:text-bite-muted sm:text-base"
           />
-          <button
-            type="button"
-            onClick={() => router.push(`/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(selectedCategory)}`)}
-            className="min-h-10 shrink-0 rounded-full bg-bite-tomato px-4 text-xs font-bold text-white hover:bg-bite-tomato-hover sm:text-sm"
-          >
-            Cari
-          </button>
         </label>
       </section>
 
-      <section aria-label="Filter kategori restoran">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {content.categories.map((category) => {
-            const Icon = categoryIcons[category.icon];
-            const active =
-              (category.id === "all" && selectedCategory === "all") ||
-              category.label === selectedCategory;
+      <section
+        aria-label="Bite N Byte promotions"
+        className="-mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+      >
+        <article className="relative overflow-hidden rounded-2xl bg-bite-ink">
+          <div
+            ref={promotionTrackRef}
+            onScroll={(event) => {
+              const track = event.currentTarget;
+              const index = Math.round(track.scrollLeft / track.clientWidth);
+              setActivePromotion(
+                Math.max(0, Math.min(promotions.length - 1, index))
+              );
+            }}
+            className="promotion-track flex snap-x snap-mandatory overflow-x-auto"
+          >
+            {promotions.map((promotion, index) => (
+              <Link
+                key={promotion.title}
+                href="/search"
+                className={`relative min-w-full snap-start ${
+                  index === 0
+                    ? "bg-gradient-to-br from-bite-tomato via-bite-orange to-[#F1A05F]"
+                    : index === 1
+                      ? "bg-gradient-to-br from-bite-ink via-bite-tomato to-bite-orange"
+                      : "bg-gradient-to-br from-bite-green via-bite-ink to-bite-tomato"
+                }`}
+              >
+                <div className="flex min-h-[320px] items-end p-6 sm:min-h-[390px] sm:p-10">
+                  <div className="max-w-xl text-white">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/80">
+                      {promotion.eyebrow}
+                    </p>
+                    <h2 className="mt-4 text-3xl font-extrabold leading-tight sm:text-5xl">
+                      {promotion.title}
+                    </h2>
+                    <p className="mt-3 max-w-lg text-sm leading-6 text-white/85 sm:text-base">
+                      {promotion.description}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 gap-2">
+            {promotions.map((promotion, index) => (
+              <button
+                key={promotion.title}
+                type="button"
+                aria-label={`Show promotion ${index + 1}`}
+                aria-current={activePromotion === index ? "true" : undefined}
+                onClick={() => scrollToPromotion(index)}
+                className={`size-2 rounded-full transition ${
+                  activePromotion === index
+                    ? "bg-white"
+                    : "bg-white/45 hover:bg-white/75"
+                }`}
+              />
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section aria-label="Browse by category">
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+          {categories.map((item) => {
+            const Icon = icons[item.icon];
+            const active = category === item.label;
             return (
               <button
-                key={category.id}
+                key={item.id}
                 aria-pressed={active}
-                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${active ? "bg-bite-ink text-white" : "border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"}`}
-                onClick={() => setSelectedCategory(category.id === "all" ? "all" : category.label)}
-                type="button"
+                onClick={() =>
+                  setCategory(active ? "all" : item.label)
+                }
+                className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center transition ${
+                  active
+                    ? "border-bite-tomato bg-bite-orange-soft text-bite-tomato"
+                    : "border-bite-border bg-white text-bite-ink hover:border-bite-tomato/50"
+                }`}
               >
-                <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
-                {category.label}
+                <span
+                  className={`flex size-11 items-center justify-center rounded-full ${
+                    active ? "bg-white" : "bg-bite-surface"
+                  }`}
+                >
+                  <Icon size={22} />
+                </span>
+                <span className="text-xs font-semibold">
+                  {label(item.label)}
+                </span>
               </button>
             );
           })}
@@ -193,49 +288,45 @@ export default function ExploreExperience({ content, initialQuery = "", initialC
       </section>
 
       <section aria-labelledby="restaurants-heading">
-        <div className="mb-4 flex items-end justify-between gap-4">
+        <div className="mb-4 flex items-end justify-between gap-3">
           <div>
-            <h2 id="restaurants-heading" className="text-xl font-bold tracking-tight text-bite-ink sm:text-2xl">
-              Restoran untuk dijelajahi
-            </h2>
-            <p className="mt-1 text-xs text-bite-muted">{filteredRestaurants.length} hasil contoh</p>
-          </div>
-          {filteredRestaurants.length > 7 ? (
-            <button
-              className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-bite-tomato hover:bg-bite-orange-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
-              onClick={() => setShowAll((value) => !value)}
-              type="button"
+            <h1
+              id="restaurants-heading"
+              className="text-2xl font-extrabold tracking-tight text-bite-ink sm:text-3xl"
             >
-              {showAll ? "Tampilkan carousel" : "Lihat semua"}
+              Restaurants to explore
+            </h1>
+            <p className="mt-1 text-sm text-bite-muted">
+              {filtered.length} places to discover
+            </p>
+          </div>
+          {filtered.length > 8 && (
+            <button
+              onClick={() => setShowAll((value) => !value)}
+              className="shrink-0 text-sm font-bold text-bite-tomato"
+            >
+              {showAll ? "Show less" : "See all"}
             </button>
-          ) : null}
+          )}
         </div>
-
-        {filteredRestaurants.length ? (
-          showAll ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {visibleRestaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} query={query} category={selectedCategory} fullWidth />)}
-            </div>
-          ) : (
-            <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-              {visibleRestaurants.map((restaurant) => (
-                <div className="snap-start" key={restaurant.id}>
-                  <RestaurantCard restaurant={restaurant} query={query} category={selectedCategory} />
-                </div>
+        {filtered.length ? (
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+            {filtered
+              .slice(0, showAll ? undefined : 8)
+              .map((restaurant) => (
+                <RestaurantCard
+                  key={restaurant.id}
+                  restaurant={restaurant}
+                />
               ))}
-            </div>
-          )
+          </div>
         ) : (
           <EmptyState
-            title="Belum ada hasil"
-            description="Coba kata pencarian atau kategori lain."
+            title="No restaurants found"
+            description="Try another search or category."
           />
         )}
       </section>
-
-      <p className="rounded-xl bg-bite-surface px-4 py-3 text-xs leading-5 text-bite-muted">
-        Konten restoran, rating, jarak, dan harga pada pratinjau ini adalah data DEMO, bukan informasi mitra aktual.
-      </p>
     </div>
   );
 }

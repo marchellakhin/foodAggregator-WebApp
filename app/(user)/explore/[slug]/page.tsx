@@ -7,11 +7,6 @@ interface RestaurantDetailPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export async function generateStaticParams() {
-  const { restaurants } = await exploreService.getExploreContent();
-  return restaurants.map((restaurant) => ({ slug: restaurant.slug }));
-}
-
 export default async function RestaurantDetailPage({
   params,
   searchParams,
