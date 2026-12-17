@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Clock3,
   Coffee,
   IceCreamBowl,
   MapPin,
@@ -21,6 +22,10 @@ import type {
   ExploreContent,
   RestaurantItem,
 } from "@/features/explore/services/explore-service";
+import {
+  displayRating,
+  summarizeOpeningHours,
+} from "@/features/explore/utils/restaurant-display";
 
 const icons = {
   coffee: Coffee,
@@ -105,18 +110,20 @@ function RestaurantCard({
               {restaurant.summary}
             </p>
           </div>
-          {restaurant.rating &&
-          restaurant.rating !== "—" &&
-          restaurant.rating !== "â€”" ? (
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
-              <Star
-                size={13}
-                className="fill-bite-gold text-bite-gold"
-              />
-              {restaurant.rating}
-            </span>
-          ) : null}
+          <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
+            <Star
+              size={13}
+              className="fill-bite-gold text-bite-gold"
+            />
+            <span>{displayRating(restaurant.rating)}</span>
+          </span>
         </div>
+        <p className="mt-2 flex items-start gap-1 text-xs text-bite-muted">
+          <Clock3 aria-hidden="true" className="mt-0.5 shrink-0" size={13} />
+          <span className="line-clamp-2">
+            {summarizeOpeningHours(restaurant.openingHours)}
+          </span>
+        </p>
         <div className="mt-3 flex items-center justify-between border-t border-bite-border pt-3 text-xs">
           <span className="flex min-w-0 items-center gap-1 text-bite-muted">
             <MapPin size={13} />

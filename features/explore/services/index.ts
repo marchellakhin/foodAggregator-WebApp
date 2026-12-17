@@ -15,6 +15,7 @@ import type {
   MenuItem,
   PlatformPriceQuote,
   RestaurantItem,
+  WeeklyOpeningHours,
 } from "./explore-service";
 
 type CatalogCategory = {
@@ -30,6 +31,8 @@ type CatalogRestaurant = {
   description?: string | null;
   address?: string | null;
   imageUrl?: string | null;
+  rating?: string | null;
+  openingHours?: WeeklyOpeningHours | null;
 };
 
 type CatalogPlatformSummary = {
@@ -174,7 +177,8 @@ function mapRestaurant(
     slug: row.slug ?? row.id,
     name: row.name,
     category: menus[0]?.category ?? "Restaurant",
-    rating: "—",
+    rating: row.rating ?? null,
+    openingHours: row.openingHours ?? null,
     distance: row.address ?? "Address unavailable",
     preparationTime: "Unavailable",
     summary: row.description ?? row.address ?? "",

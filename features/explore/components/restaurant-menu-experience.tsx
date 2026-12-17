@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Clock3, MapPin, Search, Star } from "lucide-react";
+import { ArrowLeft, MapPin, Search, Star } from "lucide-react";
 import EmptyState from "@/components/ui/empty-state";
 import FoodPhoto from "@/components/ui/food-photo";
 import PlatformPriceComparison from "@/components/ui/platform-price-comparison";
 import FavoriteToggle from "@/features/profile/components/favorite-toggle";
 import { apiRequest } from "@/lib/api/client";
 import type { RestaurantItem } from "@/features/explore/services/explore-service";
+import OpeningHours from "@/features/explore/components/opening-hours";
+import { displayRating } from "@/features/explore/utils/restaurant-display";
 
 export default function RestaurantMenuExperience({ restaurant, navigationState }: { restaurant: RestaurantItem; navigationState: Record<string, string> }) {
   useEffect(() => { void apiRequest("/api/history", { method: "POST", body: JSON.stringify({ activityType: "restaurant_view", restaurantId: restaurant.id }) }).catch(() => {}); }, [restaurant.id]);
@@ -35,12 +37,14 @@ export default function RestaurantMenuExperience({ restaurant, navigationState }
       <div className="relative h-64 overflow-hidden rounded-[1.75rem] bg-bite-surface sm:h-80 sm:rounded-2xl lg:h-[26rem]"><FoodPhoto alt={restaurant.name} className="absolute inset-0" imageUrl={restaurant.imageUrl} position={restaurant.imagePosition}/></div>
       <div className="relative mx-3 -mt-12 rounded-3xl border border-bite-border bg-white p-5 shadow-md sm:mx-6 sm:-mt-16 sm:p-7">
         <p className="text-xs font-semibold text-bite-tomato">{restaurant.category}</p><h1 className="mt-1 text-2xl font-extrabold tracking-[-0.04em] text-bite-ink sm:text-4xl">{restaurant.name}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-bite-muted sm:text-base">{restaurant.summary}</p>
-        <div className="mt-4 flex flex-col items-start gap-3 border-t border-bite-border pt-4 text-sm text-bite-muted">
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-bite-ink"><Star aria-hidden="true" className="shrink-0 fill-bite-gold text-bite-gold" size={15}/><span className="truncate">{restaurant.rating && /\d/.test(restaurant.rating) ? restaurant.rating : "Rating unavailable"}</span></span>
-          <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin aria-hidden="true" className="shrink-0" size={15}/><span className="truncate">{restaurant.distance}</span></span>
-          <span className="inline-flex min-w-0 items-center gap-1.5"><Clock3 aria-hidden="true" className="shrink-0" size={15}/><span className="truncate">{restaurant.preparationTime}</span></span>
-          <FavoriteToggle type="restaurant" targetId={restaurant.id}/>
+        <div className="mt-4 border-t border-bite-border pt-4 text-sm text-bite-muted">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-bite-ink"><Star aria-hidden="true" className="shrink-0 fill-bite-gold text-bite-gold" size={15}/><span className="truncate">{displayRating(restaurant.rating)}</span></span>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span className="inline-flex min-w-0 flex-1 items-center gap-1.5"><MapPin aria-hidden="true" className="shrink-0" size={15}/><span className="truncate">{restaurant.distance}</span></span>
+            <FavoriteToggle type="restaurant" targetId={restaurant.id}/>
+          </div>
         </div>
+        <OpeningHours openingHours={restaurant.openingHours}/>
       </div>
     </section>
     <section aria-labelledby="menu-list-title">
