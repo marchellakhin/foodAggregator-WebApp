@@ -87,7 +87,7 @@ export default function SubmissionList() {
               <div className="min-w-0 flex-1"><h2 className="font-bold">{row.restaurant?.name ?? "Restaurant"} · {row.type}</h2><p className="mt-1 text-sm text-bite-muted">{row.restaurant?.address ?? "Address unavailable"}</p><p className="mt-1 text-xs text-bite-muted">Submitted {row.submittedAt ? new Date(row.submittedAt).toLocaleString("en-US") : "Date unavailable"}</p></div>
               <span className="rounded-full bg-bite-surface px-3 py-1 text-xs font-bold">{row.status.replaceAll("_", " ")}</span>
               <Link href={`/umkm/submissions/${row.id}`} className="text-sm font-semibold text-bite-tomato">Details</Link>
-              {row.type === "promotion" && row.status === "approved" && <Link href={`/umkm/invoices/${row.id}`} className="text-sm font-semibold text-bite-tomato">Invoice</Link>}
+              {row.type === "promotion" && ["pending_payment", "expired"].includes(row.status) && <Link href={`/umkm/invoices/${row.id}`} className="text-sm font-semibold text-bite-tomato">Invoice</Link>}
               {row.type === "promotion" && ["pending_approval", "revision_requested", "rejected"].includes(row.status) && <button onClick={() => void cancel(row)} className="text-sm font-semibold text-bite-muted">Cancel</button>}
             </article>
           ))}

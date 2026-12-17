@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import Card from "@/components/ui/card";
 import { apiRequest } from "@/lib/api/client";
+import PromotionInvoice from "@/features/profile/components/promotion-invoice";
 
 type Attachment = {
   id: string;
@@ -26,6 +27,26 @@ type Detail = {
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
+}
+
+function getPromotionPaymentStatus(detail: Detail) {
+  if (detail.type !== "promotion") return null;
+  const promotion = detail.details.promotion;
+  if (!promotion || typeof promotion !== "object" || Array.isArray(promotion)) return null;
+  const lifecycle = (promotion as { lifecycle?: unknown }).lifecycle;
+  if (!lifecycle || typeof lifecycle !== "object" || Array.isArray(lifecycle)) return null;
+  const paymentStatus = (lifecycle as { paymentStatus?: unknown }).paymentStatus;
+  return typeof paymentStatus === "string" && paymentStatus.length > 0 ? paymentStatus : null;
+}
+
+function invoiceNotIssuedMessage(status: string) {
+  if (status === "approved") {
+    return "Invoice belum diterbitkan. Admin perlu menerbitkan invoice sebelum Anda dapat melakukan pembayaran.";
+  }
+  if (status === "pending_payment") {
+    return "Invoice sedang disiapkan. Muat ulang halaman ini beberapa saat lagi.";
+  }
+  return "Invoice belum tersedia. Invoice diterbitkan setelah pengajuan promosi disetujui.";
 }
 
 async function fetchSubmissionDetail(id: string): Promise<{ detail: Detail; files: Attachment[] }> {
@@ -180,6 +201,8 @@ export default function SubmissionDetail({ id }: { id: string }) {
   }
 
   const revision = detail?.reviews.find((review) => review.action === "request_revision");
+  const promotionPaymentStatus = detail ? getPromotionPaymentStatus(detail) : null;
+  const invoiceIssued = promotionPaymentStatus !== null;
 
   return (
     <section className="mx-auto max-w-4xl space-y-5">
@@ -207,6 +230,20 @@ export default function SubmissionDetail({ id }: { id: string }) {
             <h2 className="font-bold">Data pengajuan</h2>
             <pre className="mt-3 overflow-auto rounded-xl bg-bite-surface p-4 text-xs">{JSON.stringify(detail.details, null, 2)}</pre>
           </Card>
+
+          {detail.type === "promotion" && (
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-xl font-bold">Invoice &amp; Pembayaran</h2>
+                <p className="mt-1 text-sm text-bite-muted">
+                  {invoiceIssued
+                    ? "Rincian tagihan dan status pembayaran promosi Anda."
+                    : invoiceNotIssuedMessage(detail.status)}
+                </p>
+              </div>
+              {invoiceIssued && <PromotionInvoice id={id} embedded />}
+            </section>
+          )}
 
           {detail.status === "revision_requested" && (
             <Card>
