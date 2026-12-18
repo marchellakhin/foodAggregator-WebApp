@@ -261,11 +261,16 @@ export default function UmkmOnboarding() {
   ];
 
   const correctionFields: Array<[keyof Form, string, boolean]> = [
-    ["fieldKey", "Field key", true],
-    ["fieldLabel", "Field name", true],
     ["currentValue", "Current value", false],
     ["proposedValue", "Proposed value", true],
     ["reason", "Reason for change", true],
+  ];
+
+  const correctionOptions = [
+    { key: "name", label: "Restaurant name" },
+    { key: "description", label: "Description" },
+    { key: "address", label: "Address" },
+    { key: "image_url", label: "Image URL" },
   ];
 
   const formLocked = Boolean(pendingSubmissionId);
@@ -344,6 +349,34 @@ export default function UmkmOnboarding() {
             </select>
           </label>
 
+          {mode === "correction" && (
+            <label className="block text-sm font-semibold">
+              Field to correct
+              <RequirementIndicator required />
+              <select
+                required
+                disabled={formLocked || busy}
+                value={form.fieldKey}
+                onChange={(event) => {
+                  const selected = correctionOptions.find(
+                    (option) => option.key === event.target.value
+                  );
+
+                  set("fieldKey", selected?.key ?? "");
+                  set("fieldLabel", selected?.label ?? "");
+                }}
+                className="mt-1 min-h-11 w-full rounded-xl border px-3 disabled:bg-bite-surface"
+              >
+                <option value="">Select field</option>
+                {correctionOptions.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          
           {(mode === "claim" ? claimFields : correctionFields).map(([key, label, required]) => (
             <label key={key} className="block text-sm font-semibold">
               {label}
