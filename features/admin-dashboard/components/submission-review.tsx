@@ -35,7 +35,7 @@ type Invoice = {
 };
 
 function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ... error.message : fallback;
+  return error instanceof Error ? error.message : fallback;
 }
 
 export default function SubmissionReview() {
@@ -61,7 +61,7 @@ export default function SubmissionReview() {
       const params = new URLSearchParams({ page: "1", pageSize: "50" });
       if (status) params.set("status", status);
       if (type) params.set("type", type);
-      const result = await apiRequest<{ items: Row[] }>(`/api/admin/submissions...${params}`);
+      const result = await apiRequest<{ items: Row[] }>(`/api/admin/submissions?${params}`);
       setRows(result.items);
     } catch (caught) {
       setError(errorMessage(caught, "Failed to load submission."));
@@ -76,7 +76,7 @@ export default function SubmissionReview() {
     if (status) params.set("status", status);
     if (type) params.set("type", type);
 
-    apiRequest<{ items: Row[] }>(`/api/admin/submissions...${params}`)
+    apiRequest<{ items: Row[] }>(`/api/admin/submissions?${params}`)
       .then((result) => {
         if (active) setRows(result.items);
       })
@@ -146,7 +146,7 @@ export default function SubmissionReview() {
     setError("");
     setNotice("");
     try {
-      const result = await apiRequest<{ status: string; correctionApplication...: { status: string } }>(
+      const result = await apiRequest<{ status: string; correctionApplication?: { status: string } }>(
         `/api/admin/submissions/${selected.id}/review`,
         {
           method: "PATCH",
@@ -154,13 +154,13 @@ export default function SubmissionReview() {
             action,
             note: note.trim() || undefined,
             ...(action === "approve" && selected.type === "correction"
-              ... { correctionResolution }
+              ? { correctionResolution }
               : {}),
           }),
         }
       );
       setNotice(
-        `Review saved. Backend status: ${result.status}${result.correctionApplication ... ` · correction ${result.correctionApplication.status}` : ""}`
+        `Review saved. Backend status: ${result.status}${result.correctionApplication ? ` · correction ${result.correctionApplication.status}` : ""}`
       );
       setNote("");
       setCorrectionResolution("");
@@ -218,12 +218,12 @@ export default function SubmissionReview() {
           <option value="">All statuses</option>{["pending_approval", "revision_requested", "approved", "rejected", "cancelled"].map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}
         </select>
       </div>
-      {loading ... <Card className="p-6 text-sm text-bite-muted">Loading submissions…</Card> : rows.length ... (
+      {loading ? <Card className="p-6 text-sm text-bite-muted">Loading submissions…</Card> : rows.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {rows.map((row) => (
             <Card key={row.id}>
               <div className="flex justify-between gap-3">
-                <div><h2 className="font-bold">{row.restaurant....name ...... "Restaurant"}</h2><p className="text-sm text-bite-muted">{row.type} · {row.status.replaceAll("_", " ")}</p></div>
+                <div><h2 className="font-bold">{row.restaurant?.name ?? "Restaurant"}</h2><p className="text-sm text-bite-muted">{row.type} · {row.status.replaceAll("_", " ")}</p></div>
                 <button onClick={() => { setNotice(""); void open(row.id); }} className="text-sm font-bold text-bite-tomato">View details</button>
               </div>
             </Card>
@@ -235,12 +235,12 @@ export default function SubmissionReview() {
         <div className="fixed inset-0 z-[200] grid place-items-center bg-bite-ink/55 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="submission-detail-title" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-bite-border bg-white p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <div><h2 id="submission-detail-title" className="text-xl font-bold">{selected.restaurant....name} · {selected.type}</h2><p className="text-sm text-bite-muted">{selected.status.replaceAll("_", " ")}</p></div>
+            <div><h2 id="submission-detail-title" className="text-xl font-bold">{selected.restaurant?.name} · {selected.type}</h2><p className="text-sm text-bite-muted">{selected.status.replaceAll("_", " ")}</p></div>
             <button onClick={() => setSelected(null)} aria-label="Close details" className="shrink-0 rounded-lg border border-bite-border px-3 py-2 text-sm font-semibold hover:bg-bite-surface">Close</button>
           </div>
           <div className="mt-4">
             <h3 className="font-bold">Attachments</h3>
-            {attachments.length ... <ul className="mt-2 divide-y">{attachments.map((file) => (
+            {attachments.length ? <ul className="mt-2 divide-y">{attachments.map((file) => (
               <li key={file.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{file.originalFileName}</p><p className="text-xs text-bite-muted">{file.mimeType} · {(file.sizeBytes / 1024).toFixed(0)} KB</p></div>
                 <button onClick={() => void preview(file)} className="text-sm font-semibold text-bite-tomato">Preview</button>
@@ -248,7 +248,7 @@ export default function SubmissionReview() {
               </li>
             ))}</ul> : <p className="mt-2 text-sm text-bite-muted">No attachments.</p>}
           </div>
-          {selected.reviews[0]....note && <p className="mt-3 rounded-xl bg-bite-surface p-3 text-sm">Latest review: {selected.reviews[0].note}</p>}
+          {selected.reviews[0]?.note && <p className="mt-3 rounded-xl bg-bite-surface p-3 text-sm">Latest review: {selected.reviews[0].note}</p>}
           {selected.status === "pending_approval" && (
             <>
               <label className="mt-4 block text-sm font-semibold">Review note<textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 min-h-20 w-full rounded-xl border p-3" /></label>
@@ -263,7 +263,7 @@ export default function SubmissionReview() {
           {selected.type === "promotion" && selected.status === "approved" && (
             <div className="mt-5 rounded-xl bg-bite-surface p-4">
               <h3 className="font-bold">Promotion invoice</h3>
-              {invoice ... <p className="mt-2 text-sm">{invoice.currency} {invoice.amount.toLocaleString("en-US")} · {invoice.paymentStatus} · due {new Date(invoice.dueAt).toLocaleString("en-US")}</p> : <p className="mt-2 text-sm text-bite-muted">Invoice is not available yet.</p>}
+              {invoice ? <p className="mt-2 text-sm">{invoice.currency} {invoice.amount.toLocaleString("en-US")} · {invoice.paymentStatus} · due {new Date(invoice.dueAt).toLocaleString("en-US")}</p> : <p className="mt-2 text-sm text-bite-muted">Invoice is not available yet.</p>}
               <button disabled={busy} onClick={() => void issueInvoice(selected.id)} className="mt-3 rounded-xl border px-4 py-2 text-sm font-bold">Issue or check invoice</button>
             </div>
           )}

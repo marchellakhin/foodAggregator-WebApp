@@ -13,11 +13,11 @@ type Refund = {
 type RefundPage = { items: Refund[]; pagination: { total: number; totalPages: number } };
 
 async function fetchRefunds(page: number): Promise<RefundPage> {
-  return apiRequest<RefundPage>(`/api/admin/payments/refund-reviews...page=${page}&pageSize=20`);
+  return apiRequest<RefundPage>(`/api/admin/payments/refund-reviews?page=${page}&pageSize=20`);
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ... error.message : fallback;
+  return error instanceof Error ? error.message : fallback;
 }
 
 export default function RefundReview() {
@@ -72,16 +72,16 @@ export default function RefundReview() {
       <h1 className="text-3xl font-extrabold text-bite-ink">Refund review</h1>
       {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Retry</button></div>}
       <p className="text-sm text-bite-muted">{total} reviews</p>
-      {rows.length === 0 && !error ... (
+      {rows.length === 0 && !error ? (
         <Card className="p-8 text-center text-sm text-bite-muted">No refunds to review.</Card>
       ) : (
         <div className="space-y-3">
           {rows.map((row) => (
             <Card key={row.invoiceId}>
-              <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="font-bold text-bite-ink">{row.restaurantName} · {row.promotionTitle ...... "Promotion"}</h2><p className="mt-1 text-xs text-bite-muted">Invoice {row.externalReference} · {row.provider} · {row.paymentStatus}</p></div><span className="rounded-full bg-bite-orange-soft px-3 py-1 text-xs font-bold">{row.actionStatus} / {row.refundStatus}</span></div>
-              <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3"><p>Amount <b>{row.currency} {row.amount.toLocaleString("en-US")}</b></p><p>Attempts <b>{row.attemptCount}</b></p><p>Created <b>{row.createdAt ... new Date(row.createdAt).toLocaleString("en-US") : "—"}</b></p></div>
+              <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="font-bold text-bite-ink">{row.restaurantName} · {row.promotionTitle ?? "Promotion"}</h2><p className="mt-1 text-xs text-bite-muted">Invoice {row.externalReference} · {row.provider} · {row.paymentStatus}</p></div><span className="rounded-full bg-bite-orange-soft px-3 py-1 text-xs font-bold">{row.actionStatus} / {row.refundStatus}</span></div>
+              <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3"><p>Amount <b>{row.currency} {row.amount.toLocaleString("en-US")}</b></p><p>Attempts <b>{row.attemptCount}</b></p><p>Created <b>{row.createdAt ? new Date(row.createdAt).toLocaleString("en-US") : "—"}</b></p></div>
               {row.failureReason && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{row.failureReason}</p>}
-              {row.canRetry ... <button disabled={busy === row.invoiceId} onClick={() => void retry(row)} className="mt-4 min-h-9 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white disabled:opacity-50">{busy === row.invoiceId ... "Processing…" : "Retry refund"}</button> : <p className="mt-4 text-xs text-bite-muted">Manual follow-up required.</p>}
+              {row.canRetry ? <button disabled={busy === row.invoiceId} onClick={() => void retry(row)} className="mt-4 min-h-9 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white disabled:opacity-50">{busy === row.invoiceId ? "Processing…" : "Retry refund"}</button> : <p className="mt-4 text-xs text-bite-muted">Manual follow-up required.</p>}
             </Card>
           ))}
         </div>

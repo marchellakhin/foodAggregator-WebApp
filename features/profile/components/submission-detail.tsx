@@ -25,17 +25,17 @@ type Detail = {
 };
 
 function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ... error.message : fallback;
+  return error instanceof Error ? error.message : fallback;
 }
 
 function getPromotionPaymentStatus(detail: Detail) {
   if (detail.type !== "promotion") return null;
   const promotion = detail.details.promotion;
   if (!promotion || typeof promotion !== "object" || Array.isArray(promotion)) return null;
-  const lifecycle = (promotion as { lifecycle...: unknown }).lifecycle;
+  const lifecycle = (promotion as { lifecycle?: unknown }).lifecycle;
   if (!lifecycle || typeof lifecycle !== "object" || Array.isArray(lifecycle)) return null;
-  const paymentStatus = (lifecycle as { paymentStatus...: unknown }).paymentStatus;
-  return typeof paymentStatus === "string" && paymentStatus.length > 0 ... paymentStatus : null;
+  const paymentStatus = (lifecycle as { paymentStatus?: unknown }).paymentStatus;
+  return typeof paymentStatus === "string" && paymentStatus.length > 0 ? paymentStatus : null;
 }
 
 function invoiceNotIssuedMessage(status: string) {
@@ -72,12 +72,12 @@ const detailLabels: Record<string, string> = {
 };
 
 function detailLabel(key: string) {
-  return detailLabels[key] ...... key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll("_", " ").replace(/^./, value => value.toUpperCase());
+  return detailLabels[key] ?? key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll("_", " ").replace(/^./, value => value.toUpperCase());
 }
 
 function detailText(key: string, value: unknown) {
-  if (typeof value === "boolean") return value ... "Yes" : "No";
-  if (typeof value === "number") return key === "durationDays" ... `${value} days` : value.toLocaleString("en-US");
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return key === "durationDays" ? `${value} days` : value.toLocaleString("en-US");
   if (typeof value !== "string") return String(value);
   if (["startsAt", "endsAt", "paidAt", "dueAt"].includes(key) && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString("en-US");
   return value.replaceAll("_", " ");
@@ -175,11 +175,11 @@ export default function SubmissionDetail({ id }: { id: string }) {
     };
   }, [previewUrl]);
 
-  async function upload(file...: File) {
+  async function upload(file?: File) {
     if (!file) return;
     const allowedTypes = ["application/pdf", "image/jpeg", "image/png"];
-    const extension = file.name.split(".").pop()....toLocaleLowerCase();
-    if (!["pdf", "jpg", "jpeg", "png"].includes(extension ...... "")) {
+    const extension = file.name.split(".").pop()?.toLocaleLowerCase();
+    if (!["pdf", "jpg", "jpeg", "png"].includes(extension ?? "")) {
       setError("Attachments must be PDF, JPG/JPEG, or PNG files.");
       return;
     }
@@ -272,7 +272,7 @@ export default function SubmissionDetail({ id }: { id: string }) {
   async function cancelPromotion() {
     if (!detail || detail.type !== "promotion") return;
     const reason = window.prompt("Reason for cancelling this promotion submission");
-    if (!reason....trim()) return;
+    if (!reason?.trim()) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -290,19 +290,19 @@ export default function SubmissionDetail({ id }: { id: string }) {
     }
   }
 
-  const revision = detail....reviews.find((review) => review.action === "request_revision");
-  const promotionPaymentStatus = detail ... getPromotionPaymentStatus(detail) : null;
+  const revision = detail?.reviews.find((review) => review.action === "request_revision");
+  const promotionPaymentStatus = detail ? getPromotionPaymentStatus(detail) : null;
   const invoiceIssued = promotionPaymentStatus !== null;
 
   return (
     <section className="mx-auto max-w-4xl space-y-5">
       {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => void load()} className="ml-3 font-bold underline">Try again</button></div>}
       {notice && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
-      {loading ... <Card className="p-5 text-sm text-bite-muted">Loading details…</Card> : !detail ... <Card className="p-5 text-sm text-bite-muted">Submission details are unavailable.</Card> : (
+      {loading ? <Card className="p-5 text-sm text-bite-muted">Loading details…</Card> : !detail ? <Card className="p-5 text-sm text-bite-muted">Submission details are unavailable.</Card> : (
         <>
           <Card>
             <p className="text-sm font-semibold text-bite-tomato">{detail.type}</p>
-            <h1 className="mt-1 text-2xl font-extrabold">{detail.restaurant....name ...... "Business submission"}</h1>
+            <h1 className="mt-1 text-2xl font-extrabold">{detail.restaurant?.name ?? "Business submission"}</h1>
             <p className="mt-3"><span className="rounded-full bg-bite-orange-soft px-3 py-1 text-xs font-bold">{detail.status.replaceAll("_", " ")}</span></p>
             <p className="mt-3 text-xs text-bite-muted">Updated {new Date(detail.updatedAt).toLocaleString("en-US")}</p>
           </Card>
@@ -310,7 +310,7 @@ export default function SubmissionDetail({ id }: { id: string }) {
           {revision && (
             <Card>
               <h2 className="font-bold text-bite-tomato">Revision requested</h2>
-              <p className="mt-2 text-sm">{revision.note ...... "The admin requested changes without leaving a note."}</p>
+              <p className="mt-2 text-sm">{revision.note ?? "The admin requested changes without leaving a note."}</p>
               <p className="mt-1 text-xs text-bite-muted">{new Date(revision.reviewedAt).toLocaleString("en-US")}</p>
             </Card>
           )}
@@ -333,7 +333,7 @@ export default function SubmissionDetail({ id }: { id: string }) {
                 <h2 className="text-xl font-bold">Invoice &amp; payment</h2>
                 <p className="mt-1 text-sm text-bite-muted">
                   {invoiceIssued
-                    ... "Promotion invoice and payment status."
+                    ? "Promotion invoice and payment status."
                     : invoiceNotIssuedMessage(detail.status)}
                 </p>
               </div>
@@ -347,17 +347,17 @@ export default function SubmissionDetail({ id }: { id: string }) {
               <p className="mt-1 text-sm text-bite-muted">Update the JSON details as requested, then resubmit.</p>
               <form onSubmit={resubmit} className="mt-4">
                 <textarea value={detailsDraft} onChange={(event) => setDetailsDraft(event.target.value)} className="min-h-72 w-full rounded-xl border border-bite-border p-3 font-mono text-xs" />
-                <button disabled={busy} className="mt-3 min-h-10 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white disabled:opacity-40">{busy ... "Submitting…" : "Resubmit application"}</button>
+                <button disabled={busy} className="mt-3 min-h-10 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white disabled:opacity-40">{busy ? "Submitting…" : "Resubmit application"}</button>
               </form>
             </Card>
           )}
 
           <Card>
             <h2 className="font-bold">Review notes</h2>
-            {detail.reviews.length ... <ul className="mt-3 space-y-3">{detail.reviews.map((review, index) => (
+            {detail.reviews.length ? <ul className="mt-3 space-y-3">{detail.reviews.map((review, index) => (
               <li key={`${review.reviewedAt}-${index}`} className="rounded-xl bg-bite-surface p-3">
                 <p className="font-semibold">{review.action.replaceAll("_", " ")}</p>
-                <p className="mt-1 text-sm">{review.note ...... "No notes"}</p>
+                <p className="mt-1 text-sm">{review.note ?? "No notes"}</p>
                 <p className="mt-1 text-xs text-bite-muted">{new Date(review.reviewedAt).toLocaleString("en-US")}</p>
               </li>
             ))}</ul> : <p className="mt-2 text-sm text-bite-muted">There are no review notes yet.</p>}
@@ -366,7 +366,7 @@ export default function SubmissionDetail({ id }: { id: string }) {
           {detail.type !== "promotion" && (
             <Card>
               <h2 className="font-bold">Attachments</h2>
-              {files.length ... <ul className="mt-3 divide-y">{files.map((file) => (
+              {files.length ? <ul className="mt-3 divide-y">{files.map((file) => (
                 <li key={file.id} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{file.originalFileName}</p><p className="text-xs text-bite-muted">{file.mimeType} · {(file.sizeBytes / 1024).toFixed(0)} KB</p></div>
                   <button onClick={() => void preview(file)} className="text-sm font-semibold text-bite-tomato">Preview</button>
@@ -375,8 +375,8 @@ export default function SubmissionDetail({ id }: { id: string }) {
               ))}</ul> : <p className="mt-2 text-sm text-bite-muted">There are no attachments yet.</p>}
               {["pending_approval", "revision_requested", "rejected"].includes(detail.status) && (
                 <label className="mt-4 inline-flex min-h-9 cursor-pointer items-center rounded-xl border px-4 text-sm font-semibold">
-                  {busy ... "Uploading…" : "Upload attachment (PDF/JPG/PNG, max. 5 MB)"}
-                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={busy} onChange={(event) => void upload(event.target.files....[0])} />
+                  {busy ? "Uploading…" : "Upload attachment (PDF/JPG/PNG, max. 5 MB)"}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={busy} onChange={(event) => void upload(event.target.files?.[0])} />
                 </label>
               )}
               {busy && <div className="mt-3 h-1 overflow-hidden rounded-full bg-bite-surface"><div className="h-full w-1/3 animate-pulse rounded-full bg-bite-tomato" /></div>}

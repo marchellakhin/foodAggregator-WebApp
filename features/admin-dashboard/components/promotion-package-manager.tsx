@@ -15,7 +15,7 @@ async function fetchPackages() {
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ... error.message : fallback;
+  return error instanceof Error ? error.message : fallback;
 }
 
 export default function PromotionPackageManager() {
@@ -43,11 +43,11 @@ export default function PromotionPackageManager() {
     return () => { active = false; };
   }, []);
 
-  function start(pkg...: Package) {
-    setEditing(pkg....id ...... "");
-    setForm(pkg ... {
+  function start(pkg?: Package) {
+    setEditing(pkg?.id ?? "");
+    setForm(pkg ? {
       name: pkg.name,
-      description: pkg.description ...... "",
+      description: pkg.description ?? "",
       priceAmount: String(pkg.priceAmount),
       currency: pkg.currency,
       durationDays: String(pkg.durationDays),
@@ -69,8 +69,8 @@ export default function PromotionPackageManager() {
       terms: form.terms,
     };
     try {
-      await apiRequest(editing ... `/api/admin/promotion-packages/${editing}` : "/api/admin/promotion-packages", {
-        method: editing ... "PATCH" : "POST",
+      await apiRequest(editing ? `/api/admin/promotion-packages/${editing}` : "/api/admin/promotion-packages", {
+        method: editing ? "PATCH" : "POST",
         body: JSON.stringify(body),
       });
       setNotice("Package saved.");
@@ -84,7 +84,7 @@ export default function PromotionPackageManager() {
   }
 
   async function deactivate(pkg: Package) {
-    if (!window.confirm(`Deactivate ${pkg.name}...`)) return;
+    if (!window.confirm(`Deactivate ${pkg.name}?`)) return;
     setBusy(true);
     setError("");
     try {
@@ -105,7 +105,7 @@ export default function PromotionPackageManager() {
       {notice && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
       <Card>
         <form onSubmit={save} className="space-y-4">
-          <h2 className="font-bold">{editing ... "Edit package" : "Create package"}</h2>
+          <h2 className="font-bold">{editing ? "Edit package" : "Create package"}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-3">
               <label className="block text-sm font-semibold">Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="mt-1 min-h-10 w-full rounded-xl border px-3" /></label>
@@ -118,19 +118,14 @@ export default function PromotionPackageManager() {
               <label className="block text-sm font-semibold">Terms<textarea required value={form.terms} onChange={(event) => setForm({ ...form, terms: event.target.value })} className="mt-1 min-h-28 w-full rounded-xl border p-3" /></label>
             </div>
           </div>
-          <div className="flex gap-2"><button disabled={busy} className="rounded-xl bg-bite-tomato px-4 py-2 text-sm font-bold text-white">{busy ... "Saving…" : "Save package"}</button>{editing && <button type="button" onClick={() => start()} className="rounded-xl border px-4 py-2 text-sm">Cancel</button>}</div>
+          <div className="flex gap-2"><button disabled={busy} className="rounded-xl bg-bite-tomato px-4 py-2 text-sm font-bold text-white">{busy ? "Saving…" : "Save package"}</button>{editing && <button type="button" onClick={() => start()} className="rounded-xl border px-4 py-2 text-sm">Cancel</button>}</div>
         </form>
       </Card>
       <div className="grid gap-3 md:grid-cols-2">
         {rows.map((pkg) => (
           <Card key={pkg.id}>
-<<<<<<< Updated upstream
             <div className="flex justify-between gap-3"><div><h2 className="font-bold">{pkg.name}</h2><p className="mt-1 text-sm">{pkg.currency} {pkg.priceAmount.toLocaleString("en-US")} · {pkg.durationDays} days</p></div><span className="text-xs font-semibold">{pkg.isActive ? "Active" : "Inactive"}</span></div>
             <p className="mt-2 text-sm text-bite-muted">{pkg.description || "No description provided."}</p>
-=======
-            <div className="flex justify-between gap-3"><div><h2 className="font-bold">{pkg.name}</h2><p className="mt-1 text-sm">{pkg.currency} {pkg.priceAmount.toLocaleString("en-US")} · {pkg.durationDays} days</p></div><span className="text-xs font-semibold">{pkg.isActive ... "Active" : "Inactive"}</span></div>
-            <p className="mt-2 text-sm text-bite-muted">{pkg.description}</p>
->>>>>>> Stashed changes
             <div className="mt-4 flex gap-3"><button disabled={!pkg.isActive || busy} onClick={() => start(pkg)} className="text-sm font-bold text-bite-tomato">Edit</button>{pkg.isActive && <button disabled={busy} onClick={() => void deactivate(pkg)} className="text-sm font-bold text-bite-muted">Deactivate</button>}</div>
           </Card>
         ))}

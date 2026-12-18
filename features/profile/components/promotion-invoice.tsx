@@ -47,7 +47,9 @@ async function fetchInvoiceOrNull(id: string): Promise<Invoice | null> {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ... error.message : "Invoice status could not be loaded.";
+  return error instanceof Error
+    ? error.message
+    : "Invoice status could not be loaded.";
 }
 
 function statusTitle(status: InvoiceStatus) {
@@ -71,8 +73,8 @@ export default function PromotionInvoice({
   embedded = false,
 }: {
   id: string;
-  checkout...: boolean;
-  embedded...: boolean;
+  checkout?: boolean;
+  embedded?: boolean;
 }) {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [error, setError] = useState("");
@@ -90,7 +92,6 @@ export default function PromotionInvoice({
       setLoading(false);
     }
   }, [id]);
-
 
   const createNewAttempt = useCallback(async () => {
     setRetrying(true);
@@ -117,6 +118,7 @@ export default function PromotionInvoice({
 
   useEffect(() => {
     let active = true;
+
     fetchInvoiceOrNull(id)
       .then((data) => {
         if (active) setInvoice(data);
@@ -127,6 +129,7 @@ export default function PromotionInvoice({
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
@@ -136,10 +139,13 @@ export default function PromotionInvoice({
     const refresh = () => {
       if (document.visibilityState === "visible") void load();
     };
+
     const onPageShow = () => void load();
+
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", refresh);
+
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", onPageShow);
@@ -157,12 +163,18 @@ export default function PromotionInvoice({
           </button>
         </div>
       )}
-      {loading ... (
-        <Card className="p-6 text-sm text-bite-muted">Loading invoice and payment status…</Card>
-      ) : invoice ... (
+
+      {loading ? (
+        <Card className="p-6 text-sm text-bite-muted">
+          Loading invoice and payment status…
+        </Card>
+      ) : invoice ? (
         <Card>
-      <p className="text-sm text-bite-muted">Status</p>
-          <h2 className="mt-1 text-2xl font-bold">{statusTitle(invoice.paymentStatus)}</h2>
+          <p className="text-sm text-bite-muted">Status</p>
+          <h2 className="mt-1 text-2xl font-bold">
+            {statusTitle(invoice.paymentStatus)}
+          </h2>
+
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">
             <div>
               <dt className="text-xs text-bite-muted">Amount</dt>
@@ -170,29 +182,35 @@ export default function PromotionInvoice({
                 {invoice.currency} {invoice.amount.toLocaleString("en-US")}
               </dd>
             </div>
+
             <div>
               <dt className="text-xs text-bite-muted">Provider</dt>
               <dd>{invoice.provider}</dd>
             </div>
+
             <div>
               <dt className="text-xs text-bite-muted">Due date</dt>
               <dd>{new Date(invoice.dueAt).toLocaleString("en-US")}</dd>
             </div>
+
             {invoice.paymentStatus === "paid" && invoice.paidAt && (
               <div>
                 <dt className="text-xs text-bite-muted">Paid at</dt>
                 <dd>{new Date(invoice.paidAt).toLocaleString("en-US")}</dd>
               </div>
             )}
+
             <div>
               <dt className="text-xs text-bite-muted">Invoice</dt>
               <dd className="break-all text-xs">{invoice.invoiceId}</dd>
             </div>
+
             <div>
               <dt className="text-xs text-bite-muted">Payment attempt</dt>
               <dd>Attempt {invoice.attemptNumber}</dd>
             </div>
           </dl>
+
           {invoice.paymentStatus === "pending" && invoice.paymentUrl && (
             <a
               href={invoice.paymentUrl}
@@ -201,32 +219,46 @@ export default function PromotionInvoice({
               Continue to payment
             </a>
           )}
+
           {invoice.paymentStatus === "pending" &&
             invoice.canRetryPayment &&
             ["expired", "failed", "cancelled"].includes(invoice.attemptStatus) && (
               <div className="mt-5 rounded-xl bg-bite-surface p-4 text-sm">
                 <p>
-                  Previous payment attempt {invoice.attemptStatus === "expired" ... "expired" : invoice.attemptStatus === "cancelled" ... "cancelled" : "failed"}.
-                  The invoice can be paid until {new Date(invoice.dueAt).toLocaleString("en-US")}.
+                  Previous payment attempt{" "}
+                  {invoice.attemptStatus === "expired"
+                    ? "expired"
+                    : invoice.attemptStatus === "cancelled"
+                      ? "cancelled"
+                      : "failed"}
+                  . The invoice can be paid until{" "}
+                  {new Date(invoice.dueAt).toLocaleString("en-US")}.
                 </p>
+
                 <button
                   type="button"
                   onClick={() => void createNewAttempt()}
                   disabled={retrying}
                   className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-bite-tomato px-5 text-sm font-bold text-white disabled:opacity-50"
                 >
-                  {retrying ... "Preparing payment…" : "Choose a payment method again"}
+                  {retrying
+                    ? "Preparing payment…"
+                    : "Choose a payment method again"}
                 </button>
               </div>
             )}
-          {invoice.paymentStatus === "pending" && !invoice.paymentUrl &&
+
+          {invoice.paymentStatus === "pending" &&
+            !invoice.paymentUrl &&
             !invoice.canRetryPayment && (
               <p className="mt-5 rounded-xl bg-bite-surface p-3 text-sm">
-                {invoice.attemptStatus === "requires_reconciliation" || invoice.attemptStatus === "creating"
-                  ... "The payment attempt is being verified. Do not start another payment yet."
+                {invoice.attemptStatus === "requires_reconciliation" ||
+                invoice.attemptStatus === "creating"
+                  ? "The payment attempt is being verified. Do not start another payment yet."
                   : "The payment link is not available yet. Check the payment status again."}
               </p>
             )}
+
           {invoice.paymentStatus === "pending" && (
             <button
               onClick={() => void load()}
@@ -235,11 +267,12 @@ export default function PromotionInvoice({
               Check status again
             </button>
           )}
+
           {invoice.paymentStatus === "paid" && (
             <p className="mt-5 rounded-xl bg-green-50 p-3 text-sm text-green-800">
               Payment confirmed
               {invoice.paidAt
-                ... ` on ${new Date(invoice.paidAt).toLocaleString("en-US")}`
+                ? ` on ${new Date(invoice.paidAt).toLocaleString("en-US")}`
                 : ""}
               . No further payment action is needed.
             </p>
@@ -259,14 +292,25 @@ export default function PromotionInvoice({
 
   return (
     <section className="mx-auto max-w-3xl space-y-5">
-      <Link href={`/umkm/submissions/${id}`} className="text-sm font-semibold text-bite-tomato">
+      <Link
+        href={`/umkm/submissions/${id}`}
+        className="text-sm font-semibold text-bite-tomato"
+      >
         ← Submission details
       </Link>
+
       <div>
-        <p className="text-sm font-semibold text-bite-tomato">Business promotion · Payment</p>
-        <h1 className="mt-1 text-3xl font-extrabold">{checkout ... "Checkout" : "Invoice"}</h1>
-        <p className="mt-2 text-sm text-bite-muted">Final status is always based on backend verification.</p>
+        <p className="text-sm font-semibold text-bite-tomato">
+          Business promotion · Payment
+        </p>
+        <h1 className="mt-1 text-3xl font-extrabold">
+          {checkout ? "Checkout" : "Invoice"}
+        </h1>
+        <p className="mt-2 text-sm text-bite-muted">
+          Final status is always based on backend verification.
+        </p>
       </div>
+
       {content}
     </section>
   );
