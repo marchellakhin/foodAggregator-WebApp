@@ -8,13 +8,13 @@ export default function OpeningHours({
   openingHours?: WeeklyOpeningHours | null;
 }) {
   return (
-    <div className="w-full border-t border-bite-border pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 font-semibold text-bite-ink">
+    <div className="w-full">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm text-bite-muted">
+        <p className="flex items-center gap-1.5">
           <Clock3 aria-hidden="true" className="shrink-0" size={15} />
-          Jam operasional
+          Opening hours
         </p>
-        <p className="text-sm text-bite-muted">
+        <p>
           {summarizeOpeningHours(openingHours)}
         </p>
       </div>

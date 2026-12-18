@@ -60,7 +60,6 @@ type VariantGroup = {
 };
 
 export default function ProductDetailExperience({
-  restaurant,
   menu,
   variantGroups = [],
   backHref,
@@ -83,6 +82,7 @@ export default function ProductDetailExperience({
   const [saved, setSaved] = useState(false);
   const [comparisonState, setComparisonState] = useState<ComparisonState | null>(null);
   const [comparisonRetry, setComparisonRetry] = useState(0);
+  const [pendingLink, setPendingLink] = useState<{ name: string; href: string } | null>(null);
 
   const selectedCount = (id: string) => (selected[id] ?? []).length;
   const valid = groups.every(
@@ -163,26 +163,20 @@ export default function ProductDetailExperience({
 
   return (
     <section className="mx-auto max-w-4xl space-y-5">
-      <Link
-        href={backHref}
-        className="inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-bite-ink hover:bg-bite-surface"
-      >
-        <ArrowLeft size={16} /> Back to {restaurant.name}
-      </Link>
+      <header className="sticky top-0 z-30 -mx-4 -mt-6 flex items-center border-b border-bite-border/70 bg-background/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:mt-0 sm:px-6 sm:py-3 lg:-mx-8 lg:px-8">
+        <Link href={backHref} aria-label="Back to restaurant" className="flex size-11 items-center justify-center rounded-full bg-white text-bite-ink shadow-sm ring-1 ring-bite-border">
+          <ArrowLeft size={20} />
+        </Link>
+      </header>
 
       <Card className="overflow-hidden p-0">
         <div className="relative h-60 bg-bite-surface sm:h-80">
           <FoodPhoto alt={menu.name} imageUrl={menu.imageUrl} className="absolute inset-0" />
         </div>
         <div className="p-5 sm:p-8">
-          <p className="text-sm font-semibold text-bite-tomato">
-            {restaurant.name} · {menu.category ?? "Menu utama"}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight text-bite-ink">{menu.name}</h1>
-            <FavoriteToggle type="product" targetId={menu.id} />
-          </div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-bite-ink">{menu.name}</h1>
           <p className="mt-3 leading-6 text-bite-muted">{menu.description}</p>
+          <div className="mt-3 flex justify-end"><FavoriteToggle type="product" targetId={menu.id} /></div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
             <span className="rounded-lg bg-bite-surface px-3 py-2">
               GoFood · {menu.prices.gofood.price} · {menu.prices.gofood.availabilityStatus === "unknown" ? "status belum diketahui" : menu.prices.gofood.available ? "tersedia" : "tidak tersedia"}
@@ -267,7 +261,7 @@ export default function ProductDetailExperience({
           ) : null}
           {saved ? (
             <p role="status" className="mt-3 text-sm text-bite-green">
-              Pilihan tersimpan untuk pratinjau. Pemesanan belum tersedia.
+              Pilihan tersimpan.
             </p>
           ) : null}
         </div>
@@ -276,7 +270,7 @@ export default function ProductDetailExperience({
       <Card className="p-5">
         <h2 className="font-bold text-bite-ink">Perbandingan pilihan</h2>
         <p className="mt-1 text-xs text-bite-muted">
-          Harga, opsi varian, ketersediaan, dan voucher hasil perhitungan backend. Ongkir/service fee ditampilkan hanya jika API menyediakan.
+          Temukan pilihan terbaik dengan membandingkan harga, varian, ketersediaan, dan promo.
         </p>
         {comparisonLoading ? (
           <p className="mt-3 text-sm text-bite-muted">Memuat perbandingan…</p>
@@ -305,14 +299,14 @@ export default function ProductDetailExperience({
                 return (
                   <div
                     key={item.platform.code}
-                    className={`rounded-xl border p-4 ${item.isCheapest ? "border-bite-green bg-bite-green-soft" : "border-bite-border"}`}
+                    className={`rounded-xl border p-4 ${item.isCheapest ? "border-bite-tomato/30 bg-bite-orange-soft" : "border-bite-border"}`}
                   >
                     <div className="relative h-28 overflow-hidden rounded-xl">
                       <FoodPhoto alt={`Foto ${menu.name}`} imageUrl={menu.imageUrl} className="absolute inset-0" />
                     </div>
                     <div className="mt-3 flex justify-between gap-2">
                       <p className="font-semibold">{item.platform.name}</p>
-                      {item.isCheapest ? <span className="text-xs font-bold text-bite-green">Termurah</span> : null}
+                      {item.isCheapest ? <span className="shrink-0 whitespace-nowrap rounded-full bg-bite-tomato px-2.5 py-1 text-[10px] font-bold text-white">Lowest price</span> : null}
                     </div>
                     <p className="mt-2 text-lg font-extrabold">
                       {rupiah(item.totalEstimate ?? item.priceAfterDiscount)}
@@ -326,28 +320,17 @@ export default function ProductDetailExperience({
                     <p className="mt-1 text-xs text-bite-muted">
                       Harga diperbarui {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("id-ID") : "belum diketahui"}
                     </p>
-                    <p className="mt-1 text-xs text-bite-muted">
-                      {item.shippingFee === null && item.serviceFee === null ? "Ongkir dan biaya layanan belum tersedia" : "Biaya sesuai data API"}
-                    </p>
                     {platformAppLink ? (
-                      <a
-                        href={platformAppLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(event) => {
-                          if (
-                            !window.confirm(
-                              `Lanjutkan ke ${item.platform.name}? Aplikasi akan dibuka jika tersedia; jika tidak, tautan akan dibuka di browser.`
-                            )
-                          ) {
-                            event.preventDefault();
-                          }
-                        }}
-                        className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white transition-colors hover:bg-bite-tomato-hover"
-                      >
-                        Buka di {item.platform.name}
-                        <ExternalLink size={15} aria-hidden="true" />
-                      </a>
+                      <div className="mt-4 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setPendingLink({ name: item.platform.name, href: platformAppLink })}
+                          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white transition-colors hover:bg-bite-tomato-hover"
+                        >
+                          Buka di {item.platform.name}
+                          <ExternalLink size={15} aria-hidden="true" />
+                        </button>
+                      </div>
                     ) : (
                       <p className="mt-4 text-xs text-bite-muted">
                         Tautan {item.platform.name} belum tersedia.
@@ -371,24 +354,16 @@ export default function ProductDetailExperience({
                         {item.platform.name}: {item.message} ({item.availability}) · harga diperbarui {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("id-ID") : "belum diketahui"}
                       </p>
                       {platformAppLink ? (
-                        <a
-                          href={platformAppLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(event) => {
-                            if (
-                              !window.confirm(
-                                `Lanjutkan ke ${item.platform.name}? Aplikasi akan dibuka jika tersedia; jika tidak, tautan akan dibuka di browser.`
-                              )
-                            ) {
-                              event.preventDefault();
-                            }
-                          }}
-                          className="mt-2 inline-flex min-h-9 items-center gap-2 font-semibold text-bite-tomato underline underline-offset-2"
-                        >
-                          Buka di {item.platform.name}
-                          <ExternalLink size={14} aria-hidden="true" />
-                        </a>
+                        <div className="mt-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setPendingLink({ name: item.platform.name, href: platformAppLink })}
+                            className="inline-flex min-h-9 items-center gap-2 font-semibold text-bite-tomato underline underline-offset-2"
+                          >
+                            Buka di {item.platform.name}
+                            <ExternalLink size={14} aria-hidden="true" />
+                          </button>
+                        </div>
                       ) : null}
                     </div>
                   );
@@ -401,17 +376,27 @@ export default function ProductDetailExperience({
           </>
         ) : null}
         {!comparison && !comparisonLoading && !comparisonError ? (
-          <p className="mt-3 text-sm text-bite-muted">
+          <p className="mt-3 text-xs text-bite-muted">
             {menu.available !== true
               ? "Perbandingan harga tersedia setelah ketersediaan menu dikonfirmasi."
-              : "Pilih semua varian wajib untuk melihat perbandingan."}
+              : "Wajib pilih varian untuk melihat perbandingan."}
           </p>
         ) : null}
       </Card>
 
-      <p className="rounded-xl bg-bite-surface px-4 py-3 text-xs leading-5 text-bite-muted">
-        Harga bersumber dari katalog backend. Provider demo adalah simulasi, bukan harga live marketplace. Pengiriman dan service fee tidak dihitung tanpa nilai dari API.
-      </p>
+      {pendingLink ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-bite-ink/45 p-4" onClick={() => setPendingLink(null)}>
+          <section aria-labelledby="product-platform-link-title" aria-modal="true" className="w-full max-w-sm rounded-2xl border border-bite-border bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()} role="dialog">
+            <h2 className="text-lg font-bold text-bite-ink" id="product-platform-link-title">Open {pendingLink.name}?</h2>
+            <p className="mt-2 text-sm leading-6 text-bite-muted">Continue to {pendingLink.name}. The app will open if installed; otherwise, the link opens in your browser.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button className="min-h-10 rounded-xl border border-bite-border px-4 text-sm font-semibold text-bite-ink" onClick={() => setPendingLink(null)} type="button">Cancel</button>
+              <a className="inline-flex min-h-10 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white hover:bg-bite-tomato-hover" href={pendingLink.href} onClick={() => setPendingLink(null)} rel="noopener noreferrer" target="_blank">Continue</a>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
     </section>
   );
 }

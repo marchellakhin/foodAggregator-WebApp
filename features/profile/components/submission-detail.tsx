@@ -48,6 +48,59 @@ function invoiceNotIssuedMessage(status: string) {
   return "Invoice belum tersedia. Invoice diterbitkan setelah pengajuan promosi disetujui.";
 }
 
+const hiddenDetailKeys = new Set(["id", "promotionId", "sortOrder", "fieldKey"]);
+const detailLabels: Record<string, string> = {
+  applicantFullName: "Applicant name",
+  applicantPhone: "Phone number",
+  businessRelationship: "Business relationship",
+  socialMediaUrl: "Social media",
+  officialContact: "Official contact",
+  additionalInformation: "Additional information",
+  promotionTitle: "Promotion title",
+  promotionDescription: "Promotion description",
+  startsAt: "Starts at",
+  endsAt: "Ends at",
+  paidAt: "Paid at",
+  dueAt: "Due at",
+  priceAmount: "Price",
+  durationDays: "Duration",
+  paymentStatus: "Payment status",
+  fieldLabel: "Information being corrected",
+  currentValue: "Current value",
+  proposedValue: "Proposed value",
+  reason: "Reason",
+};
+
+function detailLabel(key: string) {
+  return detailLabels[key] ?? key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll("_", " ").replace(/^./, value => value.toUpperCase());
+}
+
+function detailText(key: string, value: unknown) {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return key === "durationDays" ? `${value} days` : value.toLocaleString("en-US");
+  if (typeof value !== "string") return String(value);
+  if (["startsAt", "endsAt", "paidAt", "dueAt"].includes(key) && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString("en-US");
+  return value.replaceAll("_", " ");
+}
+
+function collectDetailEntries(value: unknown, entries: Array<[string, unknown]> = []) {
+  if (Array.isArray(value)) {
+    value.forEach(item => collectDetailEntries(item, entries));
+  } else if (value && typeof value === "object") {
+    Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+      if (hiddenDetailKeys.has(key) || item === null || item === "") return;
+      if (item && typeof item === "object") collectDetailEntries(item, entries);
+      else entries.push([key, item]);
+    });
+  }
+  return entries;
+}
+
+function DetailFields({ value }: { value: unknown }) {
+  const entries = collectDetailEntries(value);
+  return <dl className="grid grid-cols-1 gap-y-4">{entries.map(([key, item], index) => <div key={`${key}-${index}`} className="min-w-0 border-b border-bite-border/70 pb-3 last:border-0 last:pb-0"><dt className="text-xs font-medium text-bite-muted">{detailLabel(key)}</dt><dd className="mt-1 break-words text-sm leading-6 text-bite-ink">{detailText(key, item)}</dd></div>)}</dl>;
+}
+
 async function fetchSubmissionDetail(id: string): Promise<{ detail: Detail; files: Attachment[] }> {
   const [detail, attachments] = await Promise.all([
     apiRequest<Detail>(`/api/umkm/submissions/${id}`, { cache: "no-store" }),
@@ -216,6 +269,27 @@ export default function SubmissionDetail({ id }: { id: string }) {
     }
   }
 
+  async function cancelPromotion() {
+    if (!detail || detail.type !== "promotion") return;
+    const reason = window.prompt("Reason for cancelling this promotion submission");
+    if (!reason?.trim()) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/api/umkm/submissions/${id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setNotice("Submission cancelled.");
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught, "Submission could not be cancelled."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const revision = detail?.reviews.find((review) => review.action === "request_revision");
   const promotionPaymentStatus = detail ? getPromotionPaymentStatus(detail) : null;
   const invoiceIssued = promotionPaymentStatus !== null;
@@ -242,9 +316,16 @@ export default function SubmissionDetail({ id }: { id: string }) {
           )}
 
           <Card>
-            <h2 className="font-bold">Data pengajuan</h2>
-            <pre className="mt-3 overflow-auto rounded-xl bg-bite-surface p-4 text-xs">{JSON.stringify(detail.details, null, 2)}</pre>
+            <h2 className="font-bold">Submission details</h2>
+            <div className="mt-4"><DetailFields value={detail.details}/></div>
           </Card>
+
+          {detail.type === "promotion" && ["pending_approval", "revision_requested", "rejected"].includes(detail.status) && (
+            <Card className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-bite-muted">You can cancel this promotion submission before it is approved.</p>
+              <button type="button" disabled={busy} onClick={() => void cancelPromotion()} className="min-h-10 rounded-xl border border-bite-border px-4 text-sm font-semibold text-bite-ink disabled:opacity-50">Cancel submission</button>
+            </Card>
+          )}
 
           {detail.type === "promotion" && (
             <section className="space-y-3">

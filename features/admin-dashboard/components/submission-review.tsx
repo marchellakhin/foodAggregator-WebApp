@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import Card from "@/components/ui/card";
 import { apiRequest } from "@/lib/api/client";
 
@@ -233,10 +232,11 @@ export default function SubmissionReview() {
       ) : <Card className="p-6 text-sm text-bite-muted">No submissions match this filter.</Card>}
 
       {selected && (
-        <Card>
-          <div className="flex justify-between gap-3">
-            <div><h2 className="text-xl font-bold">{selected.restaurant?.name} · {selected.type}</h2><p className="text-sm text-bite-muted">{selected.status.replaceAll("_", " ")}</p></div>
-            <button onClick={() => setSelected(null)} aria-label="Close details">Close</button>
+        <div className="fixed inset-0 z-[200] grid place-items-center bg-bite-ink/55 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="submission-detail-title" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-bite-border bg-white p-4 shadow-2xl sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 id="submission-detail-title" className="text-xl font-bold">{selected.restaurant?.name} · {selected.type}</h2><p className="text-sm text-bite-muted">{selected.status.replaceAll("_", " ")}</p></div>
+            <button onClick={() => setSelected(null)} aria-label="Close details" className="shrink-0 rounded-lg border border-bite-border px-3 py-2 text-sm font-semibold hover:bg-bite-surface">Close</button>
           </div>
           <div className="mt-4">
             <h3 className="font-bold">Attachments</h3>
@@ -267,7 +267,8 @@ export default function SubmissionReview() {
               <button disabled={busy} onClick={() => void issueInvoice(selected.id)} className="mt-3 rounded-xl border px-4 py-2 text-sm font-bold">Issue or check invoice</button>
             </div>
           )}
-        </Card>
+        </section>
+        </div>
       )}
 
       {previewUrl && (
@@ -278,7 +279,6 @@ export default function SubmissionReview() {
           </section>
         </div>
       )}
-      <Link href="/admin/notifications" className="text-sm font-semibold text-bite-tomato">Pusat notifikasi admin →</Link>
     </section>
   );
 }

@@ -62,7 +62,7 @@ export default function UserHeader() {
 
   return (
     <>
-      {pathname.startsWith("/explore") ? null : (
+      {pathname.startsWith("/explore") || pathname === "/profile" ? null : (
         <header className="relative z-10 border-b border-bite-border/80 bg-background/95">
           <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             {profileBackHref ? <Link href={profileBackHref} aria-label="Back" className="flex size-10 items-center justify-center rounded-full border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"><ArrowLeft size={19}/></Link> : <Brand href="/" size="large" />}
