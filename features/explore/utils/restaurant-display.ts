@@ -6,6 +6,20 @@ import type {
 
 export const RATING_UNAVAILABLE = "Unavailable";
 
+const CATEGORY_LABELS: Record<string, string> = {
+  "Makanan Utama": "Main dishes",
+  "Minuman & Kopi": "Drinks & coffee",
+  "Camilan & Gorengan": "Snacks & fritters",
+  "Roti & Dessert": "Bakery & desserts",
+  "Burger & Pasta": "Burgers & pasta",
+  "Sup & Berkuah": "Soups & broths",
+};
+
+export function displayCategory(category: string | null | undefined): string {
+  if (!category) return "Main dishes";
+  return CATEGORY_LABELS[category] ?? category;
+}
+
 const OPENING_DAY_KEYS: readonly OpeningHoursDayKey[] = [
   "monday",
   "tuesday",
@@ -116,7 +130,7 @@ export function summarizeOpeningHours(
   }
 
   if (!mostCommon) {
-    return "Tutup";
+    return "Closed";
   }
 
   return formatOpeningHoursIntervals(mostCommon.intervals);

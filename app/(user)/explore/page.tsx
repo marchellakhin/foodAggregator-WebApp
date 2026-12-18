@@ -10,7 +10,7 @@ type ExplorePageProps = {
 
 export default function ExplorePage({ searchParams }: ExplorePageProps) {
   return (
-    <Suspense fallback={<LoadingState label="Memuat restoran..." />}>
+    <Suspense fallback={<LoadingState label="Loading restaurant..." />}>
       <ExploreContent searchParams={searchParams} />
     </Suspense>
   );

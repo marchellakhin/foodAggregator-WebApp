@@ -66,10 +66,10 @@ export default function RegisterForm() {
     <Card className="p-6 sm:p-8">
       <div className="mb-6">
         <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Buat Akun Baru
+          Create an account
         </h1>
         <p className="mt-1.5 text-sm leading-6 text-bite-muted">
-          Buat akun untuk mengakses profil dan fitur personal.
+          Create an account to access your profile and personal features.
         </p>
       </div>
 
@@ -83,7 +83,7 @@ export default function RegisterForm() {
                 className="font-semibold underline underline-offset-2"
                 href={`/auth/verify-email?email=${encodeURIComponent(result.email)}`}
               >
-                Lanjut verifikasi
+                Continue verification
               </Link>
             </>
           ) : null}
@@ -96,10 +96,10 @@ export default function RegisterForm() {
           enterKeyHint="next"
           error={errors.name}
           id="register-name"
-          label="Nama lengkap"
+          label="Full name"
           name="name"
           onChange={(event) => setName(event.target.value)}
-          placeholder="Masukkan nama lengkap"
+          placeholder="Enter your full name"
           required
           type="text"
           value={name}
@@ -112,7 +112,7 @@ export default function RegisterForm() {
           label="Email"
           name="email"
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="nama@email.com"
+          placeholder="name@example.com"
           required
           spellCheck={false}
           type="email"
@@ -122,12 +122,12 @@ export default function RegisterForm() {
           autoComplete="new-password"
           enterKeyHint="next"
           error={errors.password}
-          hint="Minimal 6 karakter."
+          hint="At least 6 characters."
           id="register-password"
           label="Password"
           name="password"
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="Buat password"
+          placeholder="Create a password"
           required
           type="password"
           value={password}
@@ -137,28 +137,28 @@ export default function RegisterForm() {
           enterKeyHint="done"
           error={errors.confirmation}
           id="register-confirmation"
-          label="Konfirmasi password"
+          label="Confirm password"
           name="confirmation"
           onChange={(event) => setConfirmation(event.target.value)}
-          placeholder="Ulangi password"
+          placeholder="Re-enter your password"
           required
           type="password"
           value={confirmation}
         />
         <div className="pt-1">
           <Button className="w-full" isLoading={isSubmitting} type="submit">
-            Daftar
+            Sign up
           </Button>
         </div>
       </form>
 
       <p className="mt-6 text-center text-sm text-bite-muted">
-        Sudah punya akun?{" "}
+        Already have an account?{" "}
         <Link
           className="font-semibold text-bite-tomato hover:underline"
           href="/auth/login"
         >
-          Masuk
+          Sign in
         </Link>
       </p>
     </Card>

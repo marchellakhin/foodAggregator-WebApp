@@ -16,7 +16,7 @@ type SearchPageProps = {
 
 export default function SearchPage({ searchParams }: SearchPageProps) {
   return (
-    <Suspense fallback={<LoadingState label="Memuat hasil pencarian..." />}>
+    <Suspense fallback={<LoadingState label="Loading search results..." />}>
       <SearchContent searchParams={searchParams} />
     </Suspense>
   );

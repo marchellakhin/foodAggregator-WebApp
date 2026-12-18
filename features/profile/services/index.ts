@@ -20,10 +20,10 @@ export async function getProfileOverview(): Promise<ProfileOverview | null> {
       .map((part: string) => part[0]?.toUpperCase())
       .join(""),
     memberSince: publicUser.createdAt
-      ? new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(
+      ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(
           new Date(publicUser.createdAt),
         )
-      : "Tanggal tidak tersedia",
-    accountLabel: role === "admin" ? "Administrator" : "Akun Bite N Byte",
+      : "Date unavailable",
+    accountLabel: role === "admin" ? "Administrator" : "Bite N Byte account",
   };
 }

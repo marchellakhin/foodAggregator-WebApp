@@ -9,7 +9,7 @@ type PageProps = {
 export default function UmkmPaymentPage({ params }: PageProps) {
   return (
     <Suspense
-      fallback={<LoadingState label="Memuat halaman pembayaran..." />}
+      fallback={<LoadingState label="Loading payment page..." />}
     >
       <PaymentContent params={params} />
     </Suspense>

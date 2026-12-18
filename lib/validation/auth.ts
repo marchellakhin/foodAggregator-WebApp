@@ -2,7 +2,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateName(name: string): string | undefined {
   if (!name.trim()) {
-    return "Nama wajib diisi.";
+    return "Name is required.";
   }
 
   return undefined;
@@ -10,11 +10,11 @@ export function validateName(name: string): string | undefined {
 
 export function validateEmail(email: string): string | undefined {
   if (!email.trim()) {
-    return "Email wajib diisi.";
+    return "Email is required.";
   }
 
   if (!emailPattern.test(email.trim())) {
-    return "Masukkan alamat email yang valid.";
+    return "Enter a valid email address.";
   }
 
   return undefined;
@@ -22,11 +22,11 @@ export function validateEmail(email: string): string | undefined {
 
 export function validatePassword(password: string): string | undefined {
   if (!password) {
-    return "Password wajib diisi.";
+    return "Password is required.";
   }
 
   if (password.length < 6) {
-    return "Password minimal 6 karakter.";
+    return "Password must be at least 6 characters.";
   }
 
   return undefined;
@@ -37,11 +37,11 @@ export function validatePasswordConfirmation(
   confirmation: string,
 ): string | undefined {
   if (!confirmation) {
-    return "Konfirmasi password wajib diisi.";
+    return "Password confirmation is required.";
   }
 
   if (password !== confirmation) {
-    return "Konfirmasi password belum sama.";
+    return "Passwords do not match.";
   }
 
   return undefined;

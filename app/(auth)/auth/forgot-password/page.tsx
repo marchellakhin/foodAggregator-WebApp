@@ -10,27 +10,27 @@ export default function ForgotPasswordPage() {
         <KeyRound aria-hidden="true" size={20} />
       </div>
       <h1 className="mt-5 text-2xl font-bold tracking-tight text-foreground">
-        Pemulihan password
+        Password recovery
       </h1>
       <p className="mt-2 text-sm leading-6 text-bite-muted">
-        Pengiriman tautan reset belum tersedia karena backend belum memiliki
-        endpoint pemulihan password. Tidak ada email yang dikirim dari halaman ini.
+        Password reset links are not available because the backend does not provide a
+        password recovery endpoint. This page does not send an email.
       </p>
       <Alert className="mt-5" variant="info">
-        Kamu tetap dapat mencoba masuk kembali atau membuat akun baru.
+        You can try signing in again or create a new account.
       </Alert>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <Link
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-bite-tomato px-4 text-sm font-semibold text-white hover:bg-bite-tomato-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato focus-visible:ring-offset-2"
           href="/auth/login"
         >
-          Kembali masuk
+          Back to sign in
         </Link>
         <Link
           className="inline-flex min-h-11 items-center justify-center rounded-xl border border-bite-border px-4 text-sm font-semibold text-bite-ink hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-ink focus-visible:ring-offset-2"
           href="/auth/register"
         >
-          Buat akun
+          Create account
         </Link>
       </div>
     </Card>

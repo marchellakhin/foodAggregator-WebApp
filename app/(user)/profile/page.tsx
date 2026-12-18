@@ -8,7 +8,7 @@ import { getCurrentUser, getUserRole } from "@/lib/auth";
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<LoadingState label="Memuat profil..." />}>
+    <Suspense fallback={<LoadingState label="Loading profile..." />}>
       <ProfileContent />
     </Suspense>
   );

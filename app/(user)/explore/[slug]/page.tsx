@@ -13,7 +13,7 @@ interface RestaurantDetailPageProps {
 
 export default function RestaurantDetailPage(props: RestaurantDetailPageProps) {
   return (
-    <Suspense fallback={<LoadingState label="Memuat restoran..." />}>
+    <Suspense fallback={<LoadingState label="Loading restaurant..." />}>
       <RestaurantDetailContent {...props} />
     </Suspense>
   );

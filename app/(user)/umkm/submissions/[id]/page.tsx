@@ -12,7 +12,7 @@ export default function UmkmSubmissionDetailPage({
   return (
     <Suspense
       fallback={
-        <LoadingState label="Memuat detail pengajuan..." />
+        <LoadingState label="Loading submission details..." />
       }
     >
       <SubmissionDetailContent params={params} />

@@ -20,7 +20,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(response.status, payload?.error?.code ?? "REQUEST_FAILED", payload?.error?.message ?? "Permintaan gagal. Coba lagi.");
+    throw new ApiError(response.status, payload?.error?.code ?? "REQUEST_FAILED", payload?.error?.message ?? "Request failed. Please try again.");
   }
   return payload?.data as T;
 }

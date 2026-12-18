@@ -81,7 +81,7 @@ export default function PlatformPriceComparison({
                     onClick={() => openPlatformLink(meta.name, platformAppLink)}
                     className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover"
                   >
-                    Buka {meta.name}
+                    Open {meta.name}
                     <ExternalLink size={13} aria-hidden="true" />
                   </button>
                 ) : null}

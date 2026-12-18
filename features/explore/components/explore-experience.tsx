@@ -24,6 +24,7 @@ import type {
 } from "@/features/explore/services/explore-service";
 import {
   displayRating,
+  displayCategory,
   summarizeOpeningHours,
 } from "@/features/explore/utils/restaurant-display";
 
@@ -35,44 +36,35 @@ const icons = {
   western: Pizza,
 } satisfies Record<ExploreCategoryIcon, typeof Coffee>;
 
-const englishCategory: Record<string, string> = {
-  "Makanan Utama": "Main dishes",
-  "Minuman & Kopi": "Drinks & coffee",
-  "Camilan & Gorengan": "Snacks & fritters",
-  "Roti & Dessert": "Bakery & desserts",
-  "Burger & Pasta": "Burgers & pasta",
-  "Sup & Berkuah": "Soups & broths",
-};
-
 const promotions = [
   {
     eyebrow: "Bite N Byte Picks",
-    title: "Good food. Pilihan lebih cerdas.",
+    title: "Good food. Smarter choices.",
     description:
-      "Bandingkan harga menu dan ketersediaan sebelum memilih tempat makan.",
+      "Compare menu prices and availability before choosing where to eat.",
     imageUrl:
       "https://images.pexels.com/photos/37065217/pexels-photo-37065217.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
   },
   {
-    eyebrow: "Bandingkan dulu",
-    title: "Temukan pilihan terbaik untukmu.",
+    eyebrow: "Compare before you decide",
+    title: "Find the best option for you.",
     description:
-      "Lihat perbandingan harga dari katalog sebelum memutuskan.",
+      "Compare catalog prices before you decide.",
     imageUrl:
       "https://images.pexels.com/photos/37124132/pexels-photo-37124132.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
   },
   {
-    eyebrow: "Eksplorasi",
-    title: "Restoran favoritmu menunggumu.",
+    eyebrow: "Explore",
+    title: "Your next favorite restaurant is waiting.",
     description:
-      "Cari restoran dan menu favorit dalam satu tempat.",
+      "Find your favorite restaurants and dishes in one place.",
     imageUrl:
       "https://images.pexels.com/photos/37081066/pexels-photo-37081066.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
   },
 ];
 
 function label(value: string) {
-  return englishCategory[value] ?? value;
+  return displayCategory(value);
 }
 
 function RestaurantCard({

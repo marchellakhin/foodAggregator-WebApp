@@ -149,7 +149,7 @@ export default function LoginForm({
           label="Email"
           name="email"
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="nama@email.com"
+          placeholder="name@example.com"
           required
           spellCheck={false}
           type="email"
@@ -186,7 +186,7 @@ export default function LoginForm({
           </Link>
         </div>
         <Button className="w-full" isLoading={isSubmitting} type="submit">
-          Lanjutkan
+          Continue
         </Button>
       </form>
 

@@ -9,15 +9,15 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="my-auto max-w-lg py-16">
           <p className="text-sm font-semibold text-bite-tomato">WHERE BITE MEETS BYTE</p>
           <h2 className="mt-5 text-4xl font-extrabold leading-tight tracking-[-0.04em] text-bite-ink">
-            Temukan menu yang pas, lalu bandingkan pilihannya.
+            Find the right dish, then compare your options.
           </h2>
           <p className="mt-5 max-w-md text-base leading-7 text-bite-muted">
-            Bite N Byte membantu melihat informasi restoran dan harga menu dari
-            GoFood dan GrabFood sebelum kamu membuka aplikasi layanan tersebut.
+            Bite N Byte helps you compare restaurant details and menu prices on
+            GoFood dan GrabFood before opening the delivery app.
           </p>
         </div>
         <p className="max-w-sm text-xs leading-5 text-bite-muted">
-          Bite N Byte tidak memproses pesanan atau pembayaran makanan.
+          Bite N Byte does not process food orders or payments.
         </p>
       </aside>
 

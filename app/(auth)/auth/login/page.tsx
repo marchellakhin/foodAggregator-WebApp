@@ -9,7 +9,7 @@ interface LoginPageProps {
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <Suspense fallback={<LoadingState label="Menyiapkan halaman masuk..." />}>
+    <Suspense fallback={<LoadingState label="Preparing sign-in page..." />}>
       <LoginContent searchParams={searchParams} />
     </Suspense>
   );

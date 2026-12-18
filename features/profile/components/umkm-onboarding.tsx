@@ -64,19 +64,19 @@ function validateSelectedFile(file: File) {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
 
   if (!ALLOWED_FILE_EXTENSIONS.has(extension)) {
-    return "Format lampiran harus PDF, JPG/JPEG, atau PNG.";
+    return "Attachments must be PDF, JPG/JPEG, or PNG files.";
   }
 
   if (file.type && !ALLOWED_FILE_TYPES.has(file.type.toLowerCase())) {
-    return "Tipe file lampiran tidak didukung.";
+    return "This attachment file type is not supported.";
   }
 
   if (file.size <= 0) {
-    return "File tidak boleh kosong.";
+    return "Files cannot be empty.";
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    return "Ukuran setiap lampiran maksimal 5 MB.";
+    return "Each attachment must be 5 MB or smaller.";
   }
 
   return null;
@@ -150,7 +150,7 @@ export default function UmkmOnboarding() {
         });
       } catch (caught) {
         failed.push(file);
-        const message = caught instanceof Error ? caught.message : "Upload gagal.";
+        const message = caught instanceof Error ? caught.message : "Upload failed.";
         failures.push(`${file.name}: ${message}`);
       }
     }
@@ -163,7 +163,7 @@ export default function UmkmOnboarding() {
     setError("");
 
     if (mode === "claim" && !pendingSubmissionId && selectedFiles.length === 0) {
-      setError("Unggah minimal satu dokumen bukti kepemilikan atau kewenangan bisnis.");
+      setError("Upload at least one document proving business ownership or authorization.");
       return;
     }
 
@@ -216,8 +216,8 @@ export default function UmkmOnboarding() {
 
         if (failed.length > 0) {
           setError(
-            `Pengajuan sudah dibuat, tetapi ${failed.length} lampiran belum berhasil diunggah. ` +
-            `Periksa file lalu tekan "Retry attachment upload". ${failures.join(" ")}`
+            `The submission was created, but ${failed.length} attachment(s) could not be uploaded. ` +
+            `Check the files, then click "Retry attachment upload". ${failures.join(" ")}`
           );
           return;
         }
@@ -306,7 +306,7 @@ export default function UmkmOnboarding() {
 
         {pendingSubmissionId && (
           <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-            Pengajuan sudah dibuat. Selesaikan upload lampiran yang tersisa di form ini. Data pengajuan dikunci agar tidak membuat claim duplikat.
+            Your submission has been created. Finish uploading the remaining attachments here. Submission details are locked to prevent duplicate claims.
           </p>
         )}
 

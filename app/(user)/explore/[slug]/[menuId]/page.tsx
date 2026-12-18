@@ -20,7 +20,7 @@ function isProductNotFound(error: unknown): boolean {
 
 export default function MenuDetailPage(props: MenuDetailPageProps) {
   return (
-    <Suspense fallback={<LoadingState label="Memuat detail menu..." />}>
+    <Suspense fallback={<LoadingState label="Loading menu details..." />}>
       <MenuDetailContent {...props} />
     </Suspense>
   );

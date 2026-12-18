@@ -87,7 +87,7 @@ const money = (value: number | null | undefined) =>
   value == null ? "Unavailable" : `Rp${value.toLocaleString("en-US")}`;
 
 const iconFor = (name: string): ExploreCategory["icon"] => {
-  const value = name.toLocaleLowerCase("id-ID");
+  const value = name.toLocaleLowerCase("en-US");
   if (/kopi|minum|teh/.test(value)) return "coffee";
   if (/western|pizza|burger|pasta/.test(value)) return "western";
   if (/dessert|manis|roti|kue|camilan|gorengan/.test(value)) return "sweet";
@@ -164,7 +164,7 @@ function mapMenu(product: CatalogProduct): MenuItem {
     category: product.category?.name ?? "Menu utama",
     imageUrl: product.imageUrl ?? "",
     available: summaries.some((offer) => offer.availability === "available"),
-    prices: { gofood, grabfood, actionLabel: "Lihat perbandingan" },
+    prices: { gofood, grabfood, actionLabel: "View comparison" },
   };
 }
 

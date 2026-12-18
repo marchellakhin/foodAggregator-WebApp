@@ -7,7 +7,7 @@ interface LoadingStateProps {
 
 export default function LoadingState({
   className = "",
-  label = "Memuat...",
+  label = "Loading...",
 }: LoadingStateProps) {
   return (
     <div

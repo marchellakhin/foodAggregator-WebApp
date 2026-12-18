@@ -63,7 +63,7 @@ export default function UserHeader() {
   return (
     <>
       {pathname.startsWith("/explore") || pathname === "/profile" ? null : (
-        <header className="relative z-10 border-b border-bite-border/80 bg-background/95">
+        <header className="sticky top-0 z-40 border-b border-bite-border/80 bg-background/95">
           <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             {profileBackHref ? <Link href={profileBackHref} aria-label="Back" className="flex size-10 items-center justify-center rounded-full border border-bite-border bg-white text-bite-ink hover:bg-bite-surface"><ArrowLeft size={19}/></Link> : <Brand href="/" size="large" />}
             {session === undefined ? <span aria-hidden="true" className="h-8 w-24 rounded-full bg-bite-surface"/> : session ? null : <div className="flex items-center gap-1.5"><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-border bg-white px-3 text-xs font-semibold text-bite-ink transition-colors hover:bg-bite-surface" href="/auth/register">Sign up</Link><Link className="inline-flex min-h-8 items-center rounded-full border border-bite-tomato bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover" href="/auth/login">Log in</Link></div>}

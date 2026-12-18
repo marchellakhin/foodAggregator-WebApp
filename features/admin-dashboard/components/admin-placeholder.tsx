@@ -19,10 +19,10 @@ export default function AdminPlaceholder({
         </p>
       </div>
       <Card className="border-dashed p-6 sm:p-8">
-        <p className="text-sm font-semibold text-bite-ink">Belum tersedia</p>
+        <p className="text-sm font-semibold text-bite-ink">Not available yet</p>
         <p className="mt-2 max-w-xl text-sm leading-6 text-bite-muted">
-          Halaman ini menyiapkan navigasi dan akses admin. API serta alur
-          pengelolaan untuk bagian ini belum termasuk Sprint 1.
+          This page provides admin navigation and access. API and workflows
+          Management for this section is not included in Sprint 1.
         </p>
       </Card>
     </section>

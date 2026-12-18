@@ -12,7 +12,7 @@ export default function LandingExperience() {
           href="/auth/login"
           className="inline-flex min-h-9 items-center rounded-full border border-bite-border bg-white px-4 text-sm font-semibold text-bite-ink transition-colors hover:bg-bite-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
         >
-          Masuk
+          Sign in
         </Link>
       </header>
 
@@ -34,11 +34,11 @@ export default function LandingExperience() {
               WHERE BITE MEETS BYTE
             </p>
             <h1 className="mt-5 text-4xl font-extrabold leading-[1.04] tracking-[-0.055em] text-bite-ink sm:text-6xl lg:text-7xl">
-              Pilih enaknya. Bandingkan harganya.
+              Choose what you love. Compare the prices.
             </h1>
             <p className="mx-auto mt-6 max-w-lg text-base leading-7 text-bite-muted sm:text-lg sm:leading-8 lg:mx-0">
-              Temukan restoran dan lihat perbandingan harga menu GoFood dan
-              GrabFood sebelum melanjutkan ke aplikasi pilihanmu.
+              Find a restaurant and compare GoFood and GrabFood menu prices before
+              continuing in your chosen app.
             </p>
             <Link
               href="/explore"
@@ -48,8 +48,8 @@ export default function LandingExperience() {
               <ArrowRight aria-hidden="true" size={17} />
             </Link>
             <p className="mt-5 text-sm text-bite-muted">
-              Perbandingan saja. Pemesanan dilakukan di aplikasi layanan
-              pengantaran.
+              Compare prices, then place your order in the delivery
+              app.
             </p>
           </div>
         </section>

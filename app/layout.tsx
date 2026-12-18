@@ -11,7 +11,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "Bite N Byte | WHERE BITE MEETS BYTE",
   description:
-    "Temukan restoran dan bandingkan harga menu GoFood dan GrabFood.",
+    "Find restaurants and compare GoFood and GrabFood menu prices.",
 };
 
 export default function RootLayout({
@@ -21,7 +21,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="id"
+      lang="en"
       data-scroll-behavior="smooth"
       className={`${manrope.variable} h-full antialiased`}
     >

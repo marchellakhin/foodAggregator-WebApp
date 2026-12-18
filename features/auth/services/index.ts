@@ -28,14 +28,14 @@ async function post(path: string, body: object): Promise<ApiResponse> {
   try {
     payload = (await response.json()) as ApiResponse;
   } catch {
-    throw new Error("Server mengirim respons yang tidak dapat dibaca.");
+    throw new Error("The server returned an unreadable response.");
   }
 
   if (!response.ok) {
     return {
       error: {
         code: payload.error?.code,
-        message: payload.error?.message ?? "Permintaan belum berhasil.",
+        message: translateAuthError(payload.error?.message ?? "The request could not be completed."),
       },
     };
   }
@@ -43,18 +43,30 @@ async function post(path: string, body: object): Promise<ApiResponse> {
   return payload;
 }
 
+function translateAuthError(message: string): string {
+  const known: Record<string, string> = {
+    "Email dan password wajib diisi": "Email and password are required.",
+    "Email belum diverifikasi. Silakan cek email verifikasi Anda.":
+      "Your email is not verified. Check your inbox for the verification email.",
+    "Email atau password salah": "Incorrect email or password.",
+    "Email wajib diisi": "Email is required.",
+    "Password minimal 6 karakter": "Password must be at least 6 characters.",
+  };
+  return known[message] ?? message;
+}
+
 function failure(error?: ApiResponse["error"]): AuthServiceResult {
   return {
     success: false,
     code: error?.code,
-    message: error?.message ?? "Terjadi kesalahan. Silakan coba lagi.",
+    message: translateAuthError(error?.message ?? "Something went wrong. Please try again."),
   };
 }
 
 function networkFailure(): AuthServiceResult {
   return {
     success: false,
-    message: "Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.",
+    message: "Could not connect to the server. Check your connection and try again.",
   };
 }
 
@@ -67,7 +79,7 @@ export const authService: AuthService = {
       if (!response.data?.role) {
         return failure({
           code: "ROLE_MISSING",
-          message: "Akun berhasil diverifikasi, tetapi role belum tersedia. Hubungi administrator.",
+          message: "Your account was verified, but no role is available. Contact an administrator.",
         });
       }
 
@@ -75,7 +87,7 @@ export const authService: AuthService = {
         success: true,
         email: response.data?.user?.email ?? email,
         role: response.data?.role ?? null,
-        message: "Berhasil masuk.",
+        message: "Signed in successfully.",
       };
     } catch {
       return networkFailure();
@@ -100,7 +112,7 @@ export const authService: AuthService = {
           success: true,
           email: response.data?.user?.email ?? email,
           requiresEmailVerification: true,
-          message: "Akun dibuat. Periksa email untuk menyelesaikan verifikasi.",
+          message: "Your account was created. Check your email to complete verification.",
         };
       }
 
@@ -110,7 +122,7 @@ export const authService: AuthService = {
           success: true,
           email: response.data?.user?.email ?? email,
           requiresEmailVerification: false,
-          message: "Akun dibuat. Silakan masuk untuk melanjutkan.",
+          message: "Your account was created. Sign in to continue.",
         };
       }
 
@@ -120,7 +132,7 @@ export const authService: AuthService = {
           success: true,
           email: response.data?.user?.email ?? email,
           requiresEmailVerification: false,
-          message: "Akun dibuat. Role akun belum tersedia, silakan masuk kembali setelah dibantu administrator.",
+          message: "Your account was created, but no role is available. Contact an administrator before signing in.",
         };
       }
       return {
@@ -128,7 +140,7 @@ export const authService: AuthService = {
         email: response.data?.user?.email ?? email,
         role: sessionData.data?.role ?? null,
         requiresEmailVerification: false,
-        message: "Akun dibuat dan siap digunakan.",
+        message: "Your account is ready.",
       };
     } catch {
       return networkFailure();
@@ -142,7 +154,7 @@ export const authService: AuthService = {
       return {
         success: true,
         email,
-        message: "Email verifikasi telah diminta. Periksa kotak masuk Anda.",
+        message: "A verification email was requested. Check your inbox.",
       };
     } catch {
       return networkFailure();

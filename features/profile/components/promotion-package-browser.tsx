@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,8 +17,13 @@ type Package = {
   durationDays: number;
   terms: string;
 };
+
 type Restaurant = { id: string; name: string; slug: string | null };
-type PackageBrowserData = { packages: Package[]; restaurants: Restaurant[] };
+
+type PackageBrowserData = {
+  packages: Package[];
+  restaurants: Restaurant[];
+};
 
 const NO_DESCRIPTION = "No description provided.";
 
@@ -70,9 +76,15 @@ export default function PromotionPackageBrowser({
 
   function applyData(data: Package | PackageBrowserData) {
     if (packageId) {
-      setSelected(data as Package);
+      const detail = data as Package & {
+        restaurants: Restaurant[];
+      };
+
+      setSelected(detail);
+      setRestaurants(detail.restaurants);
       return;
     }
+
     const catalog = data as PackageBrowserData;
     setItems(catalog.packages);
     setRestaurants(catalog.restaurants);
@@ -81,10 +93,13 @@ export default function PromotionPackageBrowser({
   async function load() {
     setBusy(true);
     setError("");
+
     try {
       applyData(await fetchPackageBrowserData(packageId));
     } catch (caught) {
-      setError(errorMessage(caught, "Promotion packages could not be loaded."));
+      setError(
+        errorMessage(caught, "Promotion packages could not be loaded.")
+      );
     } finally {
       setBusy(false);
     }
@@ -92,11 +107,16 @@ export default function PromotionPackageBrowser({
 
   useEffect(() => {
     let active = true;
+
     fetchPackageBrowserData(packageId)
       .then((data) => {
         if (!active) return;
+
         if (packageId) {
-          const detail = data as Package & { restaurants: Restaurant[] };
+          const detail = data as Package & {
+            restaurants: Restaurant[];
+          };
+
           setSelected(detail);
           setRestaurants(detail.restaurants);
         } else {
@@ -115,6 +135,7 @@ export default function PromotionPackageBrowser({
       .finally(() => {
         if (active) setBusy(false);
       });
+
     return () => {
       active = false;
     };
@@ -122,14 +143,17 @@ export default function PromotionPackageBrowser({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+
     if (!selected || !restaurantId || !title.trim() || !startsAt) {
       setError(
         "Complete the restaurant, promotion title, and start date fields."
       );
       return;
     }
+
     setBusy(true);
     setError("");
+
     try {
       const submission = await apiRequest<{ id: string }>(
         "/api/umkm/submissions/promotion",
@@ -144,6 +168,7 @@ export default function PromotionPackageBrowser({
           }),
         }
       );
+
       router.push(`/umkm/submissions/${submission.id}`);
     } catch (caught) {
       setError(errorMessage(caught, "The submission could not be sent."));
@@ -170,13 +195,16 @@ export default function PromotionPackageBrowser({
             </button>
           </div>
         )}
+
         {selected && (
           <>
             <Card>
               <p className="text-sm font-semibold text-bite-tomato">
                 Promotion package
               </p>
-              <h1 className="mt-1 text-3xl font-extrabold">{selected.name}</h1>
+              <h1 className="mt-1 text-3xl font-extrabold">
+                {selected.name}
+              </h1>
               <p className="mt-3 text-bite-muted">
                 {selected.description || NO_DESCRIPTION}
               </p>
@@ -193,12 +221,14 @@ export default function PromotionPackageBrowser({
                 </p>
               )}
             </Card>
+
             <Card>
               <h2 className="text-xl font-bold">Submit promotion</h2>
               <p className="mt-1 text-sm text-bite-muted">
                 Submissions require review. Invoices and payments are only
                 available after an Admin issues the invoice.
               </p>
+
               <form onSubmit={submit} className="mt-4 grid gap-4">
                 <label className="text-sm font-semibold">
                   Restaurant
@@ -216,6 +246,7 @@ export default function PromotionPackageBrowser({
                     ))}
                   </select>
                 </label>
+
                 <label className="text-sm font-semibold">
                   Promotion title
                   <input
@@ -226,6 +257,7 @@ export default function PromotionPackageBrowser({
                     className="mt-1 min-h-11 w-full rounded-xl border px-3"
                   />
                 </label>
+
                 <label className="text-sm font-semibold">
                   Description
                   <textarea
@@ -235,6 +267,7 @@ export default function PromotionPackageBrowser({
                     className="mt-1 min-h-24 w-full rounded-xl border p-3"
                   />
                 </label>
+
                 <label className="text-sm font-semibold">
                   Promotion start
                   <input
@@ -245,11 +278,13 @@ export default function PromotionPackageBrowser({
                     className="mt-1 min-h-11 w-full rounded-xl border px-3"
                   />
                 </label>
+
                 {error && (
                   <p role="alert" className="text-sm text-red-700">
                     {error}
                   </p>
                 )}
+
                 <button
                   disabled={busy}
                   className="min-h-10 rounded-xl bg-bite-tomato px-5 font-bold text-white disabled:opacity-50"
@@ -260,6 +295,7 @@ export default function PromotionPackageBrowser({
             </Card>
           </>
         )}
+
         {busy && !selected && (
           <Card className="p-5 text-sm text-bite-muted">
             Loading package…
@@ -277,6 +313,7 @@ export default function PromotionPackageBrowser({
           Choose the promotion package that fits your needs.
         </p>
       </div>
+
       {error && (
         <div
           role="alert"
@@ -292,6 +329,7 @@ export default function PromotionPackageBrowser({
           </button>
         </div>
       )}
+
       {busy && items.length === 0 ? (
         <Card className="p-5 text-sm text-bite-muted">
           Loading packages…

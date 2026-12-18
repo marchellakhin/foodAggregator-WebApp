@@ -48,7 +48,7 @@ type ComparisonState =
   | { requestKey: string; status: "success"; data: Comparison }
   | { requestKey: string; status: "error"; message: string };
 
-const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+const rupiah = (n: number) => `Rp${n.toLocaleString("en-US")}`;
 
 type VariantOption = { id: string; name: string; additionalPrice: number };
 type VariantGroup = {
@@ -136,7 +136,7 @@ export default function ProductDetailExperience({
             message:
               error instanceof Error
                 ? error.message
-                : "Perbandingan belum tersedia.",
+                : "Comparison is not available.",
           });
         }
       });
@@ -196,16 +196,16 @@ export default function ProductDetailExperience({
           <div className="mt-3 flex justify-end"><FavoriteToggle type="product" targetId={menu.id} /></div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
             <span className="rounded-lg bg-bite-surface px-3 py-2">
-              GoFood · {menu.prices.gofood.price} · {menu.prices.gofood.availabilityStatus === "unknown" ? "status belum diketahui" : menu.prices.gofood.available ? "tersedia" : "tidak tersedia"}
+              GoFood · {menu.prices.gofood.price} · {menu.prices.gofood.availabilityStatus === "unknown" ? "status unknown" : menu.prices.gofood.available ? "available" : "unavailable"}
             </span>
             <span className="rounded-lg bg-bite-surface px-3 py-2">
-              GrabFood · {menu.prices.grabfood.price} · {menu.prices.grabfood.availabilityStatus === "unknown" ? "status belum diketahui" : menu.prices.grabfood.available ? "tersedia" : "tidak tersedia"}
+              GrabFood · {menu.prices.grabfood.price} · {menu.prices.grabfood.availabilityStatus === "unknown" ? "status unknown" : menu.prices.grabfood.available ? "available" : "unavailable"}
             </span>
           </div>
 
           {menu.available !== true ? (
             <div className="mt-6 rounded-xl bg-bite-surface p-4 text-sm font-semibold text-bite-muted">
-              Ketersediaan menu belum dikonfirmasi oleh katalog.
+              Menu availability has not been confirmed by the catalog.
             </div>
           ) : null}
 
@@ -215,7 +215,7 @@ export default function ProductDetailExperience({
                 <legend className="px-2 font-bold text-bite-ink">
                   {group.name}{" "}
                   <span className="text-xs font-medium text-bite-muted">
-                    {group.isRequired ? "Wajib" : "Opsional"} · pilih {group.minSelect}
+                    {group.isRequired ? "Required" : "Optional"} · select {group.minSelect}
                     {group.maxSelect > group.minSelect ? `–${group.maxSelect}` : ""}
                   </span>
                 </legend>
@@ -250,7 +250,7 @@ export default function ProductDetailExperience({
                         />
                         <span className="flex-1 text-sm font-medium">{option.name}</span>
                         <span className="text-sm text-bite-muted">
-                          {option.additionalPrice ? `+${rupiah(option.additionalPrice)}` : "Tanpa biaya"}
+                          {option.additionalPrice ? `+${rupiah(option.additionalPrice)}` : "No extra charge"}
                         </span>
                       </label>
                     );
@@ -258,7 +258,7 @@ export default function ProductDetailExperience({
                 </div>
                 {attempted && selectedCount(group.id) < group.minSelect ? (
                   <p className="mt-2 text-sm font-semibold text-red-700">
-                    Pilih minimal {group.minSelect} opsi untuk {group.name}.
+                    Select at least {group.minSelect} options for {group.name}.
                   </p>
                 ) : null}
               </fieldset>
@@ -267,9 +267,9 @@ export default function ProductDetailExperience({
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bite-border pt-5">
             <div>
-              <p className="text-xs text-bite-muted">Harga katalog · pilihan varian</p>
+              <p className="text-xs text-bite-muted">Catalog price · selected options</p>
               <p className="text-xl font-extrabold text-bite-ink">
-                {total === null ? "Belum tersedia" : rupiah(total)}
+                {total === null ? "Not available" : rupiah(total)}
               </p>
             </div>
             <button
@@ -284,29 +284,29 @@ export default function ProductDetailExperience({
               }}
               className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-bite-tomato px-5 font-bold text-white hover:bg-bite-tomato-hover"
             >
-              {saved ? <><CheckCircle2 size={17} /> Pilihan tersimpan</> : "Simpan pilihan"}
+              {saved ? <><CheckCircle2 size={17} /> Options saved</> : "Save options"}
             </button>
           </div>
           {attempted && !valid ? (
             <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
-              Lengkapi pilihan wajib sesuai batas jumlah sebelum melanjutkan.
+              Select the required options within the allowed limits before continuing.
             </p>
           ) : null}
           {saved ? (
             <p role="status" className="mt-3 text-sm text-bite-green">
-              Pilihan tersimpan.
+              Options saved.
             </p>
           ) : null}
         </div>
       </Card>
 
       <Card className="p-5">
-        <h2 className="font-bold text-bite-ink">Perbandingan pilihan</h2>
+        <h2 className="font-bold text-bite-ink">Compare selected options</h2>
         <p className="mt-1 text-xs text-bite-muted">
-          Temukan pilihan terbaik dengan membandingkan harga, varian, ketersediaan, dan promo.
+          Compare prices, variants, availability, and promotions to find the best option.
         </p>
         {comparisonLoading ? (
-          <p className="mt-3 text-sm text-bite-muted">Memuat perbandingan…</p>
+          <p className="mt-3 text-sm text-bite-muted">Loading comparison…</p>
         ) : null}
         {comparisonError ? (
           <p role="alert" className="mt-3 text-sm text-red-700">
@@ -335,7 +335,7 @@ export default function ProductDetailExperience({
                     className={`rounded-xl border p-4 ${item.isCheapest ? "border-bite-tomato/30 bg-bite-orange-soft" : "border-bite-border"}`}
                   >
                     <div className="relative h-28 overflow-hidden rounded-xl">
-                      <FoodPhoto alt={`Foto ${menu.name}`} imageUrl={menu.imageUrl} className="absolute inset-0" />
+                      <FoodPhoto alt={`Photo of ${menu.name}`} imageUrl={menu.imageUrl} className="absolute inset-0" />
                     </div>
                     <div className="mt-3 flex justify-between gap-2">
                       <p className="font-semibold">{item.platform.name}</p>
@@ -345,13 +345,13 @@ export default function ProductDetailExperience({
                       {rupiah(item.totalEstimate ?? item.priceAfterDiscount)}
                     </p>
                     <p className="mt-1 text-xs text-bite-muted">
-                      {item.platform.code === "demo" ? "Simulasi DEMO, bukan harga live" : item.isEstimate ? "Estimasi katalog" : "Data katalog"} · {item.availability}{stale ? " · Data mungkin usang" : ""}
+                      {item.platform.code === "demo" ? "Demo simulation, not a live marketplace price" : item.isEstimate ? "Catalog estimate" : "Catalog data"} · {item.availability}{stale ? " · Data may be stale" : ""}
                     </p>
                     <p className="mt-1 text-xs text-bite-muted">
                       Varian +{rupiah(item.variantAdjustment)} · diskon {rupiah(item.discountAmount)}
                     </p>
                     <p className="mt-1 text-xs text-bite-muted">
-                      Harga diperbarui {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("id-ID") : "belum diketahui"}
+                      Price updated {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("en-US") : "unknown"}
                     </p>
                     {platformAppLink ? (
                       <div className="mt-4 flex justify-end">
@@ -366,7 +366,7 @@ export default function ProductDetailExperience({
                       </div>
                     ) : (
                       <p className="mt-4 text-xs text-bite-muted">
-                        Tautan {item.platform.name} belum tersedia.
+                        The {item.platform.name} link is unavailable.
                       </p>
                     )}
                   </div>
@@ -384,7 +384,7 @@ export default function ProductDetailExperience({
                       className="rounded-lg bg-bite-surface p-3 text-sm text-bite-muted"
                     >
                       <p>
-                        {item.platform.name}: {item.message} ({item.availability}) · harga diperbarui {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("id-ID") : "belum diketahui"}
+                        {item.platform.name}: {item.message} ({item.availability}) · price updated {item.priceUpdatedAt ? new Date(item.priceUpdatedAt).toLocaleString("en-US") : "unknown"}
                       </p>
                       {platformAppLink ? (
                         <div className="mt-2 flex justify-end">
@@ -404,15 +404,15 @@ export default function ProductDetailExperience({
               </div>
             ) : null}
             <p className="mt-3 text-xs text-bite-muted">
-              Dihitung {new Date(comparison.comparedAt).toLocaleString("id-ID")} · {comparison.message}
+              Compared {new Date(comparison.comparedAt).toLocaleString("en-US")} · {comparison.message}
             </p>
           </>
         ) : null}
         {!comparison && !comparisonLoading && !comparisonError ? (
           <p className="mt-3 text-xs text-bite-muted">
             {menu.available !== true
-              ? "Perbandingan harga tersedia setelah ketersediaan menu dikonfirmasi."
-              : "Wajib pilih varian untuk melihat perbandingan."}
+              ? "Price comparison is available after menu availability is confirmed."
+              : "Select all required options to see the comparison."}
           </p>
         ) : null}
       </Card>

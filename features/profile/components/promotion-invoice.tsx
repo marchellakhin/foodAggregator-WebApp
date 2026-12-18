@@ -47,21 +47,21 @@ async function fetchInvoiceOrNull(id: string): Promise<Invoice | null> {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Status invoice gagal dimuat.";
+  return error instanceof Error ... error.message : "Invoice status could not be loaded.";
 }
 
 function statusTitle(status: InvoiceStatus) {
   switch (status) {
     case "paid":
-      return "Sudah Dibayar";
+      return "Paid";
     case "expired":
-      return "Invoice Kedaluwarsa";
+      return "Invoice expired";
     case "failed":
-      return "Pembayaran Tidak Berhasil";
+      return "Payment failed";
     case "cancelled":
-      return "Pembayaran Dibatalkan";
+      return "Payment cancelled";
     default:
-      return "Menunggu Pembayaran";
+      return "Awaiting payment";
   }
 }
 
@@ -71,8 +71,8 @@ export default function PromotionInvoice({
   embedded = false,
 }: {
   id: string;
-  checkout?: boolean;
-  embedded?: boolean;
+  checkout...: boolean;
+  embedded...: boolean;
 }) {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [error, setError] = useState("");
@@ -103,7 +103,7 @@ export default function PromotionInvoice({
 
       if (!attempt.paymentUrl) {
         throw new Error(
-          "Link pembayaran baru belum tersedia. Periksa status invoice kembali."
+          "A new payment link is not available. Check the invoice status again."
         );
       }
 
@@ -153,21 +153,21 @@ export default function PromotionInvoice({
         <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
           {error}
           <button onClick={() => void load()} className="ml-3 font-bold underline">
-            Coba lagi
+            Try again
           </button>
         </div>
       )}
-      {loading ? (
-        <Card className="p-6 text-sm text-bite-muted">Memuat invoice dan status pembayaran…</Card>
-      ) : invoice ? (
+      {loading ... (
+        <Card className="p-6 text-sm text-bite-muted">Loading invoice and payment status…</Card>
+      ) : invoice ... (
         <Card>
-          <p className="text-sm text-bite-muted">Status</p>
+      <p className="text-sm text-bite-muted">Status</p>
           <h2 className="mt-1 text-2xl font-bold">{statusTitle(invoice.paymentStatus)}</h2>
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-xs text-bite-muted">Nominal</dt>
+              <dt className="text-xs text-bite-muted">Amount</dt>
               <dd className="font-bold">
-                {invoice.currency} {invoice.amount.toLocaleString("id-ID")}
+                {invoice.currency} {invoice.amount.toLocaleString("en-US")}
               </dd>
             </div>
             <div>
@@ -175,13 +175,13 @@ export default function PromotionInvoice({
               <dd>{invoice.provider}</dd>
             </div>
             <div>
-              <dt className="text-xs text-bite-muted">Jatuh tempo</dt>
-              <dd>{new Date(invoice.dueAt).toLocaleString("id-ID")}</dd>
+              <dt className="text-xs text-bite-muted">Due date</dt>
+              <dd>{new Date(invoice.dueAt).toLocaleString("en-US")}</dd>
             </div>
             {invoice.paymentStatus === "paid" && invoice.paidAt && (
               <div>
-                <dt className="text-xs text-bite-muted">Dibayar</dt>
-                <dd>{new Date(invoice.paidAt).toLocaleString("id-ID")}</dd>
+                <dt className="text-xs text-bite-muted">Paid at</dt>
+                <dd>{new Date(invoice.paidAt).toLocaleString("en-US")}</dd>
               </div>
             )}
             <div>
@@ -189,8 +189,8 @@ export default function PromotionInvoice({
               <dd className="break-all text-xs">{invoice.invoiceId}</dd>
             </div>
             <div>
-              <dt className="text-xs text-bite-muted">Percobaan pembayaran</dt>
-              <dd>Ke-{invoice.attemptNumber}</dd>
+              <dt className="text-xs text-bite-muted">Payment attempt</dt>
+              <dd>Attempt {invoice.attemptNumber}</dd>
             </div>
           </dl>
           {invoice.paymentStatus === "pending" && invoice.paymentUrl && (
@@ -198,7 +198,7 @@ export default function PromotionInvoice({
               href={invoice.paymentUrl}
               className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-bite-tomato px-5 text-sm font-bold text-white sm:w-52"
             >
-              Lanjutkan Pembayaran
+              Continue to payment
             </a>
           )}
           {invoice.paymentStatus === "pending" &&
@@ -206,8 +206,8 @@ export default function PromotionInvoice({
             ["expired", "failed", "cancelled"].includes(invoice.attemptStatus) && (
               <div className="mt-5 rounded-xl bg-bite-surface p-4 text-sm">
                 <p>
-                  Percobaan pembayaran sebelumnya {invoice.attemptStatus === "expired" ? "kedaluwarsa" : invoice.attemptStatus === "cancelled" ? "dibatalkan" : "gagal"}.
-                  Invoice masih dapat dibayar sampai {new Date(invoice.dueAt).toLocaleString("id-ID")}.
+                  Previous payment attempt {invoice.attemptStatus === "expired" ... "expired" : invoice.attemptStatus === "cancelled" ... "cancelled" : "failed"}.
+                  The invoice can be paid until {new Date(invoice.dueAt).toLocaleString("en-US")}.
                 </p>
                 <button
                   type="button"
@@ -215,7 +215,7 @@ export default function PromotionInvoice({
                   disabled={retrying}
                   className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-bite-tomato px-5 text-sm font-bold text-white disabled:opacity-50"
                 >
-                  {retrying ? "Menyiapkan pembayaran…" : "Pilih metode pembayaran lagi"}
+                  {retrying ... "Preparing payment…" : "Choose a payment method again"}
                 </button>
               </div>
             )}
@@ -223,8 +223,8 @@ export default function PromotionInvoice({
             !invoice.canRetryPayment && (
               <p className="mt-5 rounded-xl bg-bite-surface p-3 text-sm">
                 {invoice.attemptStatus === "requires_reconciliation" || invoice.attemptStatus === "creating"
-                  ? "Status percobaan pembayaran sedang diverifikasi. Jangan membuat pembayaran baru dulu."
-                  : "Link pembayaran belum tersedia. Periksa status pembayaran kembali."}
+                  ... "The payment attempt is being verified. Do not start another payment yet."
+                  : "The payment link is not available yet. Check the payment status again."}
               </p>
             )}
           {invoice.paymentStatus === "pending" && (
@@ -232,22 +232,22 @@ export default function PromotionInvoice({
               onClick={() => void load()}
               className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-bite-border px-5 text-sm font-bold sm:mt-3 sm:w-52"
             >
-              Periksa status lagi
+              Check status again
             </button>
           )}
           {invoice.paymentStatus === "paid" && (
             <p className="mt-5 rounded-xl bg-green-50 p-3 text-sm text-green-800">
-              Pembayaran berhasil dikonfirmasi
+              Payment confirmed
               {invoice.paidAt
-                ? ` pada ${new Date(invoice.paidAt).toLocaleString("id-ID")}`
+                ... ` on ${new Date(invoice.paidAt).toLocaleString("en-US")}`
                 : ""}
-              . Tidak ada tindakan pembayaran yang diperlukan.
+              . No further payment action is needed.
             </p>
           )}
         </Card>
       ) : (
         <Card className="p-6 text-sm">
-          Invoice belum tersedia. Invoice diterbitkan Admin setelah pengajuan promosi disetujui.
+          The invoice is not available yet. An admin will issue it after the promotion application is approved.
         </Card>
       )}
     </>
@@ -260,12 +260,12 @@ export default function PromotionInvoice({
   return (
     <section className="mx-auto max-w-3xl space-y-5">
       <Link href={`/umkm/submissions/${id}`} className="text-sm font-semibold text-bite-tomato">
-        ← Detail pengajuan
+        ← Submission details
       </Link>
       <div>
-        <p className="text-sm font-semibold text-bite-tomato">Promosi UMKM · Pembayaran</p>
-        <h1 className="mt-1 text-3xl font-extrabold">{checkout ? "Checkout" : "Invoice"}</h1>
-        <p className="mt-2 text-sm text-bite-muted">Status final selalu diambil dari verifikasi backend.</p>
+        <p className="text-sm font-semibold text-bite-tomato">Business promotion · Payment</p>
+        <h1 className="mt-1 text-3xl font-extrabold">{checkout ... "Checkout" : "Invoice"}</h1>
+        <p className="mt-2 text-sm text-bite-muted">Final status is always based on backend verification.</p>
       </div>
       {content}
     </section>
