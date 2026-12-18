@@ -159,8 +159,9 @@ Variabel utama:
 
   `MIDTRANS_MERCHANT_ID`                   Merchant ID Midtrans
 
-  `MIDTRANS_SIGNATURE_SECRET_KEY`          Secret untuk verifikasi signature
+  `MIDTRANS_SIGNATURE_SECRET_KEY`          Secret untuk verifikasi signature 
                                            notifikasi Midtrans
+
   ----------------------------------------------------------------------------
 
 Sinkronisasi katalog, notifikasi internal, dan rekonsiliasi pembayaran
