@@ -11,7 +11,7 @@ export default function UmkmPackageDetailPage({
 }: PageProps) {
   return (
     <Suspense
-      fallback={<LoadingState label="Memuat paket promosi..." />}
+      fallback={<LoadingState label="Loading promotion package..." />}
     >
       <PackageContent params={params} />
     </Suspense>
