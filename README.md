@@ -112,7 +112,7 @@ Versi dependency lengkap tersedia di `package.json`.
 ### 1. Clone repository
 
 ``` bash
-git clone <REPOSITORY_URL>
+git clone https://github.com/marchellakhin/foodAggregator-WebApp.git
 cd foodAggregator-WebApp
 ```
 
