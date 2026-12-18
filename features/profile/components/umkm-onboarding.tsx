@@ -82,20 +82,6 @@ function validateSelectedFile(file: File) {
   return null;
 }
 
-function RequirementIndicator({ required }: { required: boolean }) {
-  return (
-    <span
-      className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-        required
-          ? "bg-bite-tomato/10 text-bite-tomato"
-          : "bg-bite-surface text-bite-muted"
-      }`}
-    >
-      {required ? "Wajib" : "Opsional"}
-    </span>
-  );
-}
-
 export default function UmkmOnboarding() {
   const router = useRouter();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -325,14 +311,10 @@ export default function UmkmOnboarding() {
         )}
 
         <form onSubmit={submit} className="mt-5 space-y-3">
-          <p className="rounded-lg bg-bite-surface px-3 py-2 text-xs text-bite-muted">
-            Kolom bertanda <span className="font-bold text-bite-tomato">Wajib</span> harus diisi.
-            Kolom bertanda <span className="font-bold">Opsional</span> boleh dikosongkan.
-          </p>
-
+          <p className="text-xs text-bite-muted">Fields marked * are required.</p>
           <label className="block text-sm font-semibold">
             Restaurant
-            <RequirementIndicator required />
+            <span aria-hidden="true" className="ml-1 text-bite-tomato">*</span>
             <select
               required
               disabled={formLocked || busy}
@@ -352,7 +334,7 @@ export default function UmkmOnboarding() {
           {mode === "correction" && (
             <label className="block text-sm font-semibold">
               Field to correct
-              <RequirementIndicator required />
+              <span aria-hidden="true" className="ml-1 text-bite-tomato">*</span>
               <select
                 required
                 disabled={formLocked || busy}
@@ -380,7 +362,7 @@ export default function UmkmOnboarding() {
           {(mode === "claim" ? claimFields : correctionFields).map(([key, label, required]) => (
             <label key={key} className="block text-sm font-semibold">
               {label}
-              <RequirementIndicator required={required} />
+              {required && <span aria-hidden="true" className="ml-1 text-bite-tomato">*</span>}
               <input
                 required={required}
                 disabled={formLocked || busy}
@@ -393,7 +375,6 @@ export default function UmkmOnboarding() {
 
           <label className="block text-sm font-semibold">
             Additional information
-            <RequirementIndicator required={false} />
             <textarea
               disabled={formLocked || busy}
               value={form.additionalInformation}
@@ -407,10 +388,10 @@ export default function UmkmOnboarding() {
               <div>
                 <p className="text-sm font-semibold">
                   Proof of business ownership / authority
-                  <RequirementIndicator required />
+                  <span aria-hidden="true" className="ml-1 text-bite-tomato">*</span>
                 </p>
                 <p className="mt-1 text-xs leading-5 text-bite-muted">
-                  Unggah minimal satu dokumen bukti. Format PDF, JPG/JPEG, atau PNG; maksimal 5 MB per file.
+                  Upload at least one supporting document. Accepted file formats: PDF, JPG, or PNG. Maximum file size: 5 MB.
                 </p>
               </div>
 
