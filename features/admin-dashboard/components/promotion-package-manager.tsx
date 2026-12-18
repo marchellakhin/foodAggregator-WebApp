@@ -125,7 +125,7 @@ export default function PromotionPackageManager() {
         {rows.map((pkg) => (
           <Card key={pkg.id}>
             <div className="flex justify-between gap-3"><div><h2 className="font-bold">{pkg.name}</h2><p className="mt-1 text-sm">{pkg.currency} {pkg.priceAmount.toLocaleString("en-US")} · {pkg.durationDays} days</p></div><span className="text-xs font-semibold">{pkg.isActive ? "Active" : "Inactive"}</span></div>
-            <p className="mt-2 text-sm text-bite-muted">{pkg.description}</p>
+            <p className="mt-2 text-sm text-bite-muted">{pkg.description || "No description provided."}</p>
             <div className="mt-4 flex gap-3"><button disabled={!pkg.isActive || busy} onClick={() => start(pkg)} className="text-sm font-bold text-bite-tomato">Edit</button>{pkg.isActive && <button disabled={busy} onClick={() => void deactivate(pkg)} className="text-sm font-bold text-bite-muted">Deactivate</button>}</div>
           </Card>
         ))}
