@@ -1,5 +1,5 @@
 -- =====================================================
--- RASORA WEB APP
+-- Bite N Byte WEB APP
 -- SPRINT 2 - CATALOG FOUNDATION
 -- P2: RESTAURANT SLUG
 -- =====================================================

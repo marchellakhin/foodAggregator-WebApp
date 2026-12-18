@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import LoadingState from "@/components/ui/loading-state";
 import RestaurantMenuExperience from "@/features/explore/components/restaurant-menu-experience";
 import { exploreService } from "@/features/explore/services";
+import { getCurrentUser } from "@/lib/auth";
 
 interface RestaurantDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -33,7 +34,10 @@ async function RestaurantDetailContent({
       (entry): entry is [string, string] => typeof entry[1] === "string",
     ),
   );
-  const restaurant = await exploreService.getRestaurantBySlug(slug);
+  const [restaurant, user] = await Promise.all([
+    exploreService.getRestaurantBySlug(slug),
+    getCurrentUser(),
+  ]);
 
   if (!restaurant) {
     notFound();
@@ -43,6 +47,7 @@ async function RestaurantDetailContent({
     <RestaurantMenuExperience
       restaurant={restaurant}
       navigationState={navigationState}
+      isAuthenticated={Boolean(user)}
     />
   );
 }
