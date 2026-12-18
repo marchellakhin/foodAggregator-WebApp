@@ -56,6 +56,109 @@ untuk mengubah data utama restoran atau katalog.
 -   Melihat invoice dan meninjau proses refund.
 -   Melihat notifikasi operasional.
 
+## Alur Penggunaan Aplikasi (User Flow)
+
+### 1. Guest dan User
+
+```text
+Buka Bite N Byte
+       |
+       v
+Halaman Explore
+       |
+       v
+Cari atau pilih restoran
+       |
+       v
+Lihat detail restoran dan menu
+       |
+       v
+Pilih menu dan lihat detail produk
+       |
+       v
+Pilih varian/add-on (jika tersedia)
+       |
+       v
+Bandingkan estimasi biaya GoFood dan GrabFood
+       |
+       v
+Pilih platform tujuan
+       |
+       v
+Login jika diminta untuk melanjutkan tindakan
+       |
+       v
+Lanjut ke GoFood atau GrabFood
+```
+
+Guest dapat menjelajahi Explore serta melihat detail restoran dan menu tanpa login. Login diperlukan untuk fitur personal dan tindakan tertentu, seperti menyimpan favorit, mengakses riwayat/profil, serta melanjutkan tindakan pemesanan yang diproteksi. Setelah memilih platform, pengguna diarahkan ke layanan GoFood atau GrabFood; transaksi makanan tidak diproses di Bite N Byte.
+
+**Alur akun:** Pengguna dapat mendaftar atau login menggunakan email/password maupun Google Sign-In. Untuk pendaftaran email, pengguna melakukan verifikasi email sebelum menggunakan fitur akun yang memerlukannya.
+
+### 2. UMKM
+
+```text
+Login sebagai User
+       |
+       v
+Masuk ke fitur UMKM
+       |
+       v
+Ajukan klaim atau koreksi profil bisnis
+       |
+       v
+Pilih paket promosi (untuk pengajuan promosi)
+       |
+       v
+Buat pengajuan
+       |
+       v
+Lakukan pembayaran promosi jika diperlukan
+       |
+       v
+Admin meninjau pengajuan
+       |
+       v
+Pantau status dan catatan pengajuan
+```
+
+UMKM dapat memantau daftar serta detail pengajuan, status proses, catatan Admin, invoice, dan pembayaran melalui halaman UMKM.
+
+### 3. Admin
+
+```text
+Login sebagai Admin
+       |
+       v
+Admin Dashboard
+       |
+       +------------------------------+
+       |                              |
+       v                              v
+Kelola Katalog                 Tinjau Pengajuan UMKM
+       |                              |
+       v                              v
+Tambah/edit restoran,          Periksa detail dan lampiran
+kategori, menu, varian                |
+       |                              v
+       v                        Terima/tolak atau proses
+Import katalog CSV/XLSX              pengajuan
+       |                              |
+       v                              v
+Upload file dan preview        Pantau invoice, pembayaran,
+       |                       promosi, dan refund
+       v
+Validasi dan deteksi duplikat
+       |
+       v
+Pilih tindakan dan jalankan import
+       |
+       v
+Lihat hasil import
+```
+
+Admin juga dapat mengelola penawaran harga dan ketersediaan per platform, pemetaan produk, paket promosi, notifikasi, serta operasional katalog.
+
 ## Perbandingan GoFood dan GrabFood
 
 Katalog Bite N Byte menggunakan satu identitas restoran dan produk. Data
@@ -99,7 +202,7 @@ Bite N Byte tidak memproses pesanan makanan secara langsung.
 
 Versi dependency lengkap tersedia di `package.json`.
 
-## Menjalankan Project Secara Lokal
+## Menjalankan Project Secara Lokal (Opsional)
 
 ### Prasyarat
 
@@ -159,9 +262,8 @@ Variabel utama:
 
   `MIDTRANS_MERCHANT_ID`                   Merchant ID Midtrans
 
-  `MIDTRANS_SIGNATURE_SECRET_KEY`          Secret untuk verifikasi signature 
+  `MIDTRANS_SIGNATURE_SECRET_KEY`          Secret untuk verifikasi signature
                                            notifikasi Midtrans
-
   ----------------------------------------------------------------------------
 
 Sinkronisasi katalog, notifikasi internal, dan rekonsiliasi pembayaran
