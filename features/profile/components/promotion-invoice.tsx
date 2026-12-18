@@ -158,7 +158,7 @@ export default function PromotionInvoice({
           {invoice.paymentStatus === "pending" && invoice.paymentUrl && (
             <a
               href={invoice.paymentUrl}
-              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-bite-tomato px-5 text-sm font-bold text-white"
+              className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-bite-tomato px-5 text-sm font-bold text-white sm:w-52"
             >
               Lanjutkan Pembayaran
             </a>
@@ -171,14 +171,14 @@ export default function PromotionInvoice({
           {invoice.paymentStatus === "pending" && (
             <button
               onClick={() => void load()}
-              className="ml-3 mt-6 min-h-11 rounded-xl border px-4 text-sm font-semibold"
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-bite-border px-5 text-sm font-bold sm:mt-3 sm:w-52"
             >
               Periksa status lagi
             </button>
           )}
           {invoice.paymentStatus === "paid" && (
             <p className="mt-5 rounded-xl bg-green-50 p-3 text-sm text-green-800">
-              Pembayaran berhasil dikonfirmasi backend
+              Pembayaran berhasil dikonfirmasi
               {invoice.paidAt
                 ? ` pada ${new Date(invoice.paidAt).toLocaleString("id-ID")}`
                 : ""}

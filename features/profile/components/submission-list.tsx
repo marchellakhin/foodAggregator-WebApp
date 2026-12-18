@@ -78,21 +78,6 @@ export default function SubmissionList() {
     };
   }, [load, page]);
 
-  async function cancel(row: Submission) {
-    const reason = window.prompt("Reason for cancelling this promotion submission");
-    if (!reason?.trim()) return;
-    setError("");
-    try {
-      await apiRequest(`/api/umkm/submissions/${row.id}/cancel`, {
-        method: "POST",
-        body: JSON.stringify({ reason: reason.trim() }),
-      });
-      await load(page);
-    } catch (caught) {
-      setError(errorMessage(caught));
-    }
-  }
-
   return (
     <section className="mx-auto max-w-5xl space-y-6">
       <div><h1 className="text-3xl font-extrabold">Submissions</h1><div className="mt-4 flex flex-wrap gap-2"><Link href="/umkm/onboarding" className="inline-flex min-h-9 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white">Claim or correct a restaurant</Link><Link href="/umkm/packages" className="inline-flex min-h-9 items-center rounded-xl border px-4 text-sm font-bold">Apply for promotion</Link></div></div>
@@ -100,12 +85,14 @@ export default function SubmissionList() {
       {loading ? <Card className="p-5 text-sm text-bite-muted">Loading submissions…</Card> : rows.length === 0 ? <Card className="p-8 text-center text-sm text-bite-muted">No submissions yet.</Card> : (
         <Card className="divide-y divide-bite-border p-0">
           {rows.map((row) => (
-            <article key={row.id} className="flex flex-wrap items-center gap-4 p-4">
-              <div className="min-w-0 flex-1"><h2 className="font-bold">{row.restaurant?.name ?? "Restaurant"} · {row.type}</h2><p className="mt-1 text-sm text-bite-muted">{row.restaurant?.address ?? "Address unavailable"}</p><p className="mt-1 text-xs text-bite-muted">Submitted {row.submittedAt ? new Date(row.submittedAt).toLocaleString("en-US") : "Date unavailable"}</p></div>
-              <span className="rounded-full bg-bite-surface px-3 py-1 text-xs font-bold">{row.status.replaceAll("_", " ")}</span>
-              <Link href={`/umkm/submissions/${row.id}`} className="text-sm font-semibold text-bite-tomato">Details</Link>
-              {row.type === "promotion" && ["pending_payment", "expired"].includes(row.status) && <Link href={`/umkm/invoices/${row.id}`} className="text-sm font-semibold text-bite-tomato">Invoice</Link>}
-              {row.type === "promotion" && ["pending_approval", "revision_requested", "rejected"].includes(row.status) && <button onClick={() => void cancel(row)} className="text-sm font-semibold text-bite-muted">Cancel</button>}
+            <article key={row.id} className="space-y-2.5 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="min-w-0 flex-1 break-words font-bold leading-6 text-bite-ink">{row.restaurant?.name ?? "Restaurant"}<span className="font-medium text-bite-muted"> · {row.type}</span></h2>
+                <span className="shrink-0 rounded-full bg-bite-surface px-3 py-1.5 text-center text-[11px] font-bold leading-4 text-bite-ink">{row.status.replaceAll("_", " ")}</span>
+              </div>
+              <p className="break-words text-sm text-bite-muted">{row.restaurant?.address ?? "Address unavailable"}</p>
+              <p className="text-xs text-bite-muted">Submitted {row.submittedAt ? new Date(row.submittedAt).toLocaleString("en-US") : "Date unavailable"}</p>
+              <div className="flex justify-end pt-1"><Link href={`/umkm/submissions/${row.id}`} className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-semibold text-bite-tomato hover:bg-bite-orange-soft">Details</Link></div>
             </article>
           ))}
         </Card>
