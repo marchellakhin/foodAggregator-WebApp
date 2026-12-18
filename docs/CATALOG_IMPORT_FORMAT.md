@@ -1,4 +1,4 @@
-# Rasora Catalog Import Format (CSV / XLSX)
+# Bite N Byte Catalog Import Format (CSV / XLSX)
 
 Admin mass import creates or updates restaurants, categories, products,
 platform offers, price history, and availability history.

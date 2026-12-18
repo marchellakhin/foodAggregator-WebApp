@@ -1,16 +1,7 @@
 -- =====================================================
--- RASORA WEB APP
+-- Bite N Byte WEB APP
 -- SPRINT 2 - CATALOG SOFT DELETE + ATOMIC IMPORT
 -- P2: minimum schema additions for admin catalog
--- =====================================================
--- IMPORTANT
--- - Do not run automatically. Apply manually in Supabase SQL Editor.
--- - Safe to re-run (idempotent where possible).
--- - Does not delete data, tables, or P3 RPCs.
--- - Adds is_active to categories, variant_groups, and variant_options so
---   Admin delete can be a soft delete for entities with relations.
--- - Adds an atomic import commit RPC. If one row fails, the whole call is
---   rolled back by PostgreSQL.
 -- =====================================================
 
 BEGIN;
