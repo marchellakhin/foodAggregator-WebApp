@@ -18,31 +18,31 @@ VALUES
     (
         '33333333-3333-4333-8333-333333333301',
         'Starter',
-        'Tampil di rekomendasi selama 7 hari.',
+        'Featured in recommendations for 7 days.',
         99000,
         'IDR',
         7,
-        'Durasi 7 hari untuk satu restoran. Jadwal mengikuti tanggal mulai yang dipilih saat pengajuan.',
+        '7-day duration for one restaurant. The schedule follows the start date selected when submitting.',
         TRUE
     ),
     (
         '33333333-3333-4333-8333-333333333302',
         'Growth',
-        'Sorotan kategori selama 30 hari.',
+        'Category spotlight for 30 days.',
         299000,
         'IDR',
         30,
-        'Durasi 30 hari untuk satu restoran. Jadwal mengikuti tanggal mulai yang dipilih saat pengajuan.',
+        '30-day duration for one restaurant. The schedule follows the start date selected when submitting.',
         TRUE
     ),
     (
         '33333333-3333-4333-8333-333333333303',
         'Spotlight',
-        'Banner pilihan selama 30 hari.',
+        'Featured banner for 30 days.',
         599000,
         'IDR',
         30,
-        'Durasi 30 hari untuk satu restoran. Jadwal mengikuti tanggal mulai yang dipilih saat pengajuan.',
+        '30-day duration for one restaurant. The schedule follows the start date selected when submitting.',
         TRUE
     )
 ON CONFLICT (id) DO UPDATE
