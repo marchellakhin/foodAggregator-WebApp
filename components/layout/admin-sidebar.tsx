@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   Bell,
   ClipboardList,
-  CreditCard,
   LayoutDashboard,
   Megaphone,
   Store,
@@ -20,7 +19,6 @@ const navigation = [
   { href: "/admin/catalog", label: "Catalog", icon: Store },
   { href: "/admin/submissions", label: "Submissions", icon: ClipboardList },
   { href: "/admin/promotions", label: "Promotions", icon: Megaphone },
-  { href: "/admin/invoices", label: "Payments", icon: CreditCard },
   { href: "/admin/notifications", label: "Notifications", icon: Bell },
 ];
 
