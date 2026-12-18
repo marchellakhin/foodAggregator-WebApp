@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Card from "@/components/ui/card";
 import { apiRequest } from "@/lib/api/client";
 
@@ -37,6 +38,7 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 export default function PromotionPackageBrowser({ packageId }: { packageId?: string }) {
+  const router = useRouter();
   const [items, setItems] = useState<Package[]>([]);
   const [selected, setSelected] = useState<Package | null>(null);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -46,7 +48,6 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
   const [startsAt, setStartsAt] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   function applyData(data: Package | PackageBrowserData) {
     if (packageId) {
@@ -109,7 +110,7 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
           startsAt: new Date(startsAt).toISOString(),
         }),
       });
-      setNotice(`Pengajuan terkirim. ID: ${submission.id}`);
+      router.push(`/umkm/submissions/${submission.id}`);
     } catch (caught) {
       setError(errorMessage(caught, "Pengajuan gagal dikirim."));
     } finally {
@@ -131,7 +132,6 @@ export default function PromotionPackageBrowser({ packageId }: { packageId?: str
               <label className="text-sm font-semibold">Deskripsi<textarea maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-1 min-h-24 w-full rounded-xl border p-3" /></label>
               <label className="text-sm font-semibold">Mulai promosi<input required type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3" /></label>
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-              {notice && <p role="status" className="rounded-xl bg-bite-green-soft p-3 text-sm text-bite-green">{notice} · <Link className="font-bold underline" href="/umkm/submissions">Lihat pengajuan</Link></p>}
               <button disabled={busy} className="min-h-10 rounded-xl bg-bite-tomato px-5 font-bold text-white disabled:opacity-50">{busy ? "Mengirim…" : "Kirim pengajuan"}</button>
             </form>
           </Card>

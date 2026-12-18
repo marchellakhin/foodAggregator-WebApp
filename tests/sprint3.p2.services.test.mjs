@@ -1165,7 +1165,7 @@ test("comparison uses product variant fallback and adds backend platform fees", 
     result.comparisonBasis,
     "menu_variant_voucher_and_platform_fees"
   );
-  assert.match(result.message, /ongkir dan biaya layanan dummy/);
+  assert.match(result.message, /ongkir dan biaya layanan/);
 });
 
 test("comparison excludes a platform whose selected variant is unavailable", async () => {

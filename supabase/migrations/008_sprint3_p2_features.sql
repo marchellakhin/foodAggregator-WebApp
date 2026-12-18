@@ -1,13 +1,7 @@
 -- =====================================================
--- RASORA WEB APP
+-- Bite N Byte WEB APP
 -- SPRINT 3 - P2 PERSONAL, COMPARISON, VOUCHER, MAPPING
 -- =====================================================
--- IMPORTANT
--- - Do not run automatically. Apply manually in Supabase SQL Editor.
--- - Safe to re-run where possible.
--- - Depends on migrations 001-007.
--- - P3 must coordinate migration numbering before adding another 008.
--- - Does not modify existing P1/P3 tables or seed user data.
 
 BEGIN;
 

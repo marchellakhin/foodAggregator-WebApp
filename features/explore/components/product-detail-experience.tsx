@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, ExternalLink } from "lucide-react";
 import Card from "@/components/ui/card";
@@ -63,18 +64,27 @@ export default function ProductDetailExperience({
   menu,
   variantGroups = [],
   backHref,
+  isAuthenticated,
 }: {
   restaurant: RestaurantItem;
   menu: MenuItem;
   variantGroups?: VariantGroup[];
   backHref: string;
+  isAuthenticated: boolean;
 }) {
+  const router = useRouter();
+  const redirectToLogin = () => {
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    router.push(`/auth/login?next=${encodeURIComponent(returnTo)}`);
+  };
+
   useEffect(() => {
+    if (!isAuthenticated) return;
     void apiRequest("/api/history", {
       method: "POST",
       body: JSON.stringify({ activityType: "product_view", productId: menu.id }),
     }).catch(() => {});
-  }, [menu.id]);
+  }, [isAuthenticated, menu.id]);
 
   const groups = variantGroups;
   const [selected, setSelected] = useState<Record<string, string[]>>({});
@@ -83,6 +93,13 @@ export default function ProductDetailExperience({
   const [comparisonState, setComparisonState] = useState<ComparisonState | null>(null);
   const [comparisonRetry, setComparisonRetry] = useState(0);
   const [pendingLink, setPendingLink] = useState<{ name: string; href: string } | null>(null);
+  const openPlatformLink = (name: string, href: string) => {
+    if (!isAuthenticated) {
+      redirectToLogin();
+      return;
+    }
+    setPendingLink({ name, href });
+  };
 
   const selectedCount = (id: string) => (selected[id] ?? []).length;
   const valid = groups.every(
@@ -211,12 +228,24 @@ export default function ProductDetailExperience({
                       <label
                         key={option.id}
                         className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-bite-surface"
+                        onClick={(event) => {
+                          if (!isAuthenticated) {
+                            event.preventDefault();
+                            redirectToLogin();
+                          }
+                        }}
                       >
                         <input
                           type={singleRequired ? "radio" : "checkbox"}
                           name={group.id}
                           checked={checked}
-                          onChange={() => toggle(group.id, option.id, group.maxSelect)}
+                          onChange={() => {
+                            if (!isAuthenticated) {
+                              redirectToLogin();
+                              return;
+                            }
+                            toggle(group.id, option.id, group.maxSelect);
+                          }}
                           className="accent-bite-tomato"
                         />
                         <span className="flex-1 text-sm font-medium">{option.name}</span>
@@ -246,6 +275,10 @@ export default function ProductDetailExperience({
             <button
               type="button"
               onClick={() => {
+                if (!isAuthenticated) {
+                  redirectToLogin();
+                  return;
+                }
                 setAttempted(true);
                 if (valid) setSaved(true);
               }}
@@ -324,7 +357,7 @@ export default function ProductDetailExperience({
                       <div className="mt-4 flex justify-end">
                         <button
                           type="button"
-                          onClick={() => setPendingLink({ name: item.platform.name, href: platformAppLink })}
+                          onClick={() => openPlatformLink(item.platform.name, platformAppLink)}
                           className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white transition-colors hover:bg-bite-tomato-hover"
                         >
                           Buka di {item.platform.name}
@@ -357,7 +390,7 @@ export default function ProductDetailExperience({
                         <div className="mt-2 flex justify-end">
                           <button
                             type="button"
-                            onClick={() => setPendingLink({ name: item.platform.name, href: platformAppLink })}
+                            onClick={() => openPlatformLink(item.platform.name, platformAppLink)}
                             className="inline-flex min-h-9 items-center gap-2 font-semibold text-bite-tomato underline underline-offset-2"
                           >
                             Buka di {item.platform.name}
@@ -391,7 +424,22 @@ export default function ProductDetailExperience({
             <p className="mt-2 text-sm leading-6 text-bite-muted">Continue to {pendingLink.name}. The app will open if installed; otherwise, the link opens in your browser.</p>
             <div className="mt-5 flex justify-end gap-2">
               <button className="min-h-10 rounded-xl border border-bite-border px-4 text-sm font-semibold text-bite-ink" onClick={() => setPendingLink(null)} type="button">Cancel</button>
-              <a className="inline-flex min-h-10 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white hover:bg-bite-tomato-hover" href={pendingLink.href} onClick={() => setPendingLink(null)} rel="noopener noreferrer" target="_blank">Continue</a>
+              <a
+                className="inline-flex min-h-10 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white hover:bg-bite-tomato-hover"
+                href={pendingLink.href}
+                onClick={(event) => {
+                  if (!isAuthenticated) {
+                    event.preventDefault();
+                    redirectToLogin();
+                    return;
+                  }
+                  setPendingLink(null);
+                }}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Continue
+              </a>
             </div>
           </section>
         </div>

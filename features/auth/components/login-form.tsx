@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft } from "lucide-react";
 import Alert from "@/components/ui/alert";
 import Button from "@/components/ui/button";
 import Card from "@/components/ui/card";
@@ -19,8 +20,21 @@ interface LoginErrors {
   password?: string;
 }
 
-export default function LoginForm({ oauthError }: { oauthError?: string }) {
+export default function LoginForm({
+  oauthError,
+  nextPath,
+}: {
+  oauthError?: string;
+  nextPath?: string;
+}) {
   const router = useRouter();
+  const backHref =
+    nextPath &&
+    (nextPath === "/explore" ||
+      nextPath.startsWith("/explore/") ||
+      nextPath.startsWith("/explore?"))
+      ? nextPath
+      : "/explore";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberEmail, setRememberEmail] = useState(false);
@@ -69,7 +83,13 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
         // Remember email is optional and never stores credentials.
       }
       if (response.role) {
-        router.replace(response.role === "admin" ? "/admin" : "/explore");
+        const roleHome = response.role === "admin" ? "/admin" : "/explore";
+        const destination =
+          nextPath &&
+          !(response.role !== "admin" && nextPath.startsWith("/admin"))
+            ? nextPath
+            : roleHome;
+        router.replace(destination);
         router.refresh();
       }
     }
@@ -79,6 +99,14 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
 
   return (
     <Card className="p-6 sm:p-8">
+      <Link
+        href={backHref}
+        replace
+        aria-label="Back"
+        className="mb-5 flex size-11 items-center justify-center rounded-full bg-white text-bite-ink shadow-sm ring-1 ring-bite-border"
+      >
+        <ArrowLeft size={20} />
+      </Link>
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Sign in to your account
@@ -169,7 +197,7 @@ export default function LoginForm({ oauthError }: { oauthError?: string }) {
       </div>
 
       <form action="/api/auth/google" method="get">
-        <input name="next" type="hidden" value="/explore" />
+        <input name="next" type="hidden" value={nextPath ?? "/explore"} />
         <Button className="w-full" type="submit" variant="secondary">
           <Image
             src="/logos/google.png"

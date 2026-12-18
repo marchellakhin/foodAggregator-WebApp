@@ -5,6 +5,7 @@ import LoadingState from "@/components/ui/loading-state";
 import ProductDetailExperience from "@/features/explore/components/product-detail-experience";
 import { exploreService } from "@/features/explore/services";
 import type { ExploreProductResult } from "@/features/explore/services/explore-service";
+import { getCurrentUser } from "@/lib/auth";
 
 interface MenuDetailPageProps {
   params: Promise<{ slug: string; menuId: string }>;
@@ -34,7 +35,10 @@ async function MenuDetailContent({
 
   const { slug, menuId } = await params;
   const query = await searchParams;
-  const restaurant = await exploreService.getRestaurantBySlug(slug);
+  const [restaurant, user] = await Promise.all([
+    exploreService.getRestaurantBySlug(slug),
+    getCurrentUser(),
+  ]);
 
   let product: ExploreProductResult | null = null;
   try {
@@ -66,6 +70,7 @@ async function MenuDetailContent({
       menu={menu}
       variantGroups={product.data.variantGroups}
       backHref={`/explore/${restaurant.slug}${returnParams.size ? `?${returnParams.toString()}` : ""}`}
+      isAuthenticated={Boolean(user)}
     />
   );
 }
