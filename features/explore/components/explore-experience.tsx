@@ -299,20 +299,20 @@ export default function ExploreExperience({
                 onClick={() =>
                   setCategory(active ? "all" : item.label)
                 }
-                className={`flex min-h-24 flex-col items-center justify-start gap-2 rounded-2xl border px-2 py-3 text-center transition ${
+                className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-2 text-center transition ${
                   active
                     ? "border-bite-tomato bg-bite-orange-soft text-bite-tomato"
                     : "border-bite-border bg-white text-bite-ink hover:border-bite-tomato/50"
                 }`}
               >
                 <span
-                  className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
                     active ? "bg-white" : "bg-bite-surface"
                   }`}
                 >
                   <Icon size={22} />
                 </span>
-                <span className="line-clamp-2 min-h-8 text-xs font-semibold leading-4">
+                <span className="line-clamp-2 text-xs font-semibold leading-4">
                   {label(item.label)}
                 </span>
               </button>
