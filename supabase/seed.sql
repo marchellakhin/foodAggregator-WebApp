@@ -9,15 +9,15 @@
 -- - Platform product URLs remain intentionally NULL.
 -- - Catalog and promotion visuals use curated Pexels photo URLs.
 -- - Dataset target: 10 restaurants, 6 categories, 40 products,
---   15 variant groups, 35 variant options, and 80 offers/prices/
---   availability (each product linked to GoFood and GrabFood).
+--   15 variant groups, 35 variant options, 80 offers/prices/
+--   availability, and 2 demo platform vouchers (each product
+--   linked to GoFood and GrabFood).
 -- - Existing demo UUIDs (product 01-04) are preserved; new rows are additive.
 -- - This file is idempotent: it uses stable UUIDs and
 --   INSERT ... ON CONFLICT (id) DO UPDATE / DO NOTHING.
 -- - It does NOT create Auth users or Admin accounts.
--- - Apply only after 001_initial_schema.sql (and P3 migrations
---   if present) have been applied. Never run db reset/db push for
---   this seed.
+-- - Apply only after all migrations through 025 have been applied.
+--   Never run db reset/db push for this seed.
 -- =====================================================
 
 BEGIN;
@@ -28,11 +28,22 @@ BEGIN;
 -- Re-assert idempotently so this seed can reference them by code.
 -- =====================================================
 
-INSERT INTO public.platforms (code, name)
+INSERT INTO public.platforms (
+    code,
+    name,
+    shipping_fee,
+    service_fee,
+    default_voucher_code
+)
 VALUES
-    ('gofood', 'GoFood'),
-    ('grabfood', 'GrabFood')
-ON CONFLICT (code) DO NOTHING;
+    ('gofood', 'GoFood', 10000.00, 2000.00, 'DEMO10'),
+    ('grabfood', 'GrabFood', 12000.00, 3000.00, 'GRAB15')
+ON CONFLICT (code) DO UPDATE
+SET
+    name = EXCLUDED.name,
+    shipping_fee = EXCLUDED.shipping_fee,
+    service_fee = EXCLUDED.service_fee,
+    default_voucher_code = EXCLUDED.default_voucher_code;
 
 -- =====================================================
 -- 2. CATEGORIES (3)
@@ -65,7 +76,7 @@ SET
 -- 3. RESTAURANTS (2, fictional, Semarang)
 -- =====================================================
 
-INSERT INTO public.restaurants (id, slug, name, description, address, image_url, is_active)
+INSERT INTO public.restaurants (id, slug, name, description, address, image_url, rating, opening_hours, is_active)
 VALUES
     (
         '11111111-1111-4111-8111-111111111101',
@@ -74,6 +85,8 @@ VALUES
         'Masakan rumahan dengan nasi dan lauk panggang berbumbu, lengkap dengan pilihan minuman segar untuk makan siang maupun malam.',
         'Semarang',
         'https://images.pexels.com/photos/29775269/pexels-photo-29775269.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.8,
+        '{"monday":[{"open":"10:00","close":"21:30"}],"tuesday":[{"open":"10:00","close":"21:30"}],"wednesday":[{"open":"10:00","close":"21:30"}],"thursday":[{"open":"10:00","close":"21:30"}],"friday":[{"open":"10:00","close":"21:30"}],"saturday":[{"open":"10:00","close":"21:30"}],"sunday":[{"open":"10:00","close":"20:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -83,6 +96,8 @@ VALUES
         'Warung sederhana yang menyajikan mie goreng, bakmi, dan camilan hangat dengan cita rasa rumahan.',
         'Semarang',
         'https://images.pexels.com/photos/27617913/pexels-photo-27617913.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.6,
+        '{"monday":[{"open":"08:00","close":"22:00"}],"tuesday":[{"open":"08:00","close":"22:00"}],"wednesday":[{"open":"08:00","close":"22:00"}],"thursday":[{"open":"08:00","close":"22:00"}],"friday":[{"open":"08:00","close":"22:00"}],"saturday":[{"open":"08:00","close":"22:00"}],"sunday":[{"open":"08:00","close":"21:00"}]}'::JSONB,
         TRUE
     )
 ON CONFLICT (id) DO UPDATE
@@ -92,6 +107,8 @@ SET
     description = EXCLUDED.description,
     address = EXCLUDED.address,
     image_url = EXCLUDED.image_url,
+    rating = EXCLUDED.rating,
+    opening_hours = EXCLUDED.opening_hours,
     is_active = EXCLUDED.is_active,
     updated_at = NOW();
 
@@ -478,7 +495,7 @@ SET
 
 -- =====================================================
 -- 9. PLATFORM OFFER AVAILABILITY (8)
--- Mixed statuses demonstrate single-platform and unknown states.
+-- Both demo platforms are consistently available for comparison.
 -- =====================================================
 
 INSERT INTO public.platform_offer_availability (
@@ -509,7 +526,7 @@ VALUES
     (
         '88888888-8888-4888-8888-888888888804',
         '66666666-6666-4666-8666-666666666604',
-        'unavailable',
+        'available',
         'demo'
     ),
     (
@@ -533,7 +550,7 @@ VALUES
     (
         '88888888-8888-4888-8888-888888888808',
         '66666666-6666-4666-8666-666666666608',
-        'unknown',
+        'available',
         'demo'
     )
 ON CONFLICT (id) DO UPDATE
@@ -573,7 +590,7 @@ SET
 -- Fictional restaurants across Semarang areas.
 -- =====================================================
 
-INSERT INTO public.restaurants (id, slug, name, description, address, image_url, is_active)
+INSERT INTO public.restaurants (id, slug, name, description, address, image_url, rating, opening_hours, is_active)
 VALUES
     (
         '11111111-1111-4111-8111-111111111103',
@@ -582,6 +599,8 @@ VALUES
         'Sate ayam bakar dan gado-gado dengan bumbu kacang khas, lengkap dengan camilan goreng dan wedang jahe hangat.',
         'Banyumanik, Semarang',
         'https://images.pexels.com/photos/5039042/pexels-photo-5039042.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.7,
+        '{"monday":[],"tuesday":[{"open":"10:00","close":"21:00"}],"wednesday":[{"open":"10:00","close":"21:00"}],"thursday":[{"open":"10:00","close":"21:00"}],"friday":[{"open":"10:00","close":"21:00"}],"saturday":[{"open":"10:00","close":"21:00"}],"sunday":[{"open":"10:00","close":"21:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -591,6 +610,8 @@ VALUES
         'Soto ayam bening dan nasi campur Semarang dengan lauk rumahan, ditemani perkedel dan es dawet.',
         'Tembalang, Semarang',
         'https://images.pexels.com/photos/16716576/pexels-photo-16716576.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.8,
+        '{"monday":[{"open":"06:30","close":"21:00"}],"tuesday":[{"open":"06:30","close":"21:00"}],"wednesday":[{"open":"06:30","close":"21:00"}],"thursday":[{"open":"06:30","close":"21:00"}],"friday":[{"open":"06:30","close":"11:30"},{"open":"13:00","close":"21:00"}],"saturday":[{"open":"06:30","close":"21:00"}],"sunday":[{"open":"06:30","close":"21:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -600,6 +621,8 @@ VALUES
         'Lumpia Semarang renyah dengan isian rebung dan ayam, tersedia juga nasi ayam kecap, sup tahu bakso, dan es campur.',
         'Simpang Lima, Semarang',
         'https://images.pexels.com/photos/36092422/pexels-photo-36092422.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.9,
+        '{"monday":[{"open":"09:00","close":"20:30"}],"tuesday":[{"open":"09:00","close":"20:30"}],"wednesday":[{"open":"09:00","close":"20:30"}],"thursday":[{"open":"09:00","close":"20:30"}],"friday":[{"open":"09:00","close":"20:30"}],"saturday":[{"open":"09:00","close":"20:30"}],"sunday":[{"open":"09:00","close":"18:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -609,6 +632,8 @@ VALUES
         'Mie ayam bakso dengan kuah kaldu gurih, nasi rames komplit, tahu gimbal, dan teh tarik.',
         'Pedurungan, Semarang',
         'https://images.pexels.com/photos/27365287/pexels-photo-27365287.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.5,
+        '{"monday":[{"open":"07:00","close":"22:00"}],"tuesday":[{"open":"07:00","close":"22:00"}],"wednesday":[{"open":"07:00","close":"22:00"}],"thursday":[{"open":"07:00","close":"22:00"}],"friday":[{"open":"07:00","close":"22:00"}],"saturday":[{"open":"07:00","close":"22:00"}],"sunday":[{"open":"07:00","close":"20:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -618,6 +643,8 @@ VALUES
         'Ayam bakar madu dan ikan nila goreng dengan sambal tomat, tumis kangkung, dan es kelapa muda.',
         'Candisari, Semarang',
         'https://images.pexels.com/photos/34692790/pexels-photo-34692790.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.7,
+        '{"monday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"22:00"}],"tuesday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"22:00"}],"wednesday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"22:00"}],"thursday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"22:00"}],"friday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"22:00"}],"saturday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"22:00"}],"sunday":[{"open":"10:00","close":"14:00"},{"open":"16:00","close":"21:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -627,6 +654,8 @@ VALUES
         'Rawon daging sapi berkuah kluwek, nasi uduk ayam, tempe mendoan pedas, dan kopi susu gula aren.',
         'Gajahmungkur, Semarang',
         'https://images.pexels.com/photos/930402/pexels-photo-930402.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.8,
+        '{"monday":[{"open":"06:00","close":"21:00"}],"tuesday":[{"open":"06:00","close":"21:00"}],"wednesday":[{"open":"06:00","close":"21:00"}],"thursday":[{"open":"06:00","close":"21:00"}],"friday":[{"open":"06:00","close":"21:00"}],"saturday":[{"open":"06:00","close":"21:00"}],"sunday":[{"open":"06:00","close":"15:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -636,6 +665,8 @@ VALUES
         'Kedai kopi dengan kopi tubruk, matcha latte, croissant butter, dan cinnamon roll untuk teman bersantai.',
         'Ngaliyan, Semarang',
         'https://images.pexels.com/photos/8971633/pexels-photo-8971633.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.9,
+        '{"monday":[{"open":"08:00","close":"22:00"}],"tuesday":[{"open":"08:00","close":"22:00"}],"wednesday":[{"open":"08:00","close":"22:00"}],"thursday":[{"open":"08:00","close":"22:00"}],"friday":[{"open":"08:00","close":"23:00"}],"saturday":[{"open":"08:00","close":"23:00"}],"sunday":[{"open":"09:00","close":"21:00"}]}'::JSONB,
         TRUE
     ),
     (
@@ -645,6 +676,8 @@ VALUES
         'Kafe dan toko roti dengan roti bakar cokelat, pancake pisang, burger sayur, dan spaghetti tomat.',
         'Gunungpati, Semarang',
         'https://images.pexels.com/photos/39240992/pexels-photo-39240992.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800',
+        4.6,
+        '{"monday":[],"tuesday":[{"open":"07:30","close":"20:00"}],"wednesday":[{"open":"07:30","close":"20:00"}],"thursday":[{"open":"07:30","close":"20:00"}],"friday":[{"open":"07:30","close":"20:00"}],"saturday":[{"open":"07:00","close":"21:00"}],"sunday":[{"open":"07:00","close":"21:00"}]}'::JSONB,
         TRUE
     )
 ON CONFLICT (id) DO UPDATE
@@ -654,6 +687,8 @@ SET
     description = EXCLUDED.description,
     address = EXCLUDED.address,
     image_url = EXCLUDED.image_url,
+    rating = EXCLUDED.rating,
+    opening_hours = EXCLUDED.opening_hours,
     is_active = EXCLUDED.is_active,
     updated_at = NOW();
 
@@ -714,37 +749,37 @@ FROM (
         (6,  '11111111-1111-4111-8111-111111111101'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Jeruk Peras Dingin'::TEXT, 10000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (7,  '11111111-1111-4111-8111-111111111102'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Bakmi Ayam Jamur'::TEXT, 26000.00::NUMERIC, 1500.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (8,  '11111111-1111-4111-8111-111111111102'::UUID, '22222222-2222-4222-8222-222222222203'::UUID, 'Tahu Bakso Goreng'::TEXT, 18000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (9,  '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Sate Ayam Bumbu Kacang'::TEXT, 32000.00::NUMERIC, 1500.00::NUMERIC, 'available'::TEXT, 'unavailable'::TEXT),
-        (10, '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Gado-Gado Sayur'::TEXT, 24000.00::NUMERIC, -1000.00::NUMERIC, 'unavailable'::TEXT, 'available'::TEXT),
+        (9,  '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Sate Ayam Bumbu Kacang'::TEXT, 32000.00::NUMERIC, 1500.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
+        (10, '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Gado-Gado Sayur'::TEXT, 24000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (11, '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222203'::UUID, 'Pisang Goreng Keju'::TEXT, 15000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (12, '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Wedang Jahe'::TEXT, 12000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'unknown'::TEXT),
-        (13, '11111111-1111-4111-8111-111111111104'::UUID, '22222222-2222-4222-8222-222222222206'::UUID, 'Soto Ayam Bening'::TEXT, 25000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'unavailable'::TEXT),
+        (12, '11111111-1111-4111-8111-111111111103'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Wedang Jahe'::TEXT, 12000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
+        (13, '11111111-1111-4111-8111-111111111104'::UUID, '22222222-2222-4222-8222-222222222206'::UUID, 'Soto Ayam Bening'::TEXT, 25000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (14, '11111111-1111-4111-8111-111111111104'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Nasi Campur Semarang'::TEXT, 30000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (15, '11111111-1111-4111-8111-111111111104'::UUID, '22222222-2222-4222-8222-222222222203'::UUID, 'Perkedel Kentang'::TEXT, 8000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (16, '11111111-1111-4111-8111-111111111104'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Es Dawet Semarang'::TEXT, 14000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (17, '11111111-1111-4111-8111-111111111105'::UUID, '22222222-2222-4222-8222-222222222203'::UUID, 'Lumpia Semarang'::TEXT, 20000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'unknown'::TEXT),
+        (17, '11111111-1111-4111-8111-111111111105'::UUID, '22222222-2222-4222-8222-222222222203'::UUID, 'Lumpia Semarang'::TEXT, 20000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (18, '11111111-1111-4111-8111-111111111105'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Nasi Ayam Kecap'::TEXT, 28000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (19, '11111111-1111-4111-8111-111111111105'::UUID, '22222222-2222-4222-8222-222222222206'::UUID, 'Sup Tahu Bakso'::TEXT, 22000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (20, '11111111-1111-4111-8111-111111111105'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Es Campur'::TEXT, 16000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (21, '11111111-1111-4111-8111-111111111106'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Mie Ayam Bakso'::TEXT, 27000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'unavailable'::TEXT),
+        (21, '11111111-1111-4111-8111-111111111106'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Mie Ayam Bakso'::TEXT, 27000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (22, '11111111-1111-4111-8111-111111111106'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Nasi Rames Komplit'::TEXT, 23000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (23, '11111111-1111-4111-8111-111111111106'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Tahu Gimbal'::TEXT, 21000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (24, '11111111-1111-4111-8111-111111111106'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Teh Tarik'::TEXT, 13000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (25, '11111111-1111-4111-8111-111111111107'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Ayam Bakar Madu'::TEXT, 33000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'unknown'::TEXT),
+        (25, '11111111-1111-4111-8111-111111111107'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Ayam Bakar Madu'::TEXT, 33000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (26, '11111111-1111-4111-8111-111111111107'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Ikan Nila Goreng'::TEXT, 35000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (27, '11111111-1111-4111-8111-111111111107'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Cah Kangkung Bawang'::TEXT, 19000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (28, '11111111-1111-4111-8111-111111111107'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Es Kelapa Muda'::TEXT, 17000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (29, '11111111-1111-4111-8111-111111111108'::UUID, '22222222-2222-4222-8222-222222222206'::UUID, 'Rawon Daging Sapi'::TEXT, 34000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'unavailable'::TEXT),
-        (30, '11111111-1111-4111-8111-111111111108'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Nasi Uduk Ayam'::TEXT, 29000.00::NUMERIC, 1000.00::NUMERIC, 'unknown'::TEXT, 'available'::TEXT),
+        (29, '11111111-1111-4111-8111-111111111108'::UUID, '22222222-2222-4222-8222-222222222206'::UUID, 'Rawon Daging Sapi'::TEXT, 34000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
+        (30, '11111111-1111-4111-8111-111111111108'::UUID, '22222222-2222-4222-8222-222222222201'::UUID, 'Nasi Uduk Ayam'::TEXT, 29000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (31, '11111111-1111-4111-8111-111111111108'::UUID, '22222222-2222-4222-8222-222222222203'::UUID, 'Tempe Mendoan Pedas'::TEXT, 14000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (32, '11111111-1111-4111-8111-111111111108'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Kopi Susu Gula Aren'::TEXT, 22000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (33, '11111111-1111-4111-8111-111111111109'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Kopi Tubruk Ngaliyan'::TEXT, 12000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (34, '11111111-1111-4111-8111-111111111109'::UUID, '22222222-2222-4222-8222-222222222202'::UUID, 'Matcha Latte'::TEXT, 26000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (35, '11111111-1111-4111-8111-111111111109'::UUID, '22222222-2222-4222-8222-222222222204'::UUID, 'Croissant Butter'::TEXT, 24000.00::NUMERIC, 1000.00::NUMERIC, 'unknown'::TEXT, 'available'::TEXT),
+        (35, '11111111-1111-4111-8111-111111111109'::UUID, '22222222-2222-4222-8222-222222222204'::UUID, 'Croissant Butter'::TEXT, 24000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (36, '11111111-1111-4111-8111-111111111109'::UUID, '22222222-2222-4222-8222-222222222204'::UUID, 'Cinnamon Roll'::TEXT, 23000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (37, '11111111-1111-4111-8111-111111111110'::UUID, '22222222-2222-4222-8222-222222222204'::UUID, 'Roti Bakar Cokelat'::TEXT, 18000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'unavailable'::TEXT),
+        (37, '11111111-1111-4111-8111-111111111110'::UUID, '22222222-2222-4222-8222-222222222204'::UUID, 'Roti Bakar Cokelat'::TEXT, 18000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (38, '11111111-1111-4111-8111-111111111110'::UUID, '22222222-2222-4222-8222-222222222204'::UUID, 'Pancake Pisang'::TEXT, 21000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
-        (39, '11111111-1111-4111-8111-111111111110'::UUID, '22222222-2222-4222-8222-222222222205'::UUID, 'Burger Sayur'::TEXT, 30000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'unknown'::TEXT),
+        (39, '11111111-1111-4111-8111-111111111110'::UUID, '22222222-2222-4222-8222-222222222205'::UUID, 'Burger Sayur'::TEXT, 30000.00::NUMERIC, -1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT),
         (40, '11111111-1111-4111-8111-111111111110'::UUID, '22222222-2222-4222-8222-222222222205'::UUID, 'Spaghetti Tomat'::TEXT, 32000.00::NUMERIC, 1000.00::NUMERIC, 'available'::TEXT, 'available'::TEXT)
 ) AS demo_data (
     n,
@@ -1073,7 +1108,7 @@ SET
 
 -- =====================================================
 -- 17. ADDITIONAL PLATFORM OFFER AVAILABILITY (72 more; total 80)
--- Mixed statuses per platform exercise comparison/visibility states.
+-- Both demo platforms are consistently available for comparison.
 -- ID suffix: 888888888800 + (2n - 1) / 888888888800 + 2n.
 -- =====================================================
 
@@ -1123,6 +1158,116 @@ SET
     offer_id = EXCLUDED.offer_id,
     status = EXCLUDED.status,
     source_type = EXCLUDED.source_type;
+
+-- =====================================================
+-- 18. DEMO PLATFORM VOUCHERS (2)
+-- Backend-managed default vouchers for price comparison.
+-- These are fictional demo vouchers, not official campaigns.
+-- =====================================================
+
+INSERT INTO public.platform_vouchers (
+    id,
+    platform_id,
+    code,
+    title,
+    description,
+    discount_type,
+    discount_value,
+    max_discount,
+    min_transaction,
+    currency,
+    starts_at,
+    ends_at,
+    terms,
+    verification_status,
+    source_type,
+    external_voucher_id,
+    is_active
+)
+SELECT
+    voucher_data.id,
+    platform.id,
+    voucher_data.code,
+    voucher_data.title,
+    voucher_data.description,
+    voucher_data.discount_type,
+    voucher_data.discount_value,
+    voucher_data.max_discount,
+    voucher_data.min_transaction,
+    voucher_data.currency,
+    voucher_data.starts_at,
+    voucher_data.ends_at,
+    voucher_data.terms,
+    'unverified',
+    'demo',
+    NULL,
+    TRUE
+FROM (
+    VALUES
+        (
+            '99999999-9999-4999-8999-999999999901'::UUID,
+            'gofood'::TEXT,
+            'DEMO10'::TEXT,
+            'Diskon Demo GoFood 10%'::TEXT,
+            'Voucher simulasi demo untuk perbandingan harga, bukan voucher resmi platform.'::TEXT,
+            'percentage'::TEXT,
+            10.00::NUMERIC(12, 2),
+            15000.00::NUMERIC(12, 2),
+            0.00::NUMERIC(12, 2),
+            'IDR'::TEXT,
+            '2026-01-01T00:00:00+07:00'::TIMESTAMPTZ,
+            '2099-12-31T23:59:59+07:00'::TIMESTAMPTZ,
+            'Voucher dummy tanpa minimum transaksi untuk data demo.'::TEXT
+        ),
+        (
+            '99999999-9999-4999-8999-999999999902'::UUID,
+            'grabfood'::TEXT,
+            'GRAB15'::TEXT,
+            'Diskon Demo GrabFood 15%'::TEXT,
+            'Voucher simulasi demo untuk perbandingan harga, bukan voucher resmi platform.'::TEXT,
+            'percentage'::TEXT,
+            15.00::NUMERIC(12, 2),
+            20000.00::NUMERIC(12, 2),
+            0.00::NUMERIC(12, 2),
+            'IDR'::TEXT,
+            '2026-01-01T00:00:00+07:00'::TIMESTAMPTZ,
+            '2099-12-31T23:59:59+07:00'::TIMESTAMPTZ,
+            'Voucher dummy tanpa minimum transaksi untuk data demo.'::TEXT
+        )
+) AS voucher_data (
+    id,
+    platform_code,
+    code,
+    title,
+    description,
+    discount_type,
+    discount_value,
+    max_discount,
+    min_transaction,
+    currency,
+    starts_at,
+    ends_at,
+    terms
+)
+JOIN public.platforms AS platform
+    ON platform.code = voucher_data.platform_code
+ON CONFLICT (platform_id, code) DO UPDATE
+SET
+    title = EXCLUDED.title,
+    description = EXCLUDED.description,
+    discount_type = EXCLUDED.discount_type,
+    discount_value = EXCLUDED.discount_value,
+    max_discount = EXCLUDED.max_discount,
+    min_transaction = EXCLUDED.min_transaction,
+    currency = EXCLUDED.currency,
+    starts_at = EXCLUDED.starts_at,
+    ends_at = EXCLUDED.ends_at,
+    terms = EXCLUDED.terms,
+    verification_status = EXCLUDED.verification_status,
+    source_type = EXCLUDED.source_type,
+    external_voucher_id = EXCLUDED.external_voucher_id,
+    is_active = EXCLUDED.is_active,
+    updated_at = NOW();
 
 COMMIT;
 

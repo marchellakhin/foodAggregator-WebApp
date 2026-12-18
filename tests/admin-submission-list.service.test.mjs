@@ -64,6 +64,14 @@ function createMockSupabase(responses = {}) {
           calls.push({ method: "range", table, from, to });
           return Promise.resolve(result);
         },
+        limit(limit) {
+          calls.push({ method: "limit", table, limit });
+          return builder;
+        },
+        maybeSingle() {
+          calls.push({ method: "maybeSingle", table });
+          return Promise.resolve(result);
+        },
         then(resolve, reject) {
           return Promise.resolve(result).then(resolve, reject);
         },
@@ -92,13 +100,30 @@ test("Admin mengambil semua jenis pengajuan terbaru dan menerima applicantId", a
       status: "approved",
     },
   ];
-  const client = createMockSupabase({ umkm_submissions: ok(rows, 3) });
+  const client = createMockSupabase({
+    umkm_submissions: ok(rows, 3),
+    payment_invoices: ok({
+      payment_status: "paid",
+      due_at: "2026-12-20T00:00:00.000Z",
+      paid_at: "2026-12-15T08:00:00.000Z",
+      refund_status: "not_requested",
+    }),
+    promotions: ok({
+      id: "66666666-6666-4666-8666-666666666666",
+      starts_at: "2027-01-01T00:00:00.000Z",
+      ends_at: "2027-01-08T00:00:00.000Z",
+      cancelled_at: null,
+    }),
+  });
 
-  const result = await listAdminSubmissions(client);
+  const result = await listAdminSubmissions(client, {
+    now: new Date("2026-12-18T00:00:00.000Z"),
+  });
 
   assert.equal(result.items.length, 3);
   assert.deepEqual(result.items.map((item) => item.type), ["claim", "correction", "promotion"]);
   assert.equal(result.items[0].applicantId, APPLICANT_ID);
+  assert.equal(result.items[2].status, "scheduled");
   assert.deepEqual(result.items[0].restaurant, {
     id: RESTAURANT_ID,
     name: "Warung Soto Bening",

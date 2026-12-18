@@ -42,12 +42,31 @@ export interface MenuItem {
   prices: PlatformPrices;
 }
 
+export type OpeningHoursDayKey =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export interface OpeningHoursInterval {
+  open: string;
+  close: string;
+}
+
+export type WeeklyOpeningHours = Partial<
+  Record<OpeningHoursDayKey, OpeningHoursInterval[]>
+>;
+
 export interface RestaurantItem {
   id: string;
   slug: string;
   name: string;
   category: string;
-  rating: string;
+  rating: string | null;
+  openingHours?: WeeklyOpeningHours | null;
   distance: string;
   preparationTime: string;
   summary: string;

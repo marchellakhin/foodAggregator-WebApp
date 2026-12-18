@@ -196,80 +196,80 @@ export default function ProductDetailExperience({
             <div className="mt-6 rounded-xl bg-bite-surface p-4 text-sm font-semibold text-bite-muted">
               Ketersediaan menu belum dikonfirmasi oleh katalog.
             </div>
-          ) : (
-            <>
-              <div className="mt-7 space-y-4">
-                {groups.map((group) => (
-                  <fieldset key={group.id} className="rounded-2xl border border-bite-border p-4">
-                    <legend className="px-2 font-bold text-bite-ink">
-                      {group.name}{" "}
-                      <span className="text-xs font-medium text-bite-muted">
-                        {group.isRequired ? "Wajib" : "Opsional"} · pilih {group.minSelect}
-                        {group.maxSelect > group.minSelect ? `–${group.maxSelect}` : ""}
-                      </span>
-                    </legend>
-                    <div className="mt-2 space-y-2">
-                      {group.options.map((option) => {
-                        const checked = (selected[group.id] ?? []).includes(option.id);
-                        return (
-                          <label
-                            key={option.id}
-                            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-bite-surface"
-                          >
-                            <input
-                              type={group.maxSelect === 1 ? "radio" : "checkbox"}
-                              name={group.id}
-                              checked={checked}
-                              onChange={() => toggle(group.id, option.id, group.maxSelect)}
-                              className="accent-bite-tomato"
-                            />
-                            <span className="flex-1 text-sm font-medium">{option.name}</span>
-                            <span className="text-sm text-bite-muted">
-                              {option.additionalPrice ? `+${rupiah(option.additionalPrice)}` : "Tanpa biaya"}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                    {attempted && selectedCount(group.id) < group.minSelect ? (
-                      <p className="mt-2 text-sm font-semibold text-red-700">
-                        Pilih minimal {group.minSelect} opsi untuk {group.name}.
-                      </p>
-                    ) : null}
-                  </fieldset>
-                ))}
-              </div>
+          ) : null}
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bite-border pt-5">
-                <div>
-                  <p className="text-xs text-bite-muted">Harga katalog · pilihan varian</p>
-                  <p className="text-xl font-extrabold text-bite-ink">
-                    {total === null ? "Belum tersedia" : rupiah(total)}
-                  </p>
+          <div className="mt-7 space-y-4">
+            {groups.map((group) => (
+              <fieldset key={group.id} className="rounded-2xl border border-bite-border p-4">
+                <legend className="px-2 font-bold text-bite-ink">
+                  {group.name}{" "}
+                  <span className="text-xs font-medium text-bite-muted">
+                    {group.isRequired ? "Wajib" : "Opsional"} · pilih {group.minSelect}
+                    {group.maxSelect > group.minSelect ? `–${group.maxSelect}` : ""}
+                  </span>
+                </legend>
+                <div className="mt-2 space-y-2">
+                  {group.options.map((option) => {
+                    const checked = (selected[group.id] ?? []).includes(option.id);
+                    const singleRequired =
+                      group.maxSelect === 1 && group.minSelect > 0;
+                    return (
+                      <label
+                        key={option.id}
+                        className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-bite-surface"
+                      >
+                        <input
+                          type={singleRequired ? "radio" : "checkbox"}
+                          name={group.id}
+                          checked={checked}
+                          onChange={() => toggle(group.id, option.id, group.maxSelect)}
+                          className="accent-bite-tomato"
+                        />
+                        <span className="flex-1 text-sm font-medium">{option.name}</span>
+                        <span className="text-sm text-bite-muted">
+                          {option.additionalPrice ? `+${rupiah(option.additionalPrice)}` : "Tanpa biaya"}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAttempted(true);
-                    if (valid) setSaved(true);
-                  }}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-bite-tomato px-5 font-bold text-white hover:bg-bite-tomato-hover"
-                >
-                  {saved ? <><CheckCircle2 size={17} /> Pilihan tersimpan</> : "Simpan pilihan"}
-                </button>
-              </div>
-              {attempted && !valid ? (
-                <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
-                  Lengkapi pilihan wajib sesuai batas jumlah sebelum melanjutkan.
-                </p>
-              ) : null}
-              {saved ? (
-                <p role="status" className="mt-3 text-sm text-bite-green">
-                  Pilihan tersimpan.
-                </p>
-              ) : null}
-            </>
-          )}
+                {attempted && selectedCount(group.id) < group.minSelect ? (
+                  <p className="mt-2 text-sm font-semibold text-red-700">
+                    Pilih minimal {group.minSelect} opsi untuk {group.name}.
+                  </p>
+                ) : null}
+              </fieldset>
+            ))}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bite-border pt-5">
+            <div>
+              <p className="text-xs text-bite-muted">Harga katalog · pilihan varian</p>
+              <p className="text-xl font-extrabold text-bite-ink">
+                {total === null ? "Belum tersedia" : rupiah(total)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAttempted(true);
+                if (valid) setSaved(true);
+              }}
+              className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-bite-tomato px-5 font-bold text-white hover:bg-bite-tomato-hover"
+            >
+              {saved ? <><CheckCircle2 size={17} /> Pilihan tersimpan</> : "Simpan pilihan"}
+            </button>
+          </div>
+          {attempted && !valid ? (
+            <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
+              Lengkapi pilihan wajib sesuai batas jumlah sebelum melanjutkan.
+            </p>
+          ) : null}
+          {saved ? (
+            <p role="status" className="mt-3 text-sm text-bite-green">
+              Pilihan tersimpan.
+            </p>
+          ) : null}
         </div>
       </Card>
 
@@ -402,7 +402,9 @@ export default function ProductDetailExperience({
         ) : null}
         {!comparison && !comparisonLoading && !comparisonError ? (
           <p className="mt-3 text-sm text-bite-muted">
-            Pilih semua varian wajib untuk melihat perbandingan.
+            {menu.available !== true
+              ? "Perbandingan harga tersedia setelah ketersediaan menu dikonfirmasi."
+              : "Pilih semua varian wajib untuk melihat perbandingan."}
           </p>
         ) : null}
       </Card>

@@ -20,6 +20,15 @@ type Invoice = {
   paidAt: string | null;
   expiredAt: string | null;
   refundStatus: string;
+  attemptStatus: string;
+  attemptNumber: number;
+  canRetryPayment: boolean;
+};
+
+type PaymentAttempt = {
+  paymentUrl: string | null;
+  attemptNumber: number;
+  attemptStatus: string;
 };
 
 async function fetchInvoice(id: string): Promise<Invoice> {
@@ -68,6 +77,7 @@ export default function PromotionInvoice({
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,6 +90,30 @@ export default function PromotionInvoice({
       setLoading(false);
     }
   }, [id]);
+
+
+  const createNewAttempt = useCallback(async () => {
+    setRetrying(true);
+    setError("");
+    try {
+      const attempt = await apiRequest<PaymentAttempt>(
+        `/api/umkm/submissions/${id}/invoice`,
+        { method: "POST" }
+      );
+
+      if (!attempt.paymentUrl) {
+        throw new Error(
+          "Link pembayaran baru belum tersedia. Periksa status invoice kembali."
+        );
+      }
+
+      window.location.assign(attempt.paymentUrl);
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setRetrying(false);
+      await load();
+    }
+  }, [id, load]);
 
   useEffect(() => {
     let active = true;
@@ -154,6 +188,10 @@ export default function PromotionInvoice({
               <dt className="text-xs text-bite-muted">Invoice</dt>
               <dd className="break-all text-xs">{invoice.invoiceId}</dd>
             </div>
+            <div>
+              <dt className="text-xs text-bite-muted">Percobaan pembayaran</dt>
+              <dd>Ke-{invoice.attemptNumber}</dd>
+            </div>
           </dl>
           {invoice.paymentStatus === "pending" && invoice.paymentUrl && (
             <a
@@ -163,11 +201,32 @@ export default function PromotionInvoice({
               Lanjutkan Pembayaran
             </a>
           )}
-          {invoice.paymentStatus === "pending" && !invoice.paymentUrl && (
-            <p className="mt-5 rounded-xl bg-bite-surface p-3 text-sm">
-              Link pembayaran tidak tersedia. Muat ulang status atau hubungi Admin.
-            </p>
-          )}
+          {invoice.paymentStatus === "pending" &&
+            invoice.canRetryPayment &&
+            ["expired", "failed", "cancelled"].includes(invoice.attemptStatus) && (
+              <div className="mt-5 rounded-xl bg-bite-surface p-4 text-sm">
+                <p>
+                  Percobaan pembayaran sebelumnya {invoice.attemptStatus === "expired" ? "kedaluwarsa" : invoice.attemptStatus === "cancelled" ? "dibatalkan" : "gagal"}.
+                  Invoice masih dapat dibayar sampai {new Date(invoice.dueAt).toLocaleString("id-ID")}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void createNewAttempt()}
+                  disabled={retrying}
+                  className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-bite-tomato px-5 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {retrying ? "Menyiapkan pembayaran…" : "Pilih metode pembayaran lagi"}
+                </button>
+              </div>
+            )}
+          {invoice.paymentStatus === "pending" && !invoice.paymentUrl &&
+            !invoice.canRetryPayment && (
+              <p className="mt-5 rounded-xl bg-bite-surface p-3 text-sm">
+                {invoice.attemptStatus === "requires_reconciliation" || invoice.attemptStatus === "creating"
+                  ? "Status percobaan pembayaran sedang diverifikasi. Jangan membuat pembayaran baru dulu."
+                  : "Link pembayaran belum tersedia. Periksa status pembayaran kembali."}
+              </p>
+            )}
           {invoice.paymentStatus === "pending" && (
             <button
               onClick={() => void load()}
