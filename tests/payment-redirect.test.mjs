@@ -12,11 +12,11 @@ test("menggunakan NEXT_PUBLIC_SITE_URL sebagai base URL aplikasi", () => {
   const result = resolveAppBaseUrl({
     env: {
       NODE_ENV: "production",
-      NEXT_PUBLIC_SITE_URL: "https://rasora.example.test/",
+      NEXT_PUBLIC_SITE_URL: "https://BiteNByte.example.test/",
     },
   });
 
-  assert.equal(result, "https://rasora.example.test");
+  assert.equal(result, "https://BiteNByte.example.test");
 });
 
 test("memakai origin request ketika env aplikasi belum diatur", () => {
@@ -32,7 +32,7 @@ test("menolak base URL production yang bukan HTTPS", () => {
   const result = resolveAppBaseUrl({
     env: {
       NODE_ENV: "production",
-      NEXT_PUBLIC_SITE_URL: "http://rasora.example.test",
+      NEXT_PUBLIC_SITE_URL: "http://BiteNByte.example.test",
     },
   });
 
@@ -55,7 +55,7 @@ test("menolak base URL yang memiliki path atau query", () => {
     resolveAppBaseUrl({
       env: {
         NODE_ENV: "production",
-        NEXT_PUBLIC_SITE_URL: "https://rasora.example.test/app",
+        NEXT_PUBLIC_SITE_URL: "https://BiteNByte.example.test/app",
       },
     }),
     null
@@ -64,7 +64,7 @@ test("menolak base URL yang memiliki path atau query", () => {
     resolveAppBaseUrl({
       env: {
         NODE_ENV: "production",
-        APP_BASE_URL: "https://rasora.example.test?redirect=evil",
+        APP_BASE_URL: "https://BiteNByte.example.test?redirect=evil",
       },
     }),
     null
@@ -73,20 +73,20 @@ test("menolak base URL yang memiliki path atau query", () => {
 
 test("membangun URL kembali ke halaman invoice dengan submission ID", () => {
   const result = buildPromotionReturnUrl({
-    appBaseUrl: "https://rasora.example.test",
+    appBaseUrl: "https://BiteNByte.example.test",
     submissionId: SUBMISSION_ID,
     env: { NODE_ENV: "production" },
   });
 
   assert.equal(
     result,
-    `https://rasora.example.test/umkm/invoices/${SUBMISSION_ID}`
+    `https://BiteNByte.example.test/umkm/invoices/${SUBMISSION_ID}`
   );
 });
 
 test("menolak URL kembali untuk submission ID yang tidak valid", () => {
   const result = buildPromotionReturnUrl({
-    appBaseUrl: "https://rasora.example.test",
+    appBaseUrl: "https://BiteNByte.example.test",
     submissionId: "not-a-uuid",
     env: { NODE_ENV: "production" },
   });

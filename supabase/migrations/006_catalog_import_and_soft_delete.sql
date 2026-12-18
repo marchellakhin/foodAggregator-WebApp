@@ -33,7 +33,7 @@ ON public.variant_options (is_active);
 -- Generates a unique slug for import-created restaurants.
 -- =====================================================
 
-CREATE OR REPLACE FUNCTION public.rasora_next_restaurant_slug(p_name TEXT)
+CREATE OR REPLACE FUNCTION public.BiteNByte_next_restaurant_slug(p_name TEXT)
 RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY INVOKER
@@ -70,8 +70,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.rasora_next_restaurant_slug(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rasora_next_restaurant_slug(TEXT) TO authenticated;
+REVOKE ALL ON FUNCTION public.BiteNByte_next_restaurant_slug(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.BiteNByte_next_restaurant_slug(TEXT) TO authenticated;
 
 -- =====================================================
 -- 3. ATOMIC CATALOG IMPORT COMMIT
@@ -156,12 +156,12 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    CREATE TEMP TABLE IF NOT EXISTS _rasora_import_restaurant_map (
+    CREATE TEMP TABLE IF NOT EXISTS _BiteNByte_import_restaurant_map (
         restaurant_key TEXT PRIMARY KEY,
         restaurant_id UUID NOT NULL
     ) ON COMMIT DROP;
 
-    TRUNCATE _rasora_import_restaurant_map;
+    TRUNCATE _BiteNBytea_import_restaurant_map;
 
     FOR v_row IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
         v_restaurant := v_row -> 'restaurant';
@@ -188,7 +188,7 @@ BEGIN
 
         SELECT restaurant_id
         INTO v_restaurant_id
-        FROM _rasora_import_restaurant_map
+        FROM _BiteNByte_import_restaurant_map
         WHERE restaurant_key = v_restaurant_key;
 
         IF v_restaurant_id IS NULL THEN
@@ -239,7 +239,7 @@ BEGIN
 
                 v_updated_restaurants := v_updated_restaurants + 1;
             ELSE
-                v_slug := public.rasora_next_restaurant_slug(
+                v_slug := public.BiteNByte_next_restaurant_slug(
                     v_restaurant ->> 'name'
                 );
 
@@ -267,7 +267,7 @@ BEGIN
                 v_created_restaurants := v_created_restaurants + 1;
             END IF;
 
-            INSERT INTO _rasora_import_restaurant_map (
+            INSERT INTO _BiteNByte_import_restaurant_map (
                 restaurant_key,
                 restaurant_id
             )
@@ -567,6 +567,6 @@ GRANT EXECUTE ON FUNCTION public.commit_catalog_import(JSONB, TEXT)
 TO authenticated;
 
 COMMENT ON FUNCTION public.commit_catalog_import(JSONB, TEXT) IS
-'Atomically commits validated Rasora catalog import rows. Admin only via is_admin().';
+'Atomically commits validated Bite N Byte catalog import rows. Admin only via is_admin().';
 
 COMMIT;

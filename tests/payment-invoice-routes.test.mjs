@@ -1,4 +1,3 @@
-
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -200,7 +199,7 @@ test("meneruskan appBaseUrl dari request untuk callback Midtrans", async () => {
     SUBMISSION_ID,
     {
       request: {
-        nextUrl: { origin: "https://rasora.example.test" },
+        nextUrl: { origin: "https://BiteNByte.example.test" },
       },
       env: { NODE_ENV: "production" },
       getAdminContextImpl: async () => ({
@@ -216,7 +215,7 @@ test("meneruskan appBaseUrl dari request untuk callback Midtrans", async () => {
   );
 
   assert.equal(response.status, 200);
-  assert.equal(receivedAppBaseUrl, "https://rasora.example.test");
+  assert.equal(receivedAppBaseUrl, "https://BiteNByte.example.test");
 });
 
 test("menolak pembuatan invoice ketika pengguna bukan Admin", async () => {
@@ -875,7 +874,7 @@ test("User dapat membuat attempt baru setelah status attempt lama terverifikasi 
           dueAt: refreshedInvoice.due_at,
         };
       },
-      request: new Request("https://rasora.example.test/api/umkm/submissions/test/invoice", {
+      request: new Request("https://BiteNByte.example.test/api/umkm/submissions/test/invoice", {
         method: "POST",
       }),
       now: NOW,
