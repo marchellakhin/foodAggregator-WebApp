@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import type { PlatformPrices } from "@/features/explore/services/explore-service";
 import { getPlatformAppLink } from "@/features/explore/utils/platform-app-links";
@@ -9,6 +10,7 @@ import { getPlatformAppLink } from "@/features/explore/utils/platform-app-links"
 interface PlatformPriceComparisonProps {
   prices: PlatformPrices;
   visiblePlatforms?: Array<"gofood" | "grabfood">;
+  isAuthenticated?: boolean;
 }
 
 const platforms = {
@@ -19,8 +21,21 @@ const platforms = {
 export default function PlatformPriceComparison({
   prices,
   visiblePlatforms = ["gofood", "grabfood"],
+  isAuthenticated = false,
 }: PlatformPriceComparisonProps) {
+  const router = useRouter();
   const [pendingLink, setPendingLink] = useState<{ name: string; href: string } | null>(null);
+  const redirectToLogin = () => {
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    router.push(`/auth/login?next=${encodeURIComponent(returnTo)}`);
+  };
+  const openPlatformLink = (name: string, href: string) => {
+    if (!isAuthenticated) {
+      redirectToLogin();
+      return;
+    }
+    setPendingLink({ name, href });
+  };
   const orderedKeys: Array<"gofood" | "grabfood"> = ["gofood", "grabfood"];
   const displayedKeys = orderedKeys.filter((key) => visiblePlatforms.includes(key));
 
@@ -63,7 +78,7 @@ export default function PlatformPriceComparison({
                 {platformAppLink ? (
                   <button
                     type="button"
-                    onClick={() => setPendingLink({ name: meta.name, href: platformAppLink })}
+                    onClick={() => openPlatformLink(meta.name, platformAppLink)}
                     className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-bite-tomato px-3 text-xs font-semibold text-white transition-colors hover:bg-bite-tomato-hover"
                   >
                     Buka {meta.name}
@@ -94,7 +109,22 @@ export default function PlatformPriceComparison({
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button className="min-h-10 rounded-xl border border-bite-border px-4 text-sm font-semibold text-bite-ink" onClick={() => setPendingLink(null)} type="button">Cancel</button>
-              <a className="inline-flex min-h-10 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white hover:bg-bite-tomato-hover" href={pendingLink.href} onClick={() => setPendingLink(null)} rel="noopener noreferrer" target="_blank">Continue</a>
+              <a
+                className="inline-flex min-h-10 items-center rounded-xl bg-bite-tomato px-4 text-sm font-bold text-white hover:bg-bite-tomato-hover"
+                href={pendingLink.href}
+                onClick={(event) => {
+                  if (!isAuthenticated) {
+                    event.preventDefault();
+                    redirectToLogin();
+                    return;
+                  }
+                  setPendingLink(null);
+                }}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Continue
+              </a>
             </div>
           </section>
         </div>
