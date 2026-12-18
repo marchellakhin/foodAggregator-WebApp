@@ -9,9 +9,9 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: "border-rasora-border bg-rasora-surface text-rasora-muted",
-  dark: "border-rasora-ink bg-rasora-ink text-white",
-  accent: "border-rasora-green/20 bg-rasora-soft-green text-rasora-green-dark",
+  neutral: "border-bite-border bg-bite-surface text-bite-muted",
+  dark: "border-bite-ink bg-bite-ink text-white",
+  accent: "border-bite-green/20 bg-bite-green-soft text-bite-green",
 };
 
 export default function Badge({

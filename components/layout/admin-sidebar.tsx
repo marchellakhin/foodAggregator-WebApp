@@ -1,50 +1,125 @@
-import Image from "next/image";
+"use client";
+
 import Link from "next/link";
-import { LayoutDashboard } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  Bell,
+  ClipboardList,
+  LayoutDashboard,
+  Megaphone,
+  Store,
+} from "lucide-react";
+import LogoutButton from "@/components/layout/logout-button";
+import Brand from "@/components/ui/brand";
+
+const navigation = [
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/catalog", label: "Catalog", icon: Store },
+  { href: "/admin/submissions", label: "Submissions", icon: ClipboardList },
+  { href: "/admin/promotions", label: "Promotions", icon: Megaphone },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell },
+];
 
 export default function AdminSidebar() {
-  return (
-    <aside className="border-b border-rasora-border bg-white px-4 py-4 md:min-h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r md:px-5 md:py-6">
-      <Link
-        href="/admin"
-        aria-label="Rasora Admin Workspace"
-        className="inline-flex items-center gap-3"
-      >
-        <Image
-          src="/rasora-mark.svg"
-          alt=""
-          width={36}
-          height={36}
-          className="shrink-0"
-        />
-        <div className="leading-tight">
-          <span className="block text-lg font-bold tracking-[-0.025em] text-foreground">
-            Rasora
-          </span>
-          <span className="block text-xs font-medium text-rasora-muted">
-            Admin Workspace
-          </span>
-        </div>
-      </Link>
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
 
-      <nav aria-label="Navigasi admin" className="mt-5 md:mt-8">
-        <p className="mb-2 hidden px-3 text-[11px] font-semibold uppercase tracking-wider text-rasora-muted md:block">
-          Menu Utama
-        </p>
-        <Link
-          href="/admin"
-          aria-current="page"
-          className="flex min-h-11 items-center gap-3 rounded-xl bg-rasora-ink px-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-rasora-ink-hover"
-        >
-          <LayoutDashboard aria-hidden="true" size={18} strokeWidth={1.8} />
-          Ringkasan
-        </Link>
+  useEffect(() => {
+    const collapseFromContent = (event: MouseEvent) => {
+      if (
+        event.target instanceof Node &&
+        !sidebarRef.current?.contains(event.target)
+      ) {
+        setCollapsed(true);
+      }
+    };
+    document.addEventListener("click", collapseFromContent);
+    return () => document.removeEventListener("click", collapseFromContent);
+  }, []);
+
+  return (
+    <aside
+      ref={sidebarRef}
+      className={`flex shrink-0 flex-col border-b border-bite-border bg-white px-3 py-3 md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r md:px-3 md:py-5 md:pb-6 ${
+        collapsed ? "md:w-[88px]" : "md:w-64"
+      }`}
+    >
+      <div
+        className="flex h-20 items-center justify-center px-1 md:shrink-0"
+      >
+        <Brand
+          href={null}
+          size="large"
+          className={collapsed ? "h-14 w-14 shrink-0" : "h-20 w-48 shrink-0"}
+        />
+      </div>
+
+      <nav aria-label="Navigasi admin" className="mt-3 flex-1 md:mt-7">
+        <ul className="flex gap-1 overflow-x-auto pb-1 md:block md:space-y-1 md:overflow-visible md:pb-0">
+          {navigation.map(({ href, label, icon: Icon }) => {
+            const active =
+              pathname === href ||
+              (href !== "/admin" && pathname.startsWith(`${href}/`));
+            return (
+              <li key={href} className="shrink-0">
+                <Link
+                  href={href}
+                  onClick={() => {
+                    if (collapsed) setCollapsed(false);
+                  }}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={label}
+                  title={collapsed ? label : undefined}
+                  className={`relative flex min-h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato ${
+                    active
+                      ? "bg-bite-ink text-white"
+                      : "text-bite-muted hover:text-bite-ink"
+                  } ${collapsed ? "md:justify-center md:px-0" : ""}`}
+                >
+                  <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
+                  <span className={collapsed ? "md:hidden" : ""}>{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
-      <p className="mt-8 hidden border-t border-rasora-border px-3 pt-5 text-xs leading-5 text-rasora-muted md:block">
-        Panel pengelolaan data restoran dan katalog harga Rasora. Fitur kelola
-        akan hadir pada sprint berikutnya.
-      </p>
+      <div
+        className={`mt-auto mb-2 ${
+          collapsed ? "md:flex md:flex-col md:items-center" : ""
+        }`}
+      >
+        <Link
+          href="/explore"
+          aria-label="Open Explore"
+          title={collapsed ? "Open Explore" : undefined}
+          className={`flex min-h-9 items-center gap-2 px-3.5 text-xs font-semibold text-bite-ink transition-colors hover:text-bite-tomato ${
+            collapsed ? "md:size-9 md:justify-center md:px-0" : "w-full"
+          }`}
+        >
+          <ArrowUpRight size={14} />
+          <span className={collapsed ? "md:hidden" : ""}>Open Explore</span>
+        </Link>
+        <span className="md:hidden">
+          <LogoutButton quiet textOnly className="mt-1 w-full px-3.5" />
+        </span>
+        <span className="hidden md:block">
+          {collapsed ? (
+            <LogoutButton
+              quiet
+              textOnly
+              iconOnly
+              className="mt-1 size-9 justify-center"
+            />
+          ) : (
+            <LogoutButton quiet textOnly className="mt-1 w-full px-3.5" />
+          )}
+        </span>
+      </div>
     </aside>
   );
 }

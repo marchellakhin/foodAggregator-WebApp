@@ -1,7 +1,32 @@
+import { Suspense } from "react";
 import LoginForm from "@/features/auth/components/login-form";
+import LoadingState from "@/components/ui/loading-state";
+import { getSafeRedirectPath } from "@/lib/auth/url";
 
-export default function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{ error?: string | string[]; next?: string | string[] }>;
+}
+
+export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <LoginForm />
+    <Suspense fallback={<LoadingState label="Preparing sign-in page..." />}>
+      <LoginContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LoginContent({ searchParams }: LoginPageProps) {
+  const { error, next } = await searchParams;
+  const requestedNext = typeof next === "string" ? next : undefined;
+  const safeNext = requestedNext
+    ? getSafeRedirectPath(requestedNext, "/explore")
+    : undefined;
+  const nextPath = safeNext?.startsWith("/auth/") ? "/explore" : safeNext;
+
+  return (
+    <LoginForm
+      oauthError={typeof error === "string" ? error : undefined}
+      nextPath={nextPath}
+    />
   );
 }

@@ -1,0 +1,60 @@
+name: Run catalog price sync
+
+on:
+  schedule:
+    # GitHub Actions cron uses UTC. P2 uses 3-hour UTC periods.
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-price-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate scheduler configuration
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          CATALOG_SYNC_SECRET: ${{ secrets.CATALOG_SYNC_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${APP_BASE_URL}" ]]; then
+            echo "::error::Repository variable APP_BASE_URL belum diatur."
+            exit 1
+          fi
+          if [[ -z "${CATALOG_SYNC_SECRET}" ]]; then
+            echo "::error::Repository secret CATALOG_SYNC_SECRET belum diatur."
+            exit 1
+          fi
+          if [[ "${APP_BASE_URL}" != https://* ]]; then
+            echo "::error::APP_BASE_URL harus menggunakan HTTPS."
+            exit 1
+          fi
+
+      - name: Trigger catalog price sync
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          CATALOG_SYNC_SECRET: ${{ secrets.CATALOG_SYNC_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="${APP_BASE_URL%/}"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --retry-delay 5 \
+            --max-time 600 \
+            --request POST \
+            "${base_url}/api/internal/catalog-sync" \
+            --header "Authorization: Bearer ${CATALOG_SYNC_SECRET}" \
+            --header "Content-Type: application/json" \
+            --data '{}'

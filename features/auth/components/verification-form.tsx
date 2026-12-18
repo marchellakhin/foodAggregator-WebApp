@@ -44,11 +44,10 @@ export default function VerificationForm({
     <Card className="p-6 sm:p-8">
       <div className="mb-6">
         <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Verifikasi Email
+          Verify your email
         </h1>
-        <p className="mt-1.5 text-sm leading-6 text-rasora-muted">
-          Masukkan email terdaftar untuk menguji simulasi pengiriman tautan
-          verifikasi.
+        <p className="mt-1.5 text-sm leading-6 text-bite-muted">
+          Ask Supabase to resend a verification link to your registered email address.
         </p>
       </div>
 
@@ -67,7 +66,7 @@ export default function VerificationForm({
           label="Email"
           name="email"
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="nama@email.com"
+          placeholder="name@example.com"
           required
           spellCheck={false}
           type="email"
@@ -75,18 +74,18 @@ export default function VerificationForm({
         />
         <div className="pt-1">
           <Button className="w-full" isLoading={isSubmitting} type="submit">
-            Kirim Simulasi Verifikasi
+            Resend verification link
           </Button>
         </div>
       </form>
 
-      <p className="mt-6 text-center text-sm text-rasora-muted">
-        Kembali ke{" "}
+      <p className="mt-6 text-center text-sm text-bite-muted">
+        Back to{" "}
         <Link
-          className="font-semibold text-rasora-red hover:underline"
+          className="font-semibold text-bite-tomato hover:underline"
           href="/auth/login"
         >
-          halaman masuk
+          sign in
         </Link>
       </p>
     </Card>

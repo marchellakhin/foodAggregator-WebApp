@@ -1,7 +1,7 @@
-# Rencana Sprint Rasora — Sprint 1 sampai 4
+# Rencana Sprint Bite N Byte — Sprint 1 sampai 4
 
-> **Versi revisi pembagian tim:** 1 Frontend Developer + 2 Backend Developers.  
-> **Acuan produk:** `README_Rasora.md`.  
+> **Versi revisi pembagian tim:** 1 Frontend Developer + 2 Backend Developers.
+> **Acuan produk:** `README.md`.
 > **Tujuan:** membagi pekerjaan secara jelas, menjaga ketiga programmer tetap produktif secara paralel, dan mengurangi ketergantungan yang membuat satu orang harus menunggu pekerjaan orang lain.
 
 ---
@@ -12,7 +12,7 @@ Pembagian yang digunakan adalah **satu programmer khusus frontend dan dua progra
 
 | Anggota | Posisi | Ownership utama | Cakupan |
 |---|---|---|---|
-| **Programmer 1 (P1)** | **Frontend Developer** | Seluruh frontend Rasora | Aplikasi pengguna (Guest/User) dan webapp Admin: halaman, navigasi, komponen, state, validasi UI, integrasi API, loading/error/empty state, serta frontend testing. |
+| **Programmer 1 (P1)** | **Frontend Developer** | Seluruh frontend Bite N Byte | Aplikasi pengguna (Guest/User) dan webapp Admin: halaman, navigasi, komponen, state, validasi UI, integrasi API, loading/error/empty state, serta frontend testing. |
 | **Programmer 2 (P2)** | **Backend Developer 1 — Core & Catalog** | Backend inti dan katalog | Infrastruktur backend inti, autentikasi/otorisasi bersama, profil/alamat/favorit/riwayat, restoran/menu/kategori/varian, pencarian, CRUD katalog, impor massal, pencocokan platform, perbandingan harga, data harga/ketersediaan, dan scheduler pembaruan katalog. |
 | **Programmer 3 (P3)** | **Backend Developer 2 — UMKM & Business Operations** | Backend workflow bisnis | Pengajuan klaim/koreksi/promosi, review Admin, status pengajuan, paket promosi, payment gateway, invoice/deadline/refund, siklus hidup promosi, notifikasi backend, dan statistik operasional. |
 
@@ -470,7 +470,7 @@ Menyelesaikan alur perbandingan harga dan fitur personal pengguna, sekaligus men
 4. Hanya menampilkan platform yang menyediakan kombinasi varian yang dipilih.
 5. Menampilkan pesan jika kedua platform tidak menyediakan kombinasi tersebut.
 6. Membuat tombol Buka GoFood dan Buka GrabFood pada masing-masing kartu.
-7. Menampilkan konfirmasi sebelum meninggalkan Rasora.
+7. Menampilkan konfirmasi sebelum meninggalkan Bite N Byte.
 8. Membuka aplikasi platform jika terpasang atau versi web jika tidak terpasang.
 9. Mempertahankan produk, varian, alamat, dan hasil perbandingan saat kembali.
 
@@ -520,6 +520,12 @@ Menyelesaikan alur perbandingan harga dan fitur personal pengguna, sekaligus men
 
 ## P2 — Backend: Comparison, Profile, Harga, dan Data Platform
 
+**Status implementasi Sprint 3 P2:** endpoint dan service sudah tersedia di
+`app/api/**` dan `lib/server/sprint3/**`; migration manual yang dibutuhkan adalah
+`supabase/migrations/008_sprint3_p2_features.sql`. Kontrak request/response ada
+di `docs/SPRINT3_P2_API_CONTRACT.md`, dan langkah integrasi frontend ada di
+`docs/INTEGRATION_GUIDE.md` bagian 3.9.
+
 ### A. API Profile dan aktivitas pengguna
 1. API baca/edit profil.
 2. API tambah/edit/hapus/list alamat.
@@ -538,7 +544,7 @@ Menyelesaikan alur perbandingan harga dan fitur personal pengguna, sekaligus men
 7. Menyediakan informasi timestamp harga terakhir untuk setiap platform.
 
 ### C. Mapping katalog lintas platform
-1. Memastikan satu produk Rasora dapat mempunyai offer dari GoFood dan GrabFood.
+1. Memastikan satu produk Bite N Byte dapat mempunyai offer dari GoFood dan GrabFood.
 2. Menyediakan data platform item yang tetap terpisah dari katalog gabungan.
 3. Menyediakan saran pencocokan berdasarkan nama dan informasi produk.
 4. Menyediakan API Admin untuk mengonfirmasi saran atau menghubungkan produk secara manual.
@@ -653,7 +659,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 8. Menampilkan riwayat promosi dengan detail yang disimpan.
 
 ### B. Admin — Paket Promosi dan Dashboard
-1. Membuat UI CRUD paket promosi: tambah, edit, dan hapus/nonaktifkan sesuai keputusan data.
+1. Membuat UI pengelolaan paket promosi: tambah, edit, dan nonaktifkan. Paket yang sudah direferensikan submission tidak dihapus permanen agar snapshot/riwayat tetap konsisten.
 2. Mengelola harga, durasi, dan ketentuan paket.
 3. Membuat layar review promosi dan penerbitan instruksi pembayaran jika belum selesai di Sprint 3.
 4. Membuat dashboard statistik dengan data jumlah pengguna, restoran, menu, promosi aktif, dan jumlah pengajuan berdasarkan status.
@@ -696,6 +702,17 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 - Notifikasi/alert tampil sesuai role dan channel.
 
 ## P2 — Backend: Scheduler Harga, Ketersediaan, dan Hardening Core
+
+**Status implementasi Sprint 4 P2 (Tahap 1-7):** migration manual
+`supabase/migrations/019_sprint4_p2_price_sync.sql`, service-role client,
+provider simulation (`demo`/`manual`/`null`), job runner, scheduler berbasis
+external cron, stale alert/event adapter, dashboard sync, override manual, dan
+visibilitas availability sudah diimplementasikan. Kontrak ada di
+`docs/SPRINT4_P2_API_CONTRACT.md`. Tidak ada scraping/provider eksternal; data
+`demo` adalah simulasi dan tidak boleh disebut harga aktual. Endpoint cron
+internal membutuhkan `CATALOG_SYNC_SECRET`, dan scheduler baru aktif setelah cron
+deployment dikonfigurasi. Migration baru setelah migration P2 019 harus memakai nomor 020 atau lebih. Event `catalog.price_update_stale` diproduksi P2 dan dikonsumsi P3;
+detail integrasi ada di `docs/NOTIFICATION_EVENT_INTEGRATION.md` bagian 16.
 
 ### A. Pembaruan harga otomatis setiap 3 jam
 1. Membuat scheduler server-side dengan interval setiap 3 jam.
@@ -752,8 +769,10 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 
 ## P3 — Backend: Payment Gateway, Refund, Promosi, Dashboard, dan Notifikasi Final
 
+**Status implementasi P3 dari checkpoint source 16 Desember 2026:** CRUD paket, invoice, Midtrans webhook, expiry, payment reconciliation, promotion lifecycle, promotion feed, statistik operasional P3, dan antrean refund review sudah tersedia pada source. Retry refund otomatis oleh Admin untuk kasus Midtrans `refund` berstatus `failed` telah ditambahkan melalui `POST /api/admin/payments/refund-reviews/[invoiceId]/retry` dan migration `021_admin_refund_retry.sql`. Endpoint ini melakukan Get Status API + validasi invoice, memakai refund key yang sama, claim row-lock/lease 60 detik, serta menyimpan Admin peminta retry terakhir. `manual_required`/`manual_refund` tetap tidak dapat di-retry otomatis. Penerapan migration 021 di Supabase, integrasi deployment, dan pengujian Midtrans Sandbox end-to-end masih harus diverifikasi.
+
 ### A. CRUD paket promosi
-1. Menambah, mengedit, dan menghapus/nonaktifkan paket promosi.
+1. Menambah, mengedit, dan menonaktifkan paket promosi. Paket yang sudah digunakan pengajuan tidak dihapus permanen; gunakan soft delete.
 2. Mengelola harga, durasi, dan ketentuan.
 3. Menyediakan endpoint paket untuk UI pengguna.
 4. Menggunakan snapshot harga paket untuk transaksi yang sudah dibuat agar harga yang berubah tidak mengubah invoice lama.
@@ -770,7 +789,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 3. Memverifikasi signature/callback/webhook di server.
 4. Menjadikan webhook idempotent agar callback berulang tidak menggandakan pembayaran/aktivasi.
 5. Memperbarui status pembayaran hanya setelah verifikasi server berhasil.
-6. Tidak menyimpan data kartu atau kredensial pembayaran sensitif di database Rasora.
+6. Tidak menyimpan data kartu atau kredensial pembayaran sensitif di database Bite N Byte.
 
 ### D. Kedaluwarsa pembayaran
 1. Membuat job server-side untuk memeriksa deadline.
@@ -818,7 +837,7 @@ Menyelesaikan siklus promosi berbayar, pembaruan harga/ketersediaan otomatis sej
 
 1. P1 mengintegrasikan layar pembayaran dan status ke API P3.
 2. P1 mengintegrasikan dashboard dengan statistik P2 dan P3.
-3. P2 mengirim event kegagalan update harga kepada service notifikasi P3 melalui kontrak yang disepakati.
+3. P2 mengirim event kegagalan update harga kepada service notifikasi P3 melalui kontrak `catalog.price_update_stale` di `docs/SPRINT4_P2_API_CONTRACT.md`.
 4. P3 mengirim daftar promosi aktif melalui API yang digunakan Explore P1.
 5. P1, P2, dan P3 menjalankan regression dan end-to-end test lintas semua domain.
 6. Sumber data eksternal yang belum tersedia harus ditandai belum terintegrasi; fitur manual tetap dijalankan sebagai fallback.

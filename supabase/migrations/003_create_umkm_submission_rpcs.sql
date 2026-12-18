@@ -1,5 +1,5 @@
 -- ================================================================
--- RASORA WEB APP
+-- BITE N BYTE WEB APP
 -- SPRINT 1 - P3 ATOMIC SUBMISSION CREATION RPCs
 -- PostgreSQL / Supabase
 -- Depends on: 001_initial_schema.sql (P2), 002_operational_schema.sql (P3)

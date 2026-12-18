@@ -3,50 +3,44 @@
 :root {
   --background: #fbf8f3;
   --foreground: #1f1a17;
-  --rasora-surface: #f3ede2;
-  --rasora-surface-muted: #eae2d3;
-  --rasora-ink: #1f1a17;
-  --rasora-ink-hover: #332b26;
-  --rasora-red: #c84b31;
-  --rasora-red-hover: #a93b24;
-  --rasora-orange: #d96b27;
-  --rasora-orange-hover: #bc571b;
-  --rasora-orange-soft: #fdf2e9;
-  --rasora-forest: #1f1a17;
-  --rasora-forest-hover: #332b26;
-  --rasora-green: #15803d;
-  --rasora-green-dark: #14532d;
-  --rasora-soft-green: #edf7f0;
-  --rasora-gold: #e59a28;
-  --rasora-cream: #fbf8f3;
-  --rasora-muted: #6b6057;
-  --rasora-border: #e6dfd3;
-  --rasora-white: #ffffff;
+  --bite-surface: #f3ede2;
+  --bite-surface-muted: #eae3da;
+  --bite-ink: #1f1a17;
+  --bite-ink-hover: #332b26;
+  --bite-tomato: #c84b31;
+  --bite-tomato-hover: #a93b24;
+  --bite-orange: #d96b27;
+  --bite-orange-hover: #bc571b;
+  --bite-orange-soft: #fdf2e9;
+  --bite-green: #27845b;
+  --bite-green-soft: #edf7f0;
+  --bite-gold: #e59a28;
+  --bite-cream: #fbf8f3;
+  --bite-muted: #786f68;
+  --bite-border: #eae3da;
+  --bite-white: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-rasora-surface: var(--rasora-surface);
-  --color-rasora-surface-muted: var(--rasora-surface-muted);
-  --color-rasora-ink: var(--rasora-ink);
-  --color-rasora-ink-hover: var(--rasora-ink-hover);
-  --color-rasora-red: var(--rasora-red);
-  --color-rasora-red-hover: var(--rasora-red-hover);
-  --color-rasora-orange: var(--rasora-orange);
-  --color-rasora-orange-hover: var(--rasora-orange-hover);
-  --color-rasora-orange-soft: var(--rasora-orange-soft);
-  --color-rasora-forest: var(--rasora-forest);
-  --color-rasora-forest-hover: var(--rasora-forest-hover);
-  --color-rasora-green: var(--rasora-green);
-  --color-rasora-green-dark: var(--rasora-green-dark);
-  --color-rasora-soft-green: var(--rasora-soft-green);
-  --color-rasora-gold: var(--rasora-gold);
-  --color-rasora-cream: var(--rasora-cream);
-  --color-rasora-muted: var(--rasora-muted);
-  --color-rasora-border: var(--rasora-border);
-  --color-rasora-white: var(--rasora-white);
-  --font-sans: var(--font-inter);
+  --color-bite-surface: var(--bite-surface);
+  --color-bite-surface-muted: var(--bite-surface-muted);
+  --color-bite-ink: var(--bite-ink);
+  --color-bite-ink-hover: var(--bite-ink-hover);
+  --color-bite-tomato: var(--bite-tomato);
+  --color-bite-tomato-hover: var(--bite-tomato-hover);
+  --color-bite-orange: var(--bite-orange);
+  --color-bite-orange-hover: var(--bite-orange-hover);
+  --color-bite-orange-soft: var(--bite-orange-soft);
+  --color-bite-green: var(--bite-green);
+  --color-bite-green-soft: var(--bite-green-soft);
+  --color-bite-gold: var(--bite-gold);
+  --color-bite-cream: var(--bite-cream);
+  --color-bite-muted: var(--bite-muted);
+  --color-bite-border: var(--bite-border);
+  --color-bite-white: var(--bite-white);
+  --font-sans: var(--font-manrope);
 }
 
 * {
@@ -63,17 +57,46 @@ body {
   min-height: 100%;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-manrope), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 button,
 input {
-  font: inherit;
+  font-family: inherit;
+}
+
+select:not(.custom-select-arrow) {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23786f68' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 ::selection {
-  background: var(--rasora-orange-soft);
-  color: var(--rasora-ink);
+  background: var(--bite-orange-soft);
+  color: var(--bite-ink);
+}
+
+.promotion-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.promotion-track::-webkit-scrollbar {
+  display: none;
 }
 
 .rise-in {

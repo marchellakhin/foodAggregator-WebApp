@@ -30,12 +30,25 @@ function queryBuilder(result, onInsert = () => {}) {
   return builder;
 }
 
-function makeFile({ name = "proof.pdf", type = "application/pdf", size = 128 } = {}) {
+function makeFile({ name = "proof.pdf", type = "application/pdf", size = 128, bytes } = {}) {
+  const signature = bytes ?? (
+    type === "application/pdf"
+      ? [0x25, 0x50, 0x44, 0x46, 0x2d]
+      : type === "image/png"
+        ? [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+        : type === "image/jpeg"
+          ? [0xff, 0xd8, 0xff]
+          : []
+  );
   return {
     name,
     type,
     size,
-    async arrayBuffer() { return new ArrayBuffer(size); },
+    async arrayBuffer() {
+      const buffer = new ArrayBuffer(size);
+      new Uint8Array(buffer).set(signature.slice(0, size));
+      return buffer;
+    },
   };
 }
 
@@ -45,6 +58,7 @@ function makeSupabase({
     applicant_id: USER_ID,
     submission_type: "claim",
     status: "pending_approval",
+    revision_number: 1,
   },
   submissionError = null,
   attachmentRows = [],
@@ -110,6 +124,7 @@ test("uploadSubmissionAttachment uploads to the private bucket and stores metada
     original_file_name: "proof.pdf",
     mime_type: "application/pdf",
     size_bytes: 128,
+    submission_version: 1,
     created_at: "2026-12-12T00:00:00.000Z",
   };
   const supabaseClient = makeSupabase({ attachmentRow: row });
@@ -122,10 +137,12 @@ test("uploadSubmissionAttachment uploads to the private bucket and stores metada
   });
 
   assert.equal(result.id, ATTACHMENT_ID);
+  assert.equal(result.submissionVersion, 1);
   assert.equal(supabaseClient.state.uploaded.length, 1);
   assert.match(supabaseClient.state.uploaded[0].path, new RegExp(`^${USER_ID}/${SUBMISSION_ID}/`));
   assert.equal(supabaseClient.state.uploaded[0].options.upsert, false);
   assert.equal(supabaseClient.state.inserted.uploaded_by, USER_ID);
+  assert.equal(supabaseClient.state.inserted.submission_version, 1);
   assert.equal(supabaseClient.state.inserted.storage_path, supabaseClient.state.uploaded[0].path);
 });
 
@@ -136,6 +153,7 @@ test("uploadSubmissionAttachment rejects promotion submissions before Storage up
       applicant_id: USER_ID,
       submission_type: "promotion",
       status: "pending_approval",
+      revision_number: 1,
     },
   });
 
@@ -195,6 +213,7 @@ test("listSubmissionAttachments returns newest-first metadata for an allowed sub
       original_file_name: "proof.pdf",
       mime_type: "application/pdf",
       size_bytes: "128",
+      submission_version: 2,
       created_at: "2026-12-12T00:00:00.000Z",
     },
   ];
@@ -209,6 +228,7 @@ test("listSubmissionAttachments returns newest-first metadata for an allowed sub
   assert.equal(result.length, 1);
   assert.equal(result[0].originalFileName, "proof.pdf");
   assert.equal(result[0].sizeBytes, 128);
+  assert.equal(result[0].submissionVersion, 2);
 });
 
 test("listSubmissionAttachments hides a submission that RLS does not expose", async () => {
@@ -234,6 +254,7 @@ test("createAttachmentDownloadUrl creates a five-minute signed URL for an allowe
     original_file_name: "proof.pdf",
     mime_type: "application/pdf",
     size_bytes: 128,
+    submission_version: 1,
     created_at: "2026-12-12T00:00:00.000Z",
   };
   const supabaseClient = makeSupabase({ attachmentRow: row });
@@ -245,6 +266,7 @@ test("createAttachmentDownloadUrl creates a five-minute signed URL for an allowe
   });
 
   assert.equal(result.downloadUrl, "https://storage.example.test/signed-file");
+  assert.equal(result.attachment.submissionVersion, 1);
   assert.equal(result.expiresInSeconds, SIGNED_URL_TTL_SECONDS);
   assert.equal(supabaseClient.state.signedUrlArgs.expiresIn, 300);
   assert.equal(supabaseClient.state.signedUrlArgs.options.download, "proof.pdf");
@@ -274,4 +296,83 @@ test("attachment service rejects malformed submission IDs before querying", asyn
     }),
     { code: "INVALID_ATTACHMENT_INPUT", status: 400 }
   );
+});
+
+
+test("uploadSubmissionAttachment rejects files larger than 5 MB", async () => {
+  const supabaseClient = makeSupabase();
+  await assert.rejects(
+    uploadSubmissionAttachment({
+      supabaseClient,
+      userId: USER_ID,
+      submissionId: SUBMISSION_ID,
+      file: makeFile({ size: 5 * 1024 * 1024 + 1 }),
+    }),
+    { code: "ATTACHMENT_TOO_LARGE", status: 413 }
+  );
+  assert.equal(supabaseClient.state.uploaded.length, 0);
+});
+
+test("uploadSubmissionAttachment rejects MIME type outside allow-list", async () => {
+  const supabaseClient = makeSupabase();
+  await assert.rejects(
+    uploadSubmissionAttachment({
+      supabaseClient,
+      userId: USER_ID,
+      submissionId: SUBMISSION_ID,
+      file: makeFile({ name: "proof.txt", type: "text/plain" }),
+    }),
+    { code: "ATTACHMENT_TYPE_NOT_ALLOWED", status: 415 }
+  );
+  assert.equal(supabaseClient.state.uploaded.length, 0);
+});
+
+test("uploadSubmissionAttachment validates the file signature instead of trusting the browser MIME", async () => {
+  const supabaseClient = makeSupabase();
+  await assert.rejects(
+    uploadSubmissionAttachment({
+      supabaseClient,
+      userId: USER_ID,
+      submissionId: SUBMISSION_ID,
+      file: makeFile({ name: "proof.pdf", type: "application/pdf", bytes: [0x00, 0x01, 0x02] }),
+    }),
+    { code: "ATTACHMENT_CONTENT_TYPE_INVALID", status: 415 }
+  );
+  assert.equal(supabaseClient.state.uploaded.length, 0);
+});
+
+test("uploadSubmissionAttachment rejects mismatched extension and detected content", async () => {
+  const supabaseClient = makeSupabase();
+  await assert.rejects(
+    uploadSubmissionAttachment({
+      supabaseClient,
+      userId: USER_ID,
+      submissionId: SUBMISSION_ID,
+      file: makeFile({ name: "proof.pdf", type: "image/png" }),
+    }),
+    { code: "ATTACHMENT_MIME_MISMATCH", status: 415 }
+  );
+  assert.equal(supabaseClient.state.uploaded.length, 0);
+});
+
+
+test("upload during revision is assigned to the next submission version before resubmit", async () => {
+  const supabaseClient = makeSupabase({
+    submission: {
+      id: SUBMISSION_ID,
+      applicant_id: USER_ID,
+      submission_type: "claim",
+      status: "revision_requested",
+      revision_number: 2,
+    },
+  });
+
+  await uploadSubmissionAttachment({
+    supabaseClient,
+    userId: USER_ID,
+    submissionId: SUBMISSION_ID,
+    file: makeFile(),
+  });
+
+  assert.equal(supabaseClient.state.inserted.submission_version, 3);
 });

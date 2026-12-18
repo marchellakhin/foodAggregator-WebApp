@@ -1,0 +1,4 @@
+import Link from "next/link";
+import Card from "@/components/ui/card";
+const links = [["/umkm/onboarding", "Restaurant claim or correction", "Submit a business request and track its review."], ["/umkm/submissions", "My submissions", "View status, admin notes, and attachments."], ["/umkm/packages", "Promotion packages", "Choose a package and apply for a campaign."]];
+export default function UmkmPage() { return <section className="mx-auto max-w-5xl space-y-6"><div><h1 className="text-3xl font-extrabold">Business account</h1></div><div className="grid gap-4 sm:grid-cols-2">{links.map(([href,title,description])=><Link key={href} href={href}><Card className="h-full transition hover:border-bite-tomato"><h2 className="font-bold">{title}</h2><p className="mt-2 text-sm text-bite-muted">{description}</p></Card></Link>)}</div></section>; }

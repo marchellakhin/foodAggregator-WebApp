@@ -1,7 +1,14 @@
-# Rasora — Panduan Integrasi Auth (P1 & P3)
+# Bite N Byte — Panduan Integrasi Auth (P1 & P3)
 
 Panduan ini menjelaskan cara memakai Auth P2 yang sudah diimplementasikan.
-Kontrak endpoint lengkap ada di `docs/API_CONTRACT.md`.
+Dokumen ini hanya mencakup endpoint autentikasi; bukan kontrak seluruh API aplikasi.
+
+Rujukan kontrak lain:
+
+- `docs/API_CONTRACT.md` — kontrak Auth P2.
+- `docs/CATALOG_API_CONTRACT.md` — endpoint katalog P2, termasuk properti publik `isVerified` pada restoran.
+- `docs/API_CONTRACT_REVISED.md` — endpoint operasional P3 untuk submission, review, attachment, paket promosi, dan notifikasi.
+- `docs/NOTIFICATION_EVENT_INTEGRATION.md` — detail trigger, outbox, email worker, dan scheduler.
 
 File implementasi utama:
 
@@ -167,6 +174,17 @@ Kode yang perlu ditangani P1:
 - `proxy.js` hanya me-refresh sesi. Proteksi halaman tetap harus memeriksa
   `/api/auth/me` atau guard server.
 
+### 2.9 Batas integrasi Sprint 1
+
+- Tidak ada endpoint reset password pada backend saat ini. Frontend tidak boleh
+  menampilkan seolah-olah email pemulihan telah dikirim.
+- Google OAuth memerlukan provider Google aktif dan URL redirect yang benar di
+  dashboard Supabase. Kode endpoint tersedia, tetapi konfigurasi provider harus
+  diverifikasi pada project tim sebelum login Google dinyatakan siap.
+- Registrasi email/password mengirim pengguna ke `/explore` setelah verifikasi.
+- Endpoint katalog dan statistik belum tersedia pada Sprint 1. Gunakan fixture
+  DEMO yang ditandai jelas sampai API dan data aktual disediakan.
+
 ---
 
 ## 3. Integrasi untuk P3 (Backend Operations)
@@ -288,6 +306,98 @@ export default async function Page() {
 
 Ingat: `lib/auth` tidak boleh diimpor ke Client Component.
 
+### 3.8 Integrasi katalog dan import Sprint 2
+
+Katalog publik tidak memerlukan login:
+
+- `GET /api/categories`
+- `GET /api/restaurants`
+- `GET /api/restaurants/{idOrSlug}`
+- `GET /api/restaurants/{idOrSlug}/products`
+- `GET /api/products/{uuid}`
+
+Katalog Admin memerlukan role `admin`:
+
+- `/api/admin/restaurants`, `/api/admin/categories`, `/api/admin/products`
+- `/api/admin/products/{id}/variant-groups`,
+  `/api/admin/variant-groups/{id}/options`
+- `/api/admin/products/{id}/offers`,
+  `/api/admin/offers/{id}/prices`,
+  `/api/admin/offers/{id}/availability`
+- `/api/admin/platforms`
+
+Import Admin:
+
+- `GET /api/admin/catalog/import/template?format=csv|xlsx`
+- `POST /api/admin/catalog/import/preview` (`multipart/form-data`, field
+  `file`)
+- `POST /api/admin/catalog/import/commit` (JSON preview rows)
+- `POST /api/admin/catalog/import/error-report`
+
+Aturan penting:
+
+1. **Jangan menulis tabel katalog langsung dari P3.** Gunakan endpoint katalog
+   P2 di atas agar validasi, soft delete, dan riwayat harga/ketersediaan tetap
+   konsisten.
+2. **Delete bersifat soft delete.** Restoran/produk/kategori/varian/offer
+   dinonaktifkan dengan `is_active = false`; data historis tidak dihapus.
+3. **Riwayat harga dan availability bersifat append-only.** Jangan menimpa
+   baris lama; tambahkan record baru.
+4. **Import commit bersifat atomik.** Gunakan `all_or_nothing` bila seluruh
+   baris harus berhasil, atau `valid_only` untuk melewati baris bermasalah.
+5. Terapkan migration `005_catalog_sprint2.sql` dan
+   `006_catalog_import_and_soft_delete.sql` secara manual sebelum memakai slug,
+   soft delete kategori/varian, atau import commit.
+
+Kontrak lengkap: `docs/CATALOG_API_CONTRACT.md`. Format import:
+`docs/CATALOG_IMPORT_FORMAT.md`.
+
+### 3.9 Integrasi personal, comparison, voucher, dan mapping Sprint 3 P2
+
+User yang sudah login:
+
+- `GET/PATCH /api/profile`
+- `GET/POST /api/profile/addresses`
+- `PATCH/DELETE /api/profile/addresses/{id}`
+- `POST /api/profile/addresses/{id}/primary`
+- `GET/POST /api/favorites`, `DELETE /api/favorites/{id}`
+- `GET/POST /api/history`
+
+Guest atau User:
+
+- `POST /api/comparison`
+- `POST /api/vouchers/estimate`
+
+Admin:
+
+- `GET/POST /api/admin/vouchers`, `GET/PATCH/DELETE /api/admin/vouchers/{id}`
+- `GET/POST /api/admin/offers/{id}/variant-prices`
+- `GET/POST /api/admin/offers/{id}/variant-availability`
+- `GET /api/admin/products/{id}/mapping-suggestions`
+- `POST /api/admin/products/{id}/mapping/confirm`
+
+Aturan penting:
+
+1. Terapkan `008_sprint3_p2_features.sql` secara manual. Jangan membuat nomor
+   migration `008` lain tanpa koordinasi P3.
+2. Comparison menghitung harga menu + penyesuaian varian + ongkir + service fee
+   dari konfigurasi backend platform, lalu dikurangi estimasi voucher.
+   `shippingFee` dan `serviceFee` wajib berasal dari backend, bukan hardcode
+   frontend. Seed demo memakai GoFood 10000/2000 dan GrabFood 12000/3000.
+3. Ketersediaan platform/varian bersifat konservatif: hanya status eksplisit
+   `available` yang dianggap tersedia. Seed demo menyelaraskan seluruh offer
+   GoFood dan GrabFood menjadi `available`.
+4. Voucher adalah metadata Admin/backend. Jika request tidak mengirim kode
+   platform, backend memakai `platforms.default_voucher_code`; kode eksplisit
+   dari request tetap diutamakan. Estimasi bukan bukti voucher resmi platform
+   dan wajib mempertahankan flag `isEstimate`.
+5. Mapping produk selalu dikonfirmasi Admin. Konfirmasi tidak memindahkan riwayat
+   varian platform secara otomatis (`variantDataMoved: false`).
+6. Favorit menyimpan snapshot nama agar item nonaktif tetap dapat ditampilkan
+   tanpa membuka akses ke katalog nonaktif.
+
+Kontrak lengkap: `docs/SPRINT3_P2_API_CONTRACT.md`.
+
 ---
 
 ## 4. Peran `proxy.js`
@@ -323,6 +433,9 @@ Rincian langkah ada di `docs/API_CONTRACT.md` bagian 9.
   menjalankan seed manual ada di `docs/SEED_DATA.md`.
 - Contoh response katalog (restoran, menu, detail produk) ada di
   `docs/CATALOG_API_CONTRACT.md`.
+- Format import katalog Admin ada di `docs/CATALOG_IMPORT_FORMAT.md`.
+- Jalankan migration 005 dan 006 secara manual sebelum seed, lalu jalankan
+  `supabase/seed.sql`. Seed sudah mengisi `slug` untuk 10 restoran demo.
 - Health check Sprint 1: `GET /api/health`.
 - Semua data seed berlabel **DEMO** dan bukan data aktual/mitra resmi. Jangan
   menjalankan `db reset` atau `db push` hanya untuk seed.

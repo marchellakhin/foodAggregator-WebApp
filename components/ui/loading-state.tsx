@@ -7,12 +7,12 @@ interface LoadingStateProps {
 
 export default function LoadingState({
   className = "",
-  label = "Memuat...",
+  label = "Loading...",
 }: LoadingStateProps) {
   return (
     <div
       className={cn(
-        "flex items-center justify-center gap-3 py-8 text-sm text-rasora-muted",
+        "flex items-center justify-center gap-3 py-8 text-sm text-bite-muted",
         className,
       )}
       role="status"
@@ -20,7 +20,7 @@ export default function LoadingState({
     >
       <span
         aria-hidden="true"
-        className="size-5 animate-spin rounded-full border-2 border-rasora-green/20 border-t-rasora-green motion-reduce:animate-none"
+        className="size-5 animate-spin rounded-full border-2 border-bite-green/20 border-t-bite-green motion-reduce:animate-none"
       />
       {label}
     </div>

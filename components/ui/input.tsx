@@ -39,11 +39,11 @@ export default function Input({
       <div className="relative">
         <input
           className={cn(
-            "min-h-11 w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-foreground outline-none transition placeholder:text-rasora-muted/70 focus:border-rasora-red focus:ring-2 focus:ring-rasora-red/15 disabled:cursor-not-allowed disabled:bg-rasora-surface disabled:text-rasora-muted sm:text-sm",
+            "min-h-11 w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-foreground outline-none transition placeholder:text-bite-muted/70 focus:border-bite-tomato focus:ring-2 focus:ring-bite-tomato/15 disabled:cursor-not-allowed disabled:bg-bite-surface disabled:text-bite-muted sm:text-sm",
             isPasswordField ? "pr-11" : "",
             error
               ? "border-red-500 focus:border-red-600 focus:ring-red-500/15"
-              : "border-rasora-border",
+              : "border-bite-border",
             className,
           )}
           id={id}
@@ -57,8 +57,8 @@ export default function Input({
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-pressed={showPassword}
-            aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-rasora-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rasora-red"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-bite-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bite-tomato"
           >
             {showPassword ? (
               <EyeOff aria-hidden="true" size={18} strokeWidth={1.8} />
@@ -69,7 +69,7 @@ export default function Input({
         ) : null}
       </div>
       {hint && !error ? (
-        <p id={hintId} className="text-xs leading-5 text-rasora-muted">
+        <p id={hintId} className="text-xs leading-5 text-bite-muted">
           {hint}
         </p>
       ) : null}

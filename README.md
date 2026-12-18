@@ -1,6 +1,6 @@
-# Rasora — Product & User Flow Specification
+# Bite N Byte — Product & User Flow Specification
 
-> **Dokumen acuan bersama (single source of truth) untuk kebutuhan fungsional Rasora.**  
+> **Dokumen acuan bersama (single source of truth) untuk kebutuhan fungsional Bite N Byte.**
 > Dokumen ini merangkum keputusan yang sudah disepakati dalam diskusi user flow. Tujuannya agar seluruh anggota tim menggunakan pemahaman dan asumsi produk yang sama saat membuat user flow, flowchart, desain UI/UX, database, API, dan implementasi.
 
 **Status dokumen:** Draft kebutuhan fungsional berdasarkan hasil diskusi  
@@ -11,9 +11,9 @@
 
 ## 1. Tujuan dan Gambaran Produk
 
-Rasora adalah aplikasi yang membantu pengguna menemukan restoran dan menu, melihat detail produk, serta membandingkan estimasi biaya menu yang tersedia di **GoFood** dan **GrabFood**. Setelah membandingkan, pengguna dapat melanjutkan ke platform yang dipilih.
+Bite N Byte adalah aplikasi yang membantu pengguna menemukan restoran dan menu, melihat detail produk, serta membandingkan estimasi biaya menu yang tersedia di **GoFood** dan **GrabFood**. Setelah membandingkan, pengguna dapat melanjutkan ke platform yang dipilih.
 
-Rasora juga menyediakan:
+Bite N Byte juga menyediakan:
 
 - Informasi restoran dan katalog menu yang dikelola secara terpusat.
 - Fitur favorit dan riwayat aktivitas untuk pengguna yang sudah login.
@@ -23,9 +23,9 @@ Rasora juga menyediakan:
 ### 1.1 Prinsip utama produk
 
 1. **Explore adalah halaman awal sekaligus homepage.** Pengguna tidak diarahkan ke dashboard lain saat membuka aplikasi.
-2. **Satu produk di katalog Rasora dapat terhubung ke data GoFood dan GrabFood.** Profil produk dan daftar varian dikelola sebagai data gabungan, sedangkan harga dan ketersediaan per platform tetap terpisah.
+2. **Satu produk di katalog Bite N Byte dapat terhubung ke data GoFood dan GrabFood.** Profil produk dan daftar varian dikelola sebagai data gabungan, sedangkan harga dan ketersediaan per platform tetap terpisah.
 3. **Admin adalah satu-satunya pihak yang melakukan CRUD data utama restoran dan menu.** UMKM dapat mengajukan klaim atau koreksi, tetapi tidak mengubah data secara langsung.
-4. **Guest tetap dapat menjelajahi Rasora.** Login diperlukan untuk fitur personal seperti Favorit dan akses Profile.
+4. **Guest tetap dapat menjelajahi Bite N Byte.** Login diperlukan untuk fitur personal seperti Favorit dan akses Profile.
 5. **Status pengajuan harus dapat dilacak.** Pengguna dapat melihat status dan catatan Admin melalui halaman UMKM di Profile.
 
 ---
@@ -36,12 +36,12 @@ Rasora juga menyediakan:
 |---|---|---|
 | **Guest** | Pengguna yang belum login | Melihat Explore, mencari restoran/menu, membuka detail, dan melakukan perbandingan harga. Tidak dapat menyimpan Favorit. |
 | **User** | Pengguna yang sudah login | Seluruh akses Guest, ditambah Profile, pengelolaan alamat, Favorit, Riwayat Aktivitas, dan fitur pengajuan UMKM. |
-| **Admin** | Pengelola Rasora melalui webapp | Mengelola data restoran/menu, memproses pengajuan UMKM, mengelola paket promosi, dan melihat statistik dashboard. |
+| **Admin** | Pengelola Bite N Byte melalui webapp | Mengelola data restoran/menu, memproses pengajuan UMKM, mengelola paket promosi, dan melihat statistik dashboard. |
 
 ### 2.1 Aturan role
 
 - Semua Admin memiliki hak akses penuh yang sama. Tidak ada pembagian role Admin bertingkat dalam kebutuhan yang sudah disepakati.
-- Admin dan User menggunakan halaman login Rasora yang sama. Setelah login, sistem memeriksa role dan mengarahkan pengguna ke halaman yang sesuai.
+- Admin dan User menggunakan halaman login Bite N Byte yang sama. Setelah login, sistem memeriksa role dan mengarahkan pengguna ke halaman yang sesuai.
 - Guest dapat langsung membuka Explore tanpa login.
 - Guest yang membuka Profile diarahkan ke Login/Register.
 - Tidak ada fitur pengelolaan akun pengguna di webapp Admin. Admin tidak memiliki kebutuhan CRUD akun pengguna berdasarkan keputusan saat ini.
@@ -72,7 +72,7 @@ Tidak ada tab bottom navigation terpisah untuk Search, Favorit, atau UMKM.
 
 ```mermaid
 flowchart TD
-    A[Pengguna membuka Rasora] --> B[Explore / Homepage]
+    A[Pengguna membuka Bite N Byte] --> B[Explore / Homepage]
     B --> C[Search Results]
     B --> D[Restaurant Detail]
     C --> D
@@ -190,13 +190,13 @@ Ketika pengguna membuka Product Detail lalu kembali, Restaurant Detail mempertah
 
 ## 7. Product Detail
 
-Product Detail menampilkan informasi satu produk/menu yang dipilih dari katalog Rasora.
+Product Detail menampilkan informasi satu produk/menu yang dipilih dari katalog Bite N Byte.
 
 ### 7.1 Pemilihan varian
 
 - Varian dikelompokkan berdasarkan jenisnya, misalnya ukuran dan tingkat kepedasan.
 - Pengguna wajib memilih satu opsi dari setiap kelompok varian yang tersedia.
-- Daftar pilihan varian menggunakan struktur gabungan di Rasora.
+- Daftar pilihan varian menggunakan struktur gabungan di Bite N Byte.
 
 ### 7.2 Varian yang tidak tersedia di salah satu platform
 
@@ -235,14 +235,14 @@ Setiap kartu platform memiliki tombol masing-masing:
 - **Buka GoFood**.
 - **Buka GrabFood**.
 
-Sebelum pengguna meninggalkan Rasora, tampilkan konfirmasi. Setelah dikonfirmasi:
+Sebelum pengguna meninggalkan Bite N Byte, tampilkan konfirmasi. Setelah dikonfirmasi:
 
 - Buka aplikasi GoFood/GrabFood jika aplikasi terkait terpasang.
 - Jika aplikasi tidak terpasang, buka versi web platform tersebut.
 
 ### 8.4 Kondisi ketika kembali dari platform eksternal
 
-Ketika pengguna kembali ke Rasora, halaman Price Comparison mempertahankan:
+Ketika pengguna kembali ke Bite N Byte, halaman Price Comparison mempertahankan:
 
 - Produk yang dibandingkan.
 - Kombinasi varian.
@@ -254,7 +254,7 @@ Hasil sebelumnya tidak otomatis dimuat ulang hanya karena pengguna kembali dari 
 ### 8.5 Perubahan alamat pada Price Comparison
 
 - Pengguna dapat mengganti alamat dari halaman Price Comparison.
-- Setelah alamat diganti, Rasora langsung menghitung ulang estimasi biaya untuk alamat baru.
+- Setelah alamat diganti, Bite N Byte langsung menghitung ulang estimasi biaya untuk alamat baru.
 - Sistem menanyakan apakah alamat baru ingin dijadikan alamat utama.
 - Jika pengguna memilih menjadikannya alamat utama, alamat utama di Profile diperbarui.
 - Jika tidak, alamat utama yang tersimpan tetap sama.
@@ -318,7 +318,7 @@ Rincian harga, varian, alamat, dan detail biaya dari perbandingan lama tidak per
 
 ### 10.1 Metode autentikasi
 
-Rasora mendukung:
+Bite N Byte mendukung:
 
 1. Email dan password.
 2. Google Sign-In.
@@ -333,7 +333,7 @@ Untuk akun yang mendaftar menggunakan email dan password:
 
 ### 10.3 Login Admin dan User
 
-- Admin dan User menggunakan halaman login Rasora yang sama.
+- Admin dan User menggunakan halaman login Bite N Byte yang sama.
 - Sistem mengecek role setelah autentikasi.
 - Admin diarahkan ke Dashboard Admin.
 - User diarahkan ke Explore.
@@ -378,7 +378,7 @@ Aturan revisi:
 Notifikasi:
 
 - Admin menerima notifikasi pengajuan baru melalui webapp dan email.
-- Pengguna menerima perubahan status dari Admin melalui notifikasi webapp Rasora saja, tanpa email.
+- Pengguna menerima perubahan status dari Admin melalui notifikasi webapp Bite N Byte saja, tanpa email.
 
 Saat Admin membuka detail pengajuan, Admin melihat informasi versi pengajuan terbaru, termasuk data dan dokumen pendukung. Riwayat revisi maupun pengajuan lain dari pengguna tidak ditampilkan pada halaman detail tersebut.
 
@@ -390,7 +390,7 @@ Saat Admin membuka detail pengajuan, Admin melihat informasi versi pengajuan ter
 
 1. Pengguna membuka menu UMKM di Profile.
 2. Pengguna memilih Klaim Profil Bisnis.
-3. Pengguna mencari bisnis yang sudah terdaftar di Rasora.
+3. Pengguna mencari bisnis yang sudah terdaftar di Bite N Byte.
 4. Pengguna memilih profil bisnis yang ingin diklaim.
 5. Pengguna mengisi identitas pemohon dan informasi bisnis.
 6. Pengguna mengunggah dokumen bukti kepemilikan/kewenangan.
@@ -398,7 +398,7 @@ Saat Admin membuka detail pengajuan, Admin melihat informasi versi pengajuan ter
 8. Pengguna mengirim pengajuan kepada Admin.
 9. Admin meninjau dan menyetujui, menolak, atau meminta revisi.
 
-Klaim hanya berlaku untuk profil bisnis yang sudah terdaftar di Rasora. Pengajuan klaim bukan jalur untuk mendaftarkan bisnis baru.
+Klaim hanya berlaku untuk profil bisnis yang sudah terdaftar di Bite N Byte. Pengajuan klaim bukan jalur untuk mendaftarkan bisnis baru.
 
 ### 12.2 Dampak klaim disetujui
 
@@ -443,8 +443,8 @@ Pengguna tidak mengubah data secara langsung, termasuk setelah klaim bisnis dise
 ### 14.1 Alur pengajuan
 
 1. Pengguna memilih Ajukan Promosi Berbayar.
-2. Pengguna mencari dan memilih bisnis yang sudah terdaftar di Rasora.
-3. Pengguna memilih paket promosi yang disediakan Rasora.
+2. Pengguna mencari dan memilih bisnis yang sudah terdaftar di Bite N Byte.
+3. Pengguna memilih paket promosi yang disediakan Bite N Byte.
 4. Pengguna mengisi materi promosi dan periode promosi sesuai ketentuan paket.
 5. Pengguna mengirim pengajuan.
 6. Admin meninjau pengajuan.
@@ -454,9 +454,9 @@ Pengguna tidak mengubah data secara langsung, termasuk setelah klaim bisnis dise
 
 ### 14.2 Paket promosi
 
-- Paket promosi disediakan oleh Rasora.
+- Paket promosi disediakan oleh Bite N Byte.
 - Nominal pembayaran otomatis mengikuti harga paket yang dipilih.
-- Admin memiliki CRUD penuh terhadap paket promosi, meliputi menambah, mengedit, dan menghapus paket.
+- Admin memiliki CRUD operasional terhadap paket promosi, meliputi menambah, mengedit, dan menonaktifkan paket. Paket yang sudah pernah digunakan pengajuan tidak dihapus permanen agar riwayat dan snapshot harga tetap terjaga.
 - Data paket mencakup harga, durasi, dan ketentuan.
 
 ### 14.3 Batas waktu pembayaran
@@ -489,7 +489,23 @@ Pengguna tidak mengubah data secara langsung, termasuk setelah klaim bisnis dise
 - Setelah pengguna mengirim ulang hasil revisi, status kembali menjadi **Menunggu Persetujuan**.
 - Admin meninjau ulang pengajuan tersebut.
 
-### 14.7 Siklus status promosi
+### 14.7 Status Implementasi Payment Gateway
+
+Midtrans telah dipilih sebagai payment gateway Bite N Byte dengan pendekatan Midtrans Snap sebagai arah integrasi awal.
+
+Fondasi pembayaran pada backend sudah tersedia, meliputi:
+
+- Tabel `public.payment_invoices` untuk menyimpan informasi invoice pembayaran.
+- RPC `issue_umkm_promotion_invoice()` untuk menyimpan invoice gateway dan mengubah status pengajuan promosi menjadi `pending_payment`.
+- Trigger `set_p3_payment_due_at()` untuk menetapkan batas pembayaran selama 7 × 24 jam sejak invoice diterbitkan.
+- Helper `calculatePaymentDueAt()` dan `isPaymentDeadlinePassed()` untuk pengelolaan batas pembayaran.
+- Helper `shouldCancelAndRefundLatePayment()` untuk memeriksa pembayaran yang berhasil setelah tanggal mulai promosi.
+
+Fondasi backend integrasi transaksi Midtrans sudah tersedia, meliputi pembuatan transaksi Snap, webhook dengan verifikasi signature dan Get Status API, invoice deadline tujuh hari, rekonsiliasi dan expiry invoice, serta Cancel/Refund untuk pembayaran setelah tanggal mulai promosi. Jadwal promosi dibuat otomatis dari snapshot paket setelah pembayaran terverifikasi dan tepat waktu.
+
+Pendaftaran merchant, aktivasi metode pembayaran, pengujian transaksi melalui Sandbox end-to-end, serta verifikasi scheduler pada deployment tetap diperlukan sebelum integrasi dinyatakan siap produksi.
+
+### 14.8 Siklus status promosi
 
 Status yang telah disebutkan dalam diskusi:
 
@@ -504,7 +520,7 @@ Status yang telah disebutkan dalam diskusi:
 | Aktif | Promosi sedang berjalan dan ditampilkan di Explore. |
 | Selesai | Periode promosi telah berakhir. |
 
-**Catatan:** Nama status untuk periode setelah pembayaran berhasil tetapi tanggal mulai promosi belum tiba belum dipastikan. Sistem tetap perlu menangani keadaan tersebut agar promosi baru aktif pada tanggal mulai yang dipilih.
+**Catatan:** Backend mengirim `details.promotion.lifecycle.status` sebagai status turunan `scheduled`, `active`, atau `completed` berdasarkan waktu dan record jadwal. Nilai tersebut tidak menambah status baru pada kolom `umkm_submissions.status`; label final yang ditampilkan UI tetap mengikuti kesepakatan P1. Pembayaran yang terkonfirmasi setelah deadline invoice tetapi sebelum tanggal mulai ditandai `payment_review_required` dan tidak membuat jadwal otomatis karena aturan refund untuk kondisi tersebut belum ditetapkan.
 
 ---
 
@@ -543,11 +559,11 @@ Admin melihat data dan dokumen dari versi pengajuan terbaru saja pada halaman de
 
 ### 15.3 Notifikasi perubahan status kepada pengguna
 
-Jika status pengajuan berubah karena tindakan Admin, pengguna menerima notifikasi melalui webapp Rasora. Tidak ada email untuk notifikasi perubahan status kepada pengguna.
+Jika status pengajuan berubah karena tindakan Admin, pengguna menerima notifikasi melalui webapp Bite N Byte. Tidak ada email untuk notifikasi perubahan status kepada pengguna.
 
 ### 15.4 Pengelolaan paket promosi
 
-Admin dapat menambah, mengedit, dan menghapus paket promosi. Informasi yang dapat dikelola mencakup harga, durasi, dan ketentuan.
+Admin dapat menambah, mengedit, dan menonaktifkan paket promosi. Paket yang dinonaktifkan tidak lagi ditampilkan sebagai pilihan baru, tetapi data paket dan relasi submission lama tetap dipertahankan agar riwayat dan snapshot transaksi tidak rusak. Informasi yang dapat dikelola mencakup harga, durasi, dan ketentuan.
 
 ### 15.5 Pengelolaan akun pengguna
 
@@ -566,7 +582,7 @@ Admin mengelola:
 - Harga GoFood dan GrabFood.
 - Kategori makanan.
 - Varian produk.
-- Informasi pendukung lain yang ditampilkan di Rasora.
+- Informasi pendukung lain yang ditampilkan di Bite N Byte.
 
 ### 16.2 Metode pengelolaan
 
@@ -580,7 +596,7 @@ Format yang didukung:
 
 - Excel (`.xlsx`).
 - CSV (`.csv`).
-- Template khusus yang dapat diunduh dari webapp Rasora.
+- Template khusus yang dapat diunduh dari webapp Bite N Byte.
 
 ### 16.4 Alur impor
 
@@ -625,7 +641,7 @@ Setelah proses selesai, tampilkan:
 
 ### 17.1 Konsep data gabungan
 
-Rasora memiliki satu katalog gabungan. Profil restoran dan identitas produk/menu tidak perlu dibuat sebagai produk terpisah hanya karena menu tersedia di dua platform.
+Bite N Byte memiliki satu katalog gabungan. Profil restoran dan identitas produk/menu tidak perlu dibuat sebagai produk terpisah hanya karena menu tersedia di dua platform.
 
 Secara konseptual:
 
@@ -670,7 +686,7 @@ Harga GoFood dan GrabFood dikelola terpisah. Sistem dapat mengambil harga otomat
 Peringatan muncul melalui:
 
 - Indikator pada Dashboard Admin.
-- Notifikasi webapp Rasora.
+- Notifikasi webapp Bite N Byte.
 
 ### 18.3 Penanganan oleh Admin
 
@@ -691,7 +707,7 @@ Admin hanya perlu melihat harga terbaru dan waktu pembaruan terakhir. Riwayat pe
 
 - Sistem memperbarui status ketersediaan secara otomatis jika data tersedia.
 - Admin tetap dapat mengubah ketersediaan secara manual untuk masing-masing platform.
-- Jika menu tidak tersedia di kedua platform, menu disembunyikan dari Rasora.
+- Jika menu tidak tersedia di kedua platform, menu disembunyikan dari Bite N Byte.
 - Jika menu hanya tersedia di satu platform, menu tetap ditampilkan dengan informasi platform yang tersedia.
 - Jika menu kembali tersedia di salah satu atau kedua platform, sistem otomatis menampilkannya kembali.
 
@@ -745,8 +761,8 @@ Bagian ini sengaja dipisahkan dari kebutuhan yang sudah disepakati. Jangan menga
 ### 21.2 Validasi teknis yang wajib dilakukan
 
 1. **Akses data GoFood dan GrabFood:** kemampuan mengambil harga dan ketersediaan otomatis setiap tiga jam perlu divalidasi secara teknis dan dari sisi ketentuan penggunaan masing-masing platform. Jangan menganggap API resmi atau akses otomatis tersedia sebelum diverifikasi.
-2. **Payment gateway:** provider, metode pembayaran, callback/webhook, verifikasi status pembayaran, dan kemampuan refund otomatis belum dipilih atau ditentukan.
-3. **Refund otomatis:** pastikan payment gateway benar-benar mendukung refund otomatis ke metode pembayaran semula dan tentukan penanganan bila refund gagal.
+2. **Integrasi payment gateway:** Midtrans telah dipilih sebagai provider dengan Midtrans Snap sebagai pendekatan checkout awal. Merchant onboarding, aktivasi metode pembayaran, transaksi Sandbox, callback/webhook, dan verifikasi status pembayaran masih perlu diimplementasikan dan diuji.
+3. **Refund otomatis:** Midtrans menyediakan refund untuk metode pembayaran tertentu dengan ketentuan yang berbeda. Kelayakan refund setiap channel, batas waktu pengajuan, penanganan kegagalan, dan alternatif refund manual harus dikonfirmasi sebelum menjanjikan refund otomatis untuk seluruh metode pembayaran.
 4. **Penjadwalan promosi:** sistem harus mampu mengaktifkan promosi pada tanggal mulai, mengakhiri promosi pada tanggal akhir, dan menghentikan penayangan ketika periode berakhir.
 5. **Scheduler pembaruan harga:** pastikan pekerjaan terjadwal setiap tiga jam tidak menimbulkan pembaruan ganda dan mencatat waktu pembaruan secara konsisten.
 6. **Lokasi dan estimasi biaya:** sumber koordinat, izin lokasi, geocoding, serta cara menghitung biaya berdasarkan alamat perlu didefinisikan.
@@ -760,7 +776,7 @@ Gunakan prinsip berikut saat menerjemahkan README menjadi desain dan kode:
 
 1. **Jangan memberi hak CRUD kepada UMKM.** Pengajuan klaim yang disetujui hanya memberi label Terverifikasi, bukan akses mengubah data.
 2. **Semua data utama tetap dikendalikan Admin.** Ini mencakup profil bisnis, menu, kategori, varian, harga, dan informasi lain yang ditampilkan.
-3. **Jangan membuat katalog terpisah untuk masing-masing platform.** Gunakan satu identitas produk Rasora dengan data harga/ketersediaan per platform.
+3. **Jangan membuat katalog terpisah untuk masing-masing platform.** Gunakan satu identitas produk Bite N Byte dengan data harga/ketersediaan per platform.
 4. **Jangan mengasumsikan data otomatis selalu tersedia.** Pengambilan data platform eksternal harus dianggap bergantung pada akses yang sudah divalidasi.
 5. **Jangan menghapus item Favorit yang tidak tersedia.** Item tetap ditampilkan, diberi keterangan, dan tidak bisa dibuka.
 6. **Jangan menghapus riwayat pengajuan UMKM.** Status, detail, dan riwayat pengajuan tetap dapat dilihat pengguna.
@@ -818,7 +834,7 @@ Jika ada keputusan baru:
 
 | Versi | Perubahan |
 |---|---|
-| 0.1 | Penyusunan awal berdasarkan rangkuman diskusi user flow Rasora: aplikasi pengguna, fitur UMKM, webapp Admin, pengelolaan katalog, impor data, pembaruan harga, dan daftar keputusan terbuka. |
+| 0.1 | Penyusunan awal berdasarkan rangkuman diskusi user flow Bite N Byte: aplikasi pengguna, fitur UMKM, webapp Admin, pengelolaan katalog, impor data, pembaruan harga, dan daftar keputusan terbuka. |
 
 ---
 

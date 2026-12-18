@@ -1,0 +1,66 @@
+name: Reconcile promotion payments
+
+on:
+  schedule:
+    # GitHub Actions cron uses UTC. Run payment maintenance every 5 minutes.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promotion-payment-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Validate scheduler configuration
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          INTERNAL_PAYMENT_RECONCILIATION_SECRET: ${{ secrets.INTERNAL_PAYMENT_RECONCILIATION_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${APP_BASE_URL}" ]]; then
+            echo "::error::Repository variable APP_BASE_URL belum diatur."
+            exit 1
+          fi
+          if [[ -z "${INTERNAL_PAYMENT_RECONCILIATION_SECRET}" ]]; then
+            echo "::error::Repository secret INTERNAL_PAYMENT_RECONCILIATION_SECRET belum diatur."
+            exit 1
+          fi
+          if [[ "${APP_BASE_URL}" != https://* ]]; then
+            echo "::error::APP_BASE_URL harus menggunakan HTTPS."
+            exit 1
+          fi
+
+      - name: Reconcile overdue and late promotion payments
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          INTERNAL_PAYMENT_RECONCILIATION_SECRET: ${{ secrets.INTERNAL_PAYMENT_RECONCILIATION_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="${APP_BASE_URL%/}"
+          response="$(curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --retry-delay 5 \
+            --max-time 70 \
+            --request POST \
+            "${base_url}/api/internal/payments/reconcile" \
+            --header "Authorization: Bearer ${INTERNAL_PAYMENT_RECONCILIATION_SECRET}" \
+            --header "Content-Type: application/json" \
+            --data '{}')"
+          printf '%s\n' "$response"
+
+          status="$(jq -r '.status // empty' <<< "$response")"
+          if [[ "$status" == "completed_with_errors" ]]; then
+            echo "::warning::Sebagian invoice membutuhkan retry atau pemeriksaan manual. Periksa ringkasan worker pada log di atas."
+          fi

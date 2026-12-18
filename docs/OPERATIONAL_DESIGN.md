@@ -1,162 +1,79 @@
-# Rasora — P3 Sprint 1 Operational Backend Design
+# P3 Operational Backend — Implementation Status
 
-Status: **Draft untuk review P2/P1**, belum menjadi schema final atau migration aktif.
+**Status:** Implementasi Sprint 1–3 sudah berjalan; Sprint 4 P3 sedang diselesaikan bertahap. Dokumen desain awal yang tersimpan sebelumnya telah dipindahkan ke `docs/archive/OPERATIONAL_DESIGN_DRAFT.md` dan tidak lagi menjadi acuan implementasi aktif.
 
-## 1. Fondasi P2 yang digunakan
+Dokumen ini hanya merupakan indeks status dan batas scope. Kontrak endpoint dan aturan teknis yang lebih rinci berada pada dokumen khusus berikut.
 
-Base project yang diperiksa sudah menyediakan:
+## Dokumen acuan aktif
 
-- Next.js 16.5.1 App Router.
-- Supabase JS dan `@supabase/ssr`.
-- `lib/supabase/server.js` dan `lib/supabase/client.js`.
-- `lib/auth/index.js`: `requireAuth`, `requireAdmin`, `getCurrentUser`, `getUserRole`, `AuthError`.
-- `lib/api/response.js`: `jsonOk`, `jsonError`, `authErrorJson`, `readJsonBody`.
-- `supabase/migrations/001_initial_schema.sql`.
-- `docs/API_CONTRACT.md` dan `docs/INTEGRATION_GUIDE.md`.
-
-P3 wajib memakai helper dan pola tersebut. Jangan membuat client Supabase kedua, sistem auth/role lain, atau format response baru.
-
-## 2. Scope P3
-
-- Submission UMKM: claim, correction, promotion.
-- Promotion package dan promotion lifecycle.
-- Payment/invoice/deadline/refund.
-- Notification event dan payload.
-- Attachment bukti klaim/koreksi.
-- Statistik operasional pengajuan dan promosi.
-
-P3 tidak memiliki ownership atas `restaurants`, `products`, `categories`, `variant_groups`, `variant_options`, `platform_offers`, auth, maupun role.
-
-## 3. Rancangan model data untuk review
-
-| Tabel yang diusulkan | Tanggung jawab | Relasi utama |
-|---|---|---|
-| `umkm_submissions` | Data bersama semua jenis pengajuan, pemohon, restoran, status, waktu submit | `auth.users`, `restaurants` |
-| `claim_submission_details` | Identitas pemohon, hubungan dengan bisnis, kontak/media sosial | `umkm_submissions` |
-| `correction_submission_items` | Satu atau lebih item koreksi dalam satu pengajuan | `umkm_submissions` |
-| `promotion_packages` | Paket yang dikelola Admin: nama, harga, durasi, ketentuan | `auth.users` untuk audit |
-| `promotion_submission_details` | Paket terpilih, materi, tanggal mulai, snapshot harga/durasi paket | `umkm_submissions`, `promotion_packages` |
-| `submission_reviews` | Catatan persetujuan, penolakan, atau permintaan revisi | `umkm_submissions`, `auth.users` |
-| `submission_attachments` | Metadata dokumen bukti dan path objek Storage | `umkm_submissions`, `auth.users` |
-| `payment_invoices` | Invoice, gateway reference, nominal, deadline, status pembayaran/refund | `umkm_submissions` |
-| `promotions` | Periode penayangan promosi dan waktu aktivasi/selesai | `umkm_submissions`, `restaurants` |
-| `notifications` | Notifikasi in-app untuk penerima | `auth.users` |
-
-### Catatan desain
-
-- Satu baris `umkm_submissions` menjadi induk untuk satu jenis pengajuan.
-- `submission_type` hanya boleh `claim`, `correction`, atau `promotion`.
-- `restaurant_id` mengacu ke `public.restaurants` yang sudah dibuat P2. Pengajuan tidak membuat restoran baru.
-- Item koreksi disimpan terpisah agar satu pengajuan dapat mengandung banyak koreksi untuk satu bisnis.
-- Harga dan durasi paket perlu disalin sebagai snapshot pada detail pengajuan/invoice supaya perubahan paket di kemudian hari tidak mengubah nominal transaksi yang sudah berjalan.
-- Catatan review dapat disimpan sebagai histori; layar detail Admin tetap menampilkan versi pengajuan terbaru sesuai README.
-- Tabel operasional tidak boleh menduplikasi atau mengambil alih tabel katalog milik P2.
-
-## 4. Status workflow
-
-Nilai berikut memakai kode `snake_case`. Label antarmuka mengikuti istilah Indonesia pada README.
-
-| Kode | Label UI |
+| Area | Dokumen acuan |
 |---|---|
-| `pending_approval` | Menunggu Persetujuan |
-| `revision_requested` | Ditunda |
-| `approved` | Disetujui |
-| `rejected` | Ditolak |
-| `pending_payment` | Menunggu Pembayaran |
-| `expired` | Kedaluwarsa |
-| `cancelled` | Dibatalkan |
+| Kebutuhan produk dan alur pengguna | `README.md` |
+| Rencana sprint dan ownership | `SPRINT_PLAN.md` |
+| Auth dan role P2 | `docs/API_CONTRACT.md`, `docs/INTEGRATION_GUIDE.md` |
+| API katalog P2 | `docs/CATALOG_API_CONTRACT.md` |
+| API operasional P3 | `docs/API_CONTRACT_REVISED.md` |
+| Notification event, outbox, email worker, dan scheduler | `docs/NOTIFICATION_EVENT_INTEGRATION.md` |
+| Import katalog | `docs/CATALOG_IMPORT_FORMAT.md` |
+| Data demo | `docs/SEED_DATA.md` |
+| Kelayakan payment gateway dan batas implementasi pembayaran | `docs/PAYMENT_GATEWAY_FEASIBILITY.md` |
 
-### Claim dan Correction
+## 1. Scope dan ownership
 
-- `pending_approval` → `approved`, `rejected`, atau `revision_requested`.
-- `revision_requested` → `pending_approval` setelah pemohon mengirim ulang.
-- `rejected` → `pending_approval` setelah pemohon memperbaiki dan mengirim ulang.
+P3 memiliki domain submission UMKM (claim, correction, promotion), paket promosi, review, attachment pengajuan, notifikasi pengajuan, dan fondasi invoice/payment/refund. P3 menggunakan auth, role, dan katalog P2; P3 tidak mengambil alih kepemilikan tabel katalog.
 
-### Promotion submission
+## 2. Implementasi database
 
-- `pending_approval` → `approved`, `rejected`, `revision_requested`, atau `cancelled`.
-- `revision_requested` → `pending_approval` setelah dikirim ulang.
-- `rejected` → `pending_approval` setelah dikirim ulang.
-- `approved` → `pending_payment` ketika instruksi/invoice diterbitkan.
-- `pending_payment` → `expired` jika deadline terlewati.
-- `pending_payment` → `cancelled` jika pembayaran berhasil setelah tanggal mulai promosi terlewati; proses refund harus dijalankan terpisah dan diverifikasi melalui gateway.
+Migration repository saat ini tersedia berurutan dari `001_initial_schema.sql` sampai `021_admin_refund_retry.sql`. Migration 019 adalah schema sumber P2 yang telah dibuat melalui SQL Editor dan dicatat sebagai applied; migration 020 menambahkan kompatibilitas event/projection P2-P3.
 
-**Belum diputuskan oleh README:** apakah pengguna boleh membatalkan pengajuan promosi saat status `Ditunda`. Karena itu draft workflow belum mengizinkan transisi tersebut.
+Migration operasional P3 utama:
 
-**Belum diputuskan oleh README:** nama status setelah pembayaran sukses tetapi tanggal mulai belum tiba. Draft ini tidak menambahkan status bisnis baru. Penayangan dapat diturunkan dari pembayaran sukses dan rentang tanggal, tetapi label yang ditampilkan ke pengguna perlu disepakati.
+- `002_operational_schema.sql` — submission, detail, paket, review, attachment, invoice, promotion, policy, dan fungsi awal verifikasi claim.
+- `003_create_umkm_submission_rpcs.sql` — RPC pembuatan claim, correction, dan promotion.
+- `004_attachment_orphan_cleanup.sql` dan `010_attachment_policy_cleanup.sql` — pembersihan metadata/object attachment yang tidak konsisten dan pengetatan policy Storage.
+- `007_submission_notification_triggers.sql` — notifikasi pengajuan baru kepada Admin dan perubahan status review kepada pemohon.
+- `009_review_resubmission.sql` — review atomik, resubmit, cancellation, dan metadata revision.
+- `011_notification_email_worker.sql` — outbox worker, lease, retry, dan provider tracking.
+- `012_p3_sprint3_integration_completion.sql` — status verifikasi publik batch, validasi tanggal mulai promosi di masa depan, perluasan event CHECK constraint, notifikasi resubmit untuk Admin, dan dukungan email event resubmit.
+- `013_midtrans_webhook.sql` — identitas transaksi Midtrans dan RPC pemrosesan webhook idempotent.
+- `014_late_promotion_payment_actions.sql` — Cancel/Refund pembayaran setelah tanggal mulai, reference stabil, lease, dan recovery.
+- `015_payment_invoice_expiry.sql` — rekonsiliasi invoice lewat deadline, expiry targeted, dan sinkronisasi status submission.
+- `016_paid_promotion_schedule_and_feed.sql` — pembuatan jadwal dari snapshot setelah pembayaran terverifikasi dan RPC publik untuk Explore promotion feed.
+- `017_operational_stats_refund_review.sql` — RPC statistik operasional P3 dan antrean baca-saja untuk refund yang gagal atau membutuhkan penanganan manual.
+- `018_notification_lifecycle_and_catalog_price_alerts.sql` — dispatch notifikasi promosi active/completed dan projection awal alert katalog P3.
+- `019_sprint4_p2_price_sync.sql` — tabel job sync, freshness per offer-platform, stale alert, serta manual override milik P2.
+- `020_p2_catalog_price_alert_compatibility.sql` — projection alert P3 berdasarkan eventKey P2, notifikasi Admin idempotent, dan reconciliation dari closed_at.
+- `021_admin_refund_retry.sql` — claim atomik untuk retry refund Midtrans gagal oleh Admin, pencatatan Admin terakhir, serta lease dan penggunaan refund key yang sudah tersimpan.
 
-## 5. Aturan pembayaran yang sudah ditetapkan
+Migration harus diterapkan berurutan pada Supabase target. Menambahkan file migration ke repository tidak otomatis menerapkannya ke project Supabase.
 
-- Deadline pembayaran = 7 × 24 jam sejak invoice diterbitkan.
-- Invoice belum dibayar setelah deadline menjadi `expired`.
-- Pembayaran yang berhasil setelah tanggal mulai promosi terlewati harus membatalkan pengajuan dan memicu refund otomatis ke metode pembayaran semula.
-- Refund perlu memiliki status teknis sendiri (mis. pending, refunded, failed) agar kegagalan refund dapat ditangani; istilah dan detailnya perlu disepakati sebelum migration final.
-- Jangan menganggap semua channel pembayaran mendukung refund otomatis. Validasi dilakukan per provider/channel.
+## 3. Batas fitur yang belum selesai
 
-## 6. Kontrak notifikasi awal
+Hal-hal berikut bukan klaim bahwa Sprint 1–3 sudah memiliki integrasi transaksi penuh:
 
-| Event | Penerima | Kanal |
-|---|---|---|
-| `submission.created` | Admin | Webapp dan email |
-| `submission.status_changed` | Pemohon | In-app/webapp |
-| `promotion.status_changed` | Pemohon | In-app/webapp, jika merupakan perubahan status dari Admin |
-| `promotion.payment_expired` | Tidak ada pesan khusus | Status cukup diperbarui di riwayat |
-| `catalog.price_update_stale` | Admin | Indikator dashboard dan notifikasi webapp |
+- Fondasi checkout Midtrans Snap, webhook, verifikasi/reconciliation, invoice expiry, dan Cancel/Refund late payment tersedia pada implementasi Sprint 4. Pengujian transaksi Sandbox end-to-end tetap perlu dilakukan.
+- Jadwal promosi dibuat dari pembayaran terverifikasi; status scheduled/active/completed dihitung dari record dan waktu, dan worker notifikasi lifecycle tersedia pada Checkpoint 7; aktivasi jadwal memerlukan workflow GitHub Actions pada default branch.
+- Checkpoint 6 menyediakan endpoint statistik operasional P3 dan antrean refund review Admin. Migration 021 menambahkan retry otomatis untuk refund Midtrans berstatus failed; kasus manual_required tetap dibatasi dari retry otomatis.
+- Pengiriman email otomatis membutuhkan konfigurasi GitHub Actions repository variable/secret, URL deployment HTTPS, serta kredensial dan sender Resend yang valid.
+- Domain pengirim Resend harus diverifikasi untuk mengirim ke seluruh alamat Admin sesuai kebijakan Resend.
+- In-app notification UI merupakan integrasi frontend dan bukan bagian dari worker email.
 
-Payload awal yang disarankan:
+## 4. Aturan operasional penting
 
-```json
-{
-  "event": "submission.status_changed",
-  "recipientId": "uuid",
-  "submissionId": "uuid",
-  "submissionType": "claim",
-  "status": "revision_requested",
-  "title": "Pengajuan memerlukan revisi",
-  "body": "Silakan periksa catatan dari Admin.",
-  "data": {
-    "submissionId": "uuid"
-  },
-  "createdAt": "2026-12-11T00:00:00.000Z"
-}
-```
+- Applicant ID dan role berasal dari session terverifikasi, tidak dipercaya dari request body.
+- Dokumen submission berada di private Storage bucket; metadata file tidak berarti file publik.
+- Status verifikasi publik hanya berupa boolean `isVerified`; identitas pemohon dan bukti claim tidak diekspos.
+- Paket promosi dinonaktifkan secara soft-delete agar snapshot dan referensi submission lama tetap konsisten.
+- Koreksi otomatis menggunakan service katalog P2; tidak ada direct table write oleh P3 untuk bypass ownership P2.
+- Secret Supabase, Resend, dan internal dispatch tidak boleh masuk repository atau frontend.
 
-Provider email, mekanisme realtime, retry, dan template final belum dikunci.
+## 5. Cara memverifikasi kondisi aktual
 
-## 7. Attachment
+1. Pastikan migration `001`–`021` tercatat pada migration history Supabase. Migration 019 telah dijalankan manual melalui SQL Editor dan dicatat applied setelah struktur tabel, constraint, index, trigger, RLS, dan grant diverifikasi. Migration 020 juga telah dijalankan manual dan dicatat applied; projection, RPC, serta reconciliation telah diverifikasi melalui pengujian integrasi P2–P3.
+2. Jalankan `npm ci` lalu `npm test`.
+3. Jalankan `npm run lint` dan `npm run build`.
+4. Konfigurasikan `APP_BASE_URL` (Repository Variable) dan `INTERNAL_NOTIFICATION_DISPATCH_SECRET` (Repository Secret) pada GitHub Actions untuk scheduler email dan promotion lifecycle.
+5. Konfigurasikan `INTERNAL_CATALOG_ALERT_EVENT_SECRET` pada deployment dan GitHub Actions, serta `INTERNAL_CATALOG_ALERT_BASE_URL` (atau `APP_BASE_URL`) untuk HTTP event sink P2.
+6. Verifikasi event, `notification_deliveries`, email provider, catalog-price alert projection, dan response endpoint pada Supabase/deployment yang benar-benar digunakan.
 
-Usulan bucket: `umkm-submission-attachments` dengan visibility **private**.
-
-Path object:
-
-```text
-{user_id}/{submission_id}/{generated_file_id}.{extension}
-```
-
-Ketentuan:
-- Metadata file dicatat pada `submission_attachments`.
-- Pengguna hanya dapat mengunggah/membaca dokumen milik pengajuannya sendiri.
-- Admin dapat membaca dokumen yang diperlukan untuk review.
-- Download dilakukan melalui signed URL berumur terbatas atau endpoint server yang memeriksa otorisasi.
-- Service role key tidak boleh dikirim ke browser.
-- Tipe file dan batas ukuran masih perlu disepakati; jangan menambahkan batas final tanpa keputusan tim.
-
-## 8. Batas implementasi dan ownership
-
-- Endpoint admin memakai `requireAdmin()` dari `@/lib/auth`.
-- Endpoint user memakai `requireAuth()` dan selalu mengambil applicant ID dari user terverifikasi, bukan dari body request.
-- Response harus menggunakan `jsonOk()`/`jsonError()` dari `@/lib/api/response`.
-- Role tidak boleh dipercaya dari client.
-- Pengajuan koreksi yang disetujui tidak boleh mengubah tabel katalog langsung dari P3. P3 perlu memanggil service/API katalog milik P2 sesuai kontrak.
-- P3 membuat migration operasional terpisah setelah schema direview P2; jangan mengubah `001_initial_schema.sql`.
-
-## 9. File implementasi draft
-
-- `lib/server/submission/constants.js`
-- `lib/server/submission/workflow.js`
-- `lib/server/promotion/lifecycle.js`
-- `lib/server/payment/payment-policy.js`
-- `lib/server/notification/events.js`
-- `lib/server/storage/attachment-path.js`
-
-File tersebut berupa logika/domain helper tanpa koneksi database, sehingga tidak membutuhkan konfigurasi Supabase baru.
+Status test dari suatu environment harus dicatat bersama tanggal dan konteks environment; jangan menyalin angka test lama sebagai hasil verifikasi terbaru.
