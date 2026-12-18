@@ -265,7 +265,7 @@ export default function ProductDetailExperience({
               ) : null}
               {saved ? (
                 <p role="status" className="mt-3 text-sm text-bite-green">
-                  Pilihan tersimpan untuk pratinjau. Pemesanan belum tersedia.
+                  Pilihan tersimpan.
                 </p>
               ) : null}
             </>
@@ -276,7 +276,7 @@ export default function ProductDetailExperience({
       <Card className="p-5">
         <h2 className="font-bold text-bite-ink">Perbandingan pilihan</h2>
         <p className="mt-1 text-xs text-bite-muted">
-          Harga, opsi varian, ketersediaan, dan voucher hasil perhitungan backend. Ongkir/service fee ditampilkan hanya jika API menyediakan.
+          Temukan pilihan terbaik dengan membandingkan harga, varian, ketersediaan, dan promo.
         </p>
         {comparisonLoading ? (
           <p className="mt-3 text-sm text-bite-muted">Memuat perbandingan…</p>
@@ -407,9 +407,6 @@ export default function ProductDetailExperience({
         ) : null}
       </Card>
 
-      <p className="rounded-xl bg-bite-surface px-4 py-3 text-xs leading-5 text-bite-muted">
-        Harga bersumber dari katalog backend. Provider demo adalah simulasi, bukan harga live marketplace. Pengiriman dan service fee tidak dihitung tanpa nilai dari API.
-      </p>
     </section>
   );
 }

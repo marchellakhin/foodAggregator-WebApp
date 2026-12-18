@@ -39,7 +39,7 @@ export default function RestaurantMenuExperience({ restaurant, navigationState }
           <span className="inline-flex min-w-0 items-center gap-1.5 text-bite-ink"><Star aria-hidden="true" className="shrink-0 fill-bite-gold text-bite-gold" size={15}/><span className="truncate">{restaurant.rating && /\d/.test(restaurant.rating) ? restaurant.rating : "Rating unavailable"}</span></span>
           <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin aria-hidden="true" className="shrink-0" size={15}/><span className="truncate">{restaurant.distance}</span></span>
           <span className="inline-flex min-w-0 items-center gap-1.5"><Clock3 aria-hidden="true" className="shrink-0" size={15}/><span className="truncate">{restaurant.preparationTime}</span></span>
-          <FavoriteToggle type="restaurant" targetId={restaurant.id}/>
+          <div className="flex w-full justify-end"><FavoriteToggle type="restaurant" targetId={restaurant.id}/></div>
         </div>
       </div>
     </section>
