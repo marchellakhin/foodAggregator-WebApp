@@ -26,7 +26,7 @@ test("mengirim event ke endpoint P3 menggunakan bearer secret", async () => {
   const sink = createCatalogPriceAlertEventSink({
     env: {
       NODE_ENV: "production",
-      INTERNAL_CATALOG_ALERT_BASE_URL: "https://rasora.example/",
+      INTERNAL_CATALOG_ALERT_BASE_URL: "https://BiteNByte.example/",
       INTERNAL_CATALOG_ALERT_EVENT_SECRET: "shared-secret",
     },
     fetchImpl: async (url, options) => {
@@ -41,7 +41,7 @@ test("mengirim event ke endpoint P3 menggunakan bearer secret", async () => {
 
   assert.equal(
     request.url,
-    "https://rasora.example/api/internal/notifications/catalog-price-alert"
+    "https://BiteNByte.example/api/internal/notifications/catalog-price-alert"
   );
   assert.equal(request.options.method, "POST");
   assert.equal(
@@ -78,7 +78,7 @@ test("gagal dengan warning yang dapat ditangkap P2 jika secret tidak ada", async
   const sink = createCatalogPriceAlertEventSink({
     env: {
       NODE_ENV: "production",
-      INTERNAL_CATALOG_ALERT_BASE_URL: "https://rasora.example",
+      INTERNAL_CATALOG_ALERT_BASE_URL: "https://BiteNByte.example",
     },
     fetchImpl: async () => {
       throw new Error("should not call fetch");
@@ -99,7 +99,7 @@ test("menolak HTTP pada production", () => {
       createCatalogPriceAlertEventSink({
         env: {
           NODE_ENV: "production",
-          INTERNAL_CATALOG_ALERT_BASE_URL: "http://rasora.example",
+          INTERNAL_CATALOG_ALERT_BASE_URL: "http://BiteNByte.example",
           INTERNAL_CATALOG_ALERT_EVENT_SECRET: "shared-secret",
         },
       }),
@@ -111,7 +111,7 @@ test("memetakan non-2xx P3 response menjadi sink error", async () => {
   const sink = createCatalogPriceAlertEventSink({
     env: {
       NODE_ENV: "production",
-      INTERNAL_CATALOG_ALERT_BASE_URL: "https://rasora.example",
+      INTERNAL_CATALOG_ALERT_BASE_URL: "https://BiteNByte.example",
       INTERNAL_CATALOG_ALERT_EVENT_SECRET: "shared-secret",
     },
     fetchImpl: async () =>
@@ -132,7 +132,7 @@ test("menolak response sukses yang tidak memuat eventKey yang sama", async () =>
   const sink = createCatalogPriceAlertEventSink({
     env: {
       NODE_ENV: "production",
-      INTERNAL_CATALOG_ALERT_BASE_URL: "https://rasora.example",
+      INTERNAL_CATALOG_ALERT_BASE_URL: "https://BiteNByte.example",
       INTERNAL_CATALOG_ALERT_EVENT_SECRET: "shared-secret",
     },
     fetchImpl: async () =>

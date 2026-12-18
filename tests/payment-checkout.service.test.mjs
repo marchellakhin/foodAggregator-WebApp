@@ -461,7 +461,7 @@ test("menggunakan external reference yang konsisten untuk order dan idempotency 
   );
 });
 
-test("mengirim callback kembali ke halaman invoice Rasora", async () => {
+test("mengirim callback kembali ke halaman invoice Bite N Byte", async () => {
   const snap = createSnapMock();
 
   const { sessionClient, serviceClient } = createClients({
@@ -476,12 +476,12 @@ test("mengirim callback kembali ke halaman invoice Rasora", async () => {
     serviceClient,
     submissionId: SUBMISSION_ID,
     createSnapTransactionImpl: snap.implementation,
-    appBaseUrl: "https://rasora.example.test",
+    appBaseUrl: "https://BiteNByte.example.test",
     now: NOW,
   });
 
   const expectedReturnUrl =
-    `https://rasora.example.test/umkm/invoices/${SUBMISSION_ID}`;
+    `https://BiteNByte.example.test/umkm/invoices/${SUBMISSION_ID}`;
 
   assert.deepEqual(snap.calls[0].callbacks, {
     finish: expectedReturnUrl,
@@ -1147,7 +1147,7 @@ test("membuat percobaan baru dengan order ID unik dan deadline invoice yang sama
     serviceClient,
     invoice,
     createSnapTransactionImpl: snap,
-    appBaseUrl: "https://rasora.example.test",
+    appBaseUrl: "https://BiteNByte.example.test",
     now,
     createAttemptReferenceImpl: () => "12345678-90ab-cdef-1234-567890abcdef",
   });
@@ -1195,7 +1195,7 @@ test("menolak percobaan baru ketika QRIS sebelumnya belum terverifikasi terminal
         currency: "IDR",
         due_at: "2026-12-22T10:00:00.000Z",
       },
-      appBaseUrl: "https://rasora.example.test",
+      appBaseUrl: "https://BiteNByte.example.test",
       now: NOW,
     }),
     (error) => {
@@ -1233,7 +1233,7 @@ test("menolak percobaan baru jika sisa invoice kurang dari lima menit", async ()
         currency: "IDR",
         due_at: "2026-12-15T10:04:00.000Z",
       },
-      appBaseUrl: "https://rasora.example.test",
+      appBaseUrl: "https://BiteNByte.example.test",
       now: NOW,
     }),
     (error) => {
@@ -1268,7 +1268,7 @@ test("menolak percobaan baru setelah deadline invoice tujuh hari", async () => {
         currency: "IDR",
         due_at: "2026-12-15T09:00:00.000Z",
       },
-      appBaseUrl: "https://rasora.example.test",
+      appBaseUrl: "https://BiteNByte.example.test",
       now: NOW,
     }),
     (error) => {
